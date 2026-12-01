@@ -1,390 +1,468 @@
 # AGENTS.md
 
-**本文件是本仓库对 AI 编码代理的强制指令，所有代理在开始任何工作前必须完整读取并遵守。**
-
-> **Last verified**: 2026-11-27 | **当前版本**: V1.0.4
+> 本文件是本仓库对 AI 编码代理的强制指令。开始任何工作前必须完整读取并遵守。
+>
+> **最后核验**：2026-12-01
+> **版本号**：本文不记录具体值，唯一事实来源是 `source-code/comfyui_box_version.py`
 
 ---
 
 ## 目录
 
-- [项目概述](#项目概述)
-- [快速开始](#快速开始)
-- [架构设计](#架构设计)
-- [开发规范](#开发规范)
-- [安全设计](#安全设计)
-- [测试与构建](#测试与构建)
-- [环境管理](#环境管理)
-- [常见问题](#常见问题)
+- [0. 文档维护原则](#0-文档维护原则)
+- [1. 项目概述](#1-项目概述)
+- [2. 快速开始](#2-快速开始)
+- [3. 架构设计](#3-架构设计)
+- [4. 开发规范](#4-开发规范)
+- [5. 安全设计](#5-安全设计)
+- [6. 测试与构建](#6-测试与构建)
+- [7. 环境管理](#7-环境管理)
+- [8. 常见问题](#8-常见问题)
+- [附录](#附录)
 
 ---
 
-## 项目概述
+## 0. 文档维护原则
 
-Comfyui-Box 是一个为 ComfyUI 设计的现代化管理平台（仅支持 Windows），核心目标是治理和优化 ComfyUI 生态。
+本文件的失效方式不是"写错了"，而是"写对了但后来变了"。因此内容按变更频率分级：
 
-### 技术栈
+| 级别 | 内容类型 | 举例 | 写法要求 |
+|---|---|---|---|
+| **A 稳定约束** | 架构分层、强制禁令、安全底线、流程顺序、目录职责 | "Git 操作必须走 `GitManager`" | 可以直接写死 |
+| **B 易变事实** | 版本号、依赖精确版本、质量基线数字、端口、文件路径与类名 | `__version__`、ESLint 错误数 | **只写唯一来源或核实命令，不写具体值** |
+| **C 实现细节** | 加密算法、掩码格式、阈值常量、默认参数 | 解压上限、掩码位数 | **只写原则，指向实现文件** |
 
-| 层级 | 技术选型 | 版本要求 |
+**铁律**：B、C 类信息若必须出现，须同时给出核实命令或唯一来源路径。给不出，就不要写。
+
+**提交前自检**：
+
+```bash
+grep -n "__version__" source-code/comfyui_box_version.py          # 版本真源
+git ls-files --error-unmatch <本文引用的文件>                      # 引用文件是否入库
+cd source-code/backend && .venv/Scripts/python.exe -m pytest tests/unit -o addopts="" -q
+```
+
+---
+
+## 1. 项目概述
+
+Comfyui-Box 是一个为 ComfyUI 设计的 Windows 桌面管理平台，核心目标是治理和优化 ComfyUI 生态（环境、插件、工作流、资产）。
+
+### 技术栈（约束级）
+
+| 层级 | 技术选型 | 硬约束（不可随意变更） |
 |---|---|---|
-| **前端** | React, TypeScript, Vite, TailwindCSS | React 19+, Node 20.19+/22.12+ |
-| **后端** | Python, pywebview, Flask | Python 3.12.x, pywebview 6.x |
-| **桌面** | pywebview（WebView2） | Windows 10/11 |
-| **版本控制** | Git | 由应用首次启动时引导安装 |
+| 前端 | React + TypeScript + Vite + TailwindCSS | React 19 / Vite 7 的 API 语义；Node ≥ 20.19 或 ≥ 22.12 |
+| 后端 | Python + Flask + pywebview | **Python 3.12.x**；3.13+ 未验证（`distutils` 已移除，会破坏 GPUtil） |
+| 桌面 | pywebview + Edge WebView2 | 仅 Windows；强制 `gui='edgechromium'` |
+| 版本控制 | Git | 由首次启动引导获取，不随安装包分发 |
 
-> **注**：Git 不随应���打包，首次启动会自动下载 MinGit 或使用系统已有 Git。
+> 精确版本以 `source-code/frontend/package.json`、`source-code/backend/requirements.txt`、`requirements-test.txt` 为准。本文不记录补丁版本。
 
 ### 核心功能
 
-- 环境管理：多 ComfyUI 环境扫描、验证、启动
-- 插件市场：搜索、安装、管理插件与依赖
-- AI 助手：多模型支持（OpenAI、Ollama、智谱等）
-- 工作流解析：导入、分析、可视化 ComfyUI 工作流
-- 资产库：图片管理、NSFW 检测、批量操作
+- **环境管理**：多 ComfyUI 环境扫描、验证、启动
+- **插件市场**：搜索、安装、依赖分析与冲突检测
+- **AI 助手**：多模型支持（OpenAI、Ollama、智谱等）+ 联网搜索
+- **工作流解析**：导入、分析、可视化 ComfyUI 工作流
+- **资产库**：图片/视频管理、NSFW 检测、批量操作、转入提示词库
+- **提示词库**：提示词管理与生成参数复用
+- **版本管理**：ComfyUI 版本列表、切换与回滚（基于 Git）
 
 ---
 
-## 快速开始
+## 2. 快速开始
 
-### 开发环境要求
+### 环境前置
 
-**Windows 系统前置**：
-- .NET 8 Desktop Runtime
-- Edge WebView2 Runtime  
-- VC++ 2015-2022 x64 运行库
+**系统运行库**：.NET 8 Desktop Runtime、Edge WebView2 Runtime、VC++ 2015-2022 x64
 
-**开发工具**：
-- Python 3.12.x（开发环境使用 3.12.3，3.13+ 未验证）
-- Node.js 20.19+ 或 22.12+
+**开发工具**：Python 3.12.x、Node.js 20.19+ / 22.12+
 
 ### 首次启动
 
-```bash
-# 1. 克隆仓库
+```powershell
+# 1. 克隆
 git clone https://github.com/qiqStrong/Comfyui-Box.git
 cd Comfyui-Box/source-code
 
-# 2. 安装前端依赖并构建
+# 2. 构建前端（必须先做，否则进不去主界面）
 cd frontend
 npm ci
-npm run build
+npm run build          # 产物输出到 source-code/dist/
 
-# 3. 安装后端依赖
+# 3. 安装后端依赖（务必指定 3.12）
 cd ../backend
-python -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 
-# 4. 启动应用
-python main.py
+# 4. 启动
+python main.py         # dev 环境，端口 5002
 ```
-
-> **重要**：首次启动前必须先构建前端（`npm run build`），否则无法进入主界面。
 
 ### 常用命令
 
-```bash
-# 前端开发
-npm run dev          # 开发服务器（HMR）
-npm run build        # 生产构建
-npm run test         # 测试（watch 模式）
-npm run lint         # 代码检查
+| 目的 | 命令 | 工作目录 |
+|---|---|---|
+| 启动 dev | `python main.py` | `source-code/backend` |
+| 启动 test | `python main.py --env test` | `source-code/backend` |
+| 前端 HMR | `npm run dev` | `source-code/frontend` |
+| 前端生产构建 | `npm run build` | `source-code/frontend` |
+| 前端测试（一次性） | `npm run test:run` | `source-code/frontend` |
+| 前端类型检查 | `npx tsc --noEmit` | `source-code/frontend` |
+| 后端单元测试 | `.venv/Scripts/python.exe -m pytest tests/unit -o addopts="" -q` | `source-code/backend` |
+| 打包 | `.\build.ps1 -Version "1.0.x"` | `source-code` |
 
-# 后端开发  
-python main.py                    # 启动应用（默认 dev 环境，端口 5002）
-python main.py --env test         # 启动 test 环境（端口 5001）
-python -m pytest tests/unit       # 运行单元测试
-
-# 生产构建
-cd source-code
-.\build.ps1 -Version "1.0.4"
-```
+> `npm run test` 是 **watch 模式**，不要用于 CI 或基线统计。
+> `-o addopts=""` 用于覆盖 `pyproject.toml` 里的 `-v -s --color=yes`，否则结果会被输出淹没。
 
 ---
 
-## 架构设计
+## 3. 架构设计
 
-### 整体架构
+### 分层
 
 ```
 ┌─────────────────────────────────────────┐
-│          前端（React 19）                │
-│  Pages / Components / Stores / API      │
+│           前端（React 19）               │
+│   pages / components / stores / api     │
 └─────────────┬───────────────────────────┘
               │ pywebview bridge
               │ window.pywebview.api.*()
 ┌─────────────▼───────────────────────────┐
-│       后端桥接层（bridge/api.py）        │
-│            Controllers                   │
+│     桥接层（bridge/api.py + controllers）│
 └─────────────┬───────────────────────────┘
               │
 ┌─────────────▼───────────────────────────┐
-│         核心业务层（core/）              │
-│  Env / Plugin / AI / Dependency / Cache │
+│  核心业务层（core/：env / plugin / ai /   │
+│  dependency / gallery / prompt_library） │
 └─────────────┬───────────────────────────┘
               │
 ┌─────────────▼───────────────────────────┐
-│    系统层（File / Git / Process）        │
+│   系统层（file / git / process / http）   │
 └─────────────────────────────────────────┘
 ```
 
 ### 目录结构
 
+**这一节是路径与资源的唯一权威来源，其他章节不再重复路径规范。**
+
 ```
 source-code/
-├── frontend/              # React 前端
+├── frontend/                  # React 前端源码
 │   ├── src/
-│   │   ├── pages/        # 页面组件
-│   │   ├── components/   # UI 组件
-│   │   ├── stores/       # Zustand 状态
-│   │   ├── api/          # 后端桥接
-│   │   └── router/       # 路由配置
-│   └── dist/             # 构建产物（不入库）
+│   │   ├── pages/            # 页面
+│   │   ├── components/       # UI 组件
+│   │   ├── stores/           # Zustand 状态
+│   │   ├── api/              # 桥接封装（新代码优先走这里）
+│   │   ├── services/         # 业务服务
+│   │   ├── router/           # 路由
+│   │   └── test/             # 测试环境初始化（唯一入口）
+│   └── vite.config.ts        # publicDir → ../resource/img，outDir → ../dist
 │
-├── backend/              # Python 后端
+├── backend/                   # Python 后端
+│   ├── main.py               # 应用入口
 │   ├── src/
-│   │   ├── bridge/       # 前端桥接层
-│   │   ├── core/         # 核心业务
-│   │   ├── utils/        # 工具函数
-│   │   └── gallery/      # 资产库
-│   ├── resource/         # 随包静态资源
-│   └── tests/            # 测试套件
+│   │   ├── bridge/           # 桥接层（api.py + controllers/）
+│   │   ├── core/             # 核心业务
+│   │   ├── gallery/          # 资产库
+│   │   ├── ui/               # 原生窗口 / 托盘 / 引导
+│   │   └── utils/            # 工具（paths / logger / http_server …）
+│   ├── tests/                # unit / integration / manual / properties
+│   ├── updater/              # 独立更新器包
+│   ├── lib/                  # 随包依赖（webview2_netcore/*.dll，刻意入库）
+│   └── MinGit-<版本>/        # 内置 Git 目录（见 8.3）
 │
-└── build_scripts/        # 构建脚本
+├── resource/                  # ★ 随包静态资源（唯一合法位置）
+│   ├── img/                  # 前端 /img/* 的映射源
+│   └── config/               # deploy*.json、core_nodes.json 等
+│
+├── dist/                      # ★ 前端构建产物（不入库）
+├── run/<env>/                 # 运行数据：日志 / 缓存 / WebView2（按环境隔离）
+├── data/                      # 默认用户数据根：资产库 / 提示词 / DB / secrets
+├── scripts/                   # 开发与运维脚本（含 fixtures 假数据）
+├── build_scripts/             # 构建脚本与打包产物
+└── build.ps1                  # 构建主入口
 ```
 
-### 数据流
+**路径与资源约束**：
 
-**示例：启动 ComfyUI 环境**
+1. 静态资源只能放在 `source-code/resource/`，通过 `vite.config.ts` 的 `publicDir` 暴露为 `/img/*`
+2. Python 侧取路径必须用 `src/utils/paths.py` 的 `get_resource_*()`，不得手拼字符串
+3. 禁止在 `backend/`、`frontend/public/`、仓库根另立图片或模型文件
+4. `dist/`、`build/`、`frontend/coverage/` 属构建产物，不入库（规则见 `source-code/.gitignore`）
+5. `backend/lib/` 下的 dll 是刻意跟踪的依赖，**不要**批量清理
+
+### 数据流示例：启动 ComfyUI 环境
 
 ```
 用户点击"启动"
   ↓
-前端: window.pywebview.api.start_comfyui(env_id)
+前端：window.pywebview.api.start_comfyui(env_id)
   ↓
-桥接: api.py → start_comfyui()
+桥接：bridge/api.py::start_comfyui()
   ↓
-业务: ProcessManager.start(python_path, comfyui_path, args)
+业务：core/process_manager.py::ProcessManager.start(...)
   ↓
-系统: 子进程启动，日志捕获，端口检测
+系统：子进程启动 + 日志捕获 + 端口探测
 ```
 
 ---
 
-## 开发规范
-
-### 强制禁令
+## 4. 开发规范
 
 **以下规则必须遵守，违反即返工。**
 
-#### 1. 命名规范
-- ❌ 禁用无意义标识符：`a`, `b`, `temp`, `data1`, `obj`
-- ✅ 函数名必须"见名知意"：动词 + 名词（如 `resolve_user_data_root()`）
-- ✅ 布尔值以 `is_`, `has_`, `can_`, `should_` 开头
-- ✅ Python 用 snake_case，TypeScript 用 camelCase，组件用 PascalCase
+### 4.1 命名
 
-#### 2. 代码质量
-- **长度上限**：单函数 ≤ 50 行，嵌套深度 ≤ 4 层
-- **职责单一**：一个函数只做一件事
-- **避免重复**：同一逻辑出现 2 次即提取函数，3 次即提取模块
-- **注释要求**：解释"为什么"，而非"是什么"；公开函数必须有 docstring
+- ❌ 禁用无意义标识符：`a`、`b`、`temp`、`data1`、`obj`
+- ✅ 函数名"见名知意"：动词 + 名词（如 `resolve_user_data_root()`）
+- ✅ 布尔值以 `is_` / `has_` / `can_` / `should_` 开头
+- ✅ Python snake_case，TypeScript camelCase，组件 PascalCase
 
-#### 3. 格式规范
+### 4.2 代码质量
+
+- 单函数 ≤ 50 行，嵌套深度 ≤ 4 层
+- 一个函数只做一件事；同一逻辑出现 2 次即提取函数，3 次即提取模块
+- 注释解释"为什么"而非"是什么"；公开函数必须有 docstring
+
+### 4.3 格式
+
 - Python：4 空格缩进，单行 ≤ 120 字符
 - TypeScript：2 空格缩进，单行 ≤ 120 字符
-- 提交前必须过格式化工具
+- 提交前过格式化工具（`lint-staged` + husky 已配置）
 
-#### 4. 路径与资源
-- **静态资源**：只放在 `source-code/resource/` 下
-- **Python 侧**：统一用 `paths.get_resource_*()` 获取路径
-- **TypeScript 侧**：通过 `/img/*` 等 URL 引用（Vite publicDir 映射）
-- **禁止**：在 `backend/`、`frontend/public/`、仓库根另立图片/模型文件
+### 4.4 系统调用与外部进程
 
-#### 5. Git 操作
-- **提交时机**：只在用户明确要求时才创建提交
-- **分支规则**：推送时使用新分支，不直接推到 main/master
-- **避免破坏性操作**：force push、reset --hard、clean -f 需明确授权
-- **不跳过钩子**：除非用户明确要求，否则不使用 `--no-verify`
+- **Git 操作**：必须通过 `core/git_manager.py` 的 `GitManager`，不得自行拼接 `git` 命令
+- **其他系统命令**（Python / pip / GPU 探测）：允许直接 `subprocess`，但必须显式设置超时、捕获 stderr、禁止用 `shell=True` 拼接外部输入
+- **长驻进程**（ComfyUI 本体）：统一走 `ProcessManager`，不自行 `Popen`
 
-#### 6. 敏感信息保护
-- **禁止明文日志**：API Token、密码、私钥不得出现在日志中
-- **强制使用脱敏**：记录配置对象前必须用 `sanitize_for_log()`
-- **配套工具**：`backend/src/utils/security_utils.py`
-- **详细规范**：见 `source-code/backend/LOGGING_SECURITY.md`
+> 注意：`core/` 下有十余个模块合法地 `import subprocess`，本条约束的是 **Git**，不是全面禁用 `subprocess`。
+
+### 4.5 Git 操作
+
+- **提交时机**：只在用户明确要求时创建提交
+- **分支规则**：推送时使用新分支，不直接推 main / master
+- **破坏性操作**：force push、`reset --hard`、`clean -f` 需明确授权
+- **不跳过钩子**：除非用户明确要求，否则不用 `--no-verify`
+
+### 4.6 敏感信息保护
+
+**四条底线，不可违背：**
+
+1. **不硬编码**：密钥、口令、私钥不得出现在源码、测试、文档、示例中
+2. **不落明文**：持久化必须加密，实现见 `core/ai/secret_store.py`
+3. **不写日志**：记录配置对象前必须脱敏，用 `utils/security_utils.py` 的 `sanitize_for_log()`
+4. **不回传前端**：桥接层只返回掩码，用 `core/ai/models.py` 的 `to_masked_dict()`
 
 ```python
-# ✅ 正确示例
+# ✅
 from backend.src.utils.security_utils import sanitize_for_log
 logger.info(f"配置已更新: {sanitize_for_log(config)}")
 
-# ❌ 错误示例
-logger.info(f"完整配置: {config}")  # 会泄露所有密钥
+# ❌
+logger.info(f"完整配置: {config}")
 ```
 
----
+**两个同名文件，不要混用：**
 
-## 安全设计
+| 文件 | 职责 |
+|---|---|
+| `backend/src/utils/security_utils.py` | 日志脱敏 `sanitize_for_log()` |
+| `backend/src/core/ai/security_utils.py` | API Key 掩码 `mask_api_key()` |
 
-### 核心原则
+**兼容性约束（后续容易踩到）：**
 
-1. **密钥加密存储**
-   - AI 服务商 API Key 使用本机唯一 Fernet 密钥加密
-   - 密钥文件：`data/secrets/ai_fernet.key`（不入库）
-   - 桥接层只传掩码（`前3******后4`），不传明文
-
-2. **本机 HTTP 服务隔离**
-   - 只监听回环地址（`127.0.0.1`），不对外暴露
-   - CORS 只放行 `http://127.0.0.1` 和 `http://localhost`
-   - 静态文件请求拒绝目录遍历（路径收敛验证）
-
-3. **更新包完整性校验**
-   - 官方通道强制 SHA256 校验
-   - 解压前验证路径合法性（拒绝 `..`, 绝对路径, 软链接逃逸）
-   - 体积上限：单文件 1GB，总计 8GB，成员数 50000
-
-### Git 操作安全
-
-应用使用的 Git 由首次启动时 Bootstrap 引导获取：
-- 自动下载 MinGit 2.53.0.2，或
-- 复用用户系统已有 Git
-
-业务代码统一通过 `GitManager` 类操作（`src/core/git_manager.py`），不直接调用 `subprocess`。
+- 加密密钥是本机唯一的，换机、删除或替换密钥文件后，已存密钥**无法解密**，只能让用户重新填写
+- 密钥文件属于系统级安全材料，**不随业务数据迁移或备份**（见 `core/scope/resolver.py`）
+- 掩码只用于展示，任何业务逻辑不得从掩码反推明文
+- 新增日志前先自查是否包含配置对象；脱敏覆盖率目前有限（见附录技术债）
 
 ---
 
-## 测试与构建
+## 5. 安全设计
 
-### 测试策略
+### 5.1 密钥与凭据
 
-**前端测试**：
-- 框架：Vitest 4 + Testing Library
-- 命令：`npm run test`（watch 模式）、`npm run test:run`（CI 一次性运行）
-- 位置：组件同目录 `.test.tsx` 文件
+- 存储位置：`get_data_dir("secrets")/ai_fernet.key`，首次运行自动生成，**不入库**
+- AI 服务商 API Key 用该密钥加密后落盘
+- 桥接层只传掩码，不传明文
+- 升级加密库前必须备份密钥文件，否则旧数据可能不可读
 
-**后端测试**：
-- 框架：pytest + hypothesis
-- 命令：`python -m pytest tests/unit`（单元测试）
-- 标记：`@pytest.mark.unit`, `@pytest.mark.integration`, `@pytest.mark.slow`
+### 5.2 本机 HTTP 服务
 
-**CI 门禁**（`.github/workflows/quality.yml`）：
-- ✅ 阻断项：前端 `tsc --noEmit`（0 错误）、后端 `pytest tests/unit`（通过）
-- ⚠️ 报告项：ESLint、前端测试（基线未清零前 `continue-on-error`）
+- 只监听回环地址（`127.0.0.1`），不对外暴露
+- CORS 走白名单 `ALLOWED_CORS_ORIGINS`（`utils/http_server.py`），**禁止**改回 `CORS(app)`（等价于 `Access-Control-Allow-Origin: *`，会让任意网页读取本机文件）
+- 静态文件请求必须做路径收敛校验，拒绝目录遍历
 
-### 构建与发布
+### 5.3 更新包校验
 
-#### 构建流程
+- 下载后强制 SHA256 校验（`core/updater/update_downloader.py`）
+- 解压前校验路径合法性：拒绝 `..`、绝对路径、软链接逃逸
+- 解压设总量与成员数上限，常量定义在 `updater/updater.py`（`MAX_TOTAL_EXTRACT_BYTES`、`MAX_ARCHIVE_MEMBERS`），**具体值以常量为准，本文不重复**
+
+### 5.4 Git 来源
+
+首次启动由 Bootstrap 引导获取，三种来源：内置 MinGit / 系统 Git / 用户自定义。解析顺序与内置目录名见 `utils/paths.py` 与 `utils/git_manager.py`。
+
+---
+
+## 6. 测试与构建
+
+### 6.1 测试策略
+
+**前端**：Vitest + Testing Library
+
+- 位置：组件同目录 `*.test.tsx`；跨组件集成用例在 `src/__tests__/`
+- 环境初始化唯一入口：`src/test/setup.ts`（i18n 与 jsdom polyfill 都在这里）
+
+**后端**：pytest + hypothesis
+
+- CI 门禁范围是 `tests/unit/`
+- `tests/` 根目录下另有若干历史测试文件，**不在门禁内**，修改相关模块时需手动运行
+- 已注册标记（`--strict-markers`，未注册标记会直接报错）：`unit`、`integration`、`property`、`manual`、`diagnostic`、`slow`
+
+**质量基线不写入本文**，需要时现场获取：
+
+```bash
+# 前端测试
+cd source-code/frontend && npx vitest run --reporter=dot
+
+# ESLint
+cd source-code/frontend && npx eslint . -f compact | tail -3
+
+# 后端单元测试
+cd source-code/backend && .venv/Scripts/python.exe -m pytest tests/unit -o addopts="" -q
+```
+
+### 6.2 CI 门禁
+
+`.github/workflows/quality.yml`：
+
+- ✅ **阻断**：前端 `tsc --noEmit` 零错误；后端 `pytest tests/unit` 通过
+- ⚠️ **报告**：ESLint、前端测试（基线未清零前 `continue-on-error`，清理到 0 后移除该开关）
+
+### 6.3 构建与发布
 
 ```powershell
 cd source-code
-.\build.ps1 -Version "1.0.4"
+.\build.ps1 -Version "1.0.x"        # 版本号不带 V 前缀
 ```
 
-**流程**：
-1. 构建前端 → `source-code/dist/`
-2. 打包后端 → PyInstaller 生成 exe
-3. 合并产物 → `source-code/build_scripts/打包产物_<版本号>/`
+**可用参数**：`-SkipFrontend`、`-SkipClean`、`-SkipTests`、`-VerboseOutput`
 
-**构建前置**：
-- 必须先创建 `source-code/.venv` 并安装 `requirements.txt` + `pyinstaller`
-- 构建脚本固定使用该虚拟环境
+**流程**：构建前端 → `source-code/dist/` → PyInstaller 打包后端 → 合并到 `build_scripts/打包产物_<版本>/`
 
-#### 版本号管理
+**前置**：`source-code/.venv` 已就绪且装了 `requirements.txt` + `pyinstaller`
 
-**唯一来源**：`source-code/comfyui_box_version.py`（当前 `__version__ = "V1.0.4"`）
+**实测注意（Windows 本机）**：
 
-**同步规则**：发布前必须手动确保以下 6 处版本号一致：
+1. `dist/` 文件数多时会触发 safe-delete 批量确认，先手动清空 `dist/` 再带 `-SkipClean`
+2. 进程环境同时存在 `HTTPS_PROXY` / `https_proxy` 时，PowerShell 5.1 的 `env:` provider 会报重复键，需先清掉进程级变量
+3. 产物 exe 带 `uac_admin`，非提权会话启动会报 `WinError 740`，无法用脚本直接验证启动
+4. 顺序不能错：先改版本号再打包。`_internal/version.json` 是构建时复制的，打包后再改无效
 
-| 载体 | 文件 | 检查方式 |
-|---|---|---|
-| 真源 | `source-code/comfyui_box_version.py` | 手写 |
-| 根更新源 | `version.json` | 脚本 + CI 回填 |
-| 开发副本 | `source-code/version.json` | 手写 |
-| npm 元数据 | `source-code/frontend/package.json` | 脚本 |
-| 项目指令 | `AGENTS.md` | 手写 |
-| 构建文档 | `source-code/build_scripts/打包说明.md` | 手写 |
+### 6.4 版本号管理
 
-**同步工具**：`source-code/scripts/sync_version.py`（只覆盖 2/6 处，待补全）
+**唯一真源**：`source-code/comfyui_box_version.py`
 
-#### 版本控制规则
+**各载体书写格式不同，不要互相复制粘贴：**
 
-**不入库的构建产物**：
-- `source-code/dist/`（前端构建输出）
-- `source-code/build/`、`source-code/backend/{build,dist}/`（PyInstaller 中间产物）
-- `source-code/frontend/coverage/`（测试覆盖率）
-
-**清理方式**：
-```bash
-git rm -r --cached <路径>  # 移出版本控制（保留本地文件）
-```
-
-> **注意**：不要使用 `git ls-files -ci --exclude-standard` 批量清理，会误删刻意跟踪的依赖文件（如 `backend/lib/webview2_netcore/*.dll`）。
-
----
-
-## 环境管理
-
-### 多环境隔离
-
-应用支持 dev / test / prod 三种环境，配置文件：`resource/config/deploy.json` + `deploy-{env}.json`
-
-| 环境 | 端口 | 用途 | 数据目录 |
+| 载体 | 文件 | 格式 | 同步方式 |
 |---|---|---|---|
-| **dev** | 5002 | 本地开发 | `source-code/run/dev/` |
-| **test** | 5001 | 集成测试 | `source-code/run/test/` |
-| **prod** | 5000 | 发布版 | 安装目录 |
+| 真源 | `source-code/comfyui_box_version.py` | `V1.0.x`（大写 V） | 手写 |
+| 根更新源 | `version.json` | `v1.0.x`（小写 v） | `scripts/sync_version.py` + CI 回填 |
+| 开发副本 | `source-code/version.json` | `V1.0.x` | 手写 |
+| npm 元数据 | `source-code/frontend/package.json` | `1.0.x`（无前缀） | `scripts/sync_version.py` |
+| 构建文档 | `source-code/build_scripts/打包说明.md` | `V1.0.x` | 手写 |
 
-**环境判定优先级**：
-1. `--env` 参数
-2. `COMFYUI_BOX_ENV` 环境变量
-3. `deploy.json` 的 `active_env`
-4. 默认 dev
-
-**数据隔离**：
-- 运行数据（日志/缓存/WebView2）：按环境隔离（`run/<env>/`）
-- 用户数据（资产库/提示词/工作流）：由用户首次启动时选择
-
-### 依赖管理
-
-**核心模块**：
-- `EnvironmentManager`：ComfyUI 环境扫描、验证、启动
-- `PluginManager`：插件安装、更新、启用/禁用
-- `DependencyAnalyzer`：依赖树分析、冲突检测
-
-**冲突分级**：
-- `info`：无影响
-- `warning`：可能影响
-- `critical`：严重冲突
+**本文不记录版本号**，因此无需同步。上表 5 处中，`sync_version.py` 只自动覆盖 2 处，其余 3 处必须手工确认。
 
 ---
 
-## 常见问题
+## 7. 环境管理
 
-### 开发调试
+### 7.1 三环境
 
-**问题**：前端改动后桌面窗口未更新  
-**原因**：开发模式下后端托管的是 `source-code/dist/`  
-**解决**：重新构建前端 `npm run build`
+配置文件：`source-code/resource/config/deploy.json` + `deploy-{env}.json`
 
-**问题**：首次启动无法进入主界面  
-**原因**：缺少前端构建产物  
-**解决**：先执行 `cd source-code/frontend && npm run build`
+| 环境 | 默认端口 | 用途 | 运行数据目录 |
+|---|---|---|---|
+| dev | 5002 | 本地开发 | `source-code/run/dev/` |
+| test | 5001 | 集成测试 | `source-code/run/test/` |
+| prod | 5000 | 发布版 | 安装目录 |
 
-**问题**：端口被占用  
-**原因**：dev 环境固定使用 5002 端口  
-**解决**：检查是否有其他实例在运行，或切换到 test 环境（5001 端口）
+> 端口以 `deploy-*.json` 的 `port` 字段为准，表中数值仅为默认值。
 
-### 日志与调试
+**判定优先级**（`core/deploy_env.py`）：`--env` 参数 → `COMFYUI_BOX_ENV` 环境变量 → `deploy.json` 的 `active_env` → 默认 dev
 
-**日志位置**：
-- 开发环境：`source-code/run/<env>/logs/comfyui-box_<日期时间>.log`
-- 发布版：`<安装目录>/logs/...`
+**数据隔离**：运行数据（日志 / 缓存 / WebView2）按环境隔离；用户数据（资产库 / 提示词 / 工作流）由用户首次启动时选择
 
-**日志级别**：
-- 配置位置：`settings.json` 的 `logging.level`
-- 可选值：`DEBUG`, `INFO`（默认）, `WARNING`, `ERROR`
-- DEBUG 级别会输出详细诊断信息（生产环境建议 INFO）
+### 7.2 核心模块
 
-**设置日志级别**：
+| 模块 | 位置 | 职责 |
+|---|---|---|
+| `EnvironmentManager` | `core/env/environment_manager.py` | ComfyUI 环境扫描、验证、启动 |
+| `PluginManager` | `core/plugin/plugin_manager.py` | 插件安装、更新、启用/禁用 |
+| `DependencyAnalyzer` | `core/dependency/dependency_analyzer.py` | 依赖树分析、冲突检测 |
+| `ProcessManager` | `core/process_manager.py` | 子进程生命周期与日志捕获 |
+
+**冲突分级**：`info`（无影响）/ `warning`（可能影响）/ `critical`（严重冲突），判定逻辑见 `core/dependency/conflict_detector.py`
+
+---
+
+## 8. 常见问题
+
+### 8.1 启动
+
+**前端改动后桌面窗口没变化**
+原因：dev 模式下后端托管的是 `source-code/dist/`，不是 `npm run dev` 的服务。
+解决：重新 `npm run build`。
+
+**首次启动进不去主界面**
+原因：缺少 `source-code/dist/`。
+解决：先构建前端。
+
+**启动即崩溃，报 `ModuleNotFoundError: distutils`**
+原因：`GPUtil` 内部 `from distutils import spawn`，Python 3.12 已移除 distutils。
+解决：确认 `setuptools` 已安装（已在 `requirements.txt` 中，不要手动卸载）。
+
+**端口被占用**
+原因：dev 固定 5002。
+解决：关闭其他实例，或 `--env test`（5001）。
+
+**任务栏图标显示 Python logo**
+原因：pywebview 的 `edgechromium` 后端不实现 `webview.start(icon=...)`。
+解决：已由 `utils/window_icon.py` 用 `SetCurrentProcessExplicitAppUserModelID` + `WM_SETICON` 补齐，在 `main.py` 中调用。**不要删除这段逻辑**。
+
+### 8.2 构建
+
+**打包时报大量文件待删除确认**
+原因：`dist/` 项数过多触发 safe-delete。
+解决：先清空 `dist/`，再带 `-SkipClean` 打包。
+
+**打包后版本号是旧的**
+原因：`_internal/version.json` 在构建时复制。
+解决：改完版本号再打包。
+
+### 8.3 Git
+
+**应用提示"Git 不可用"**
+原因一：Bootstrap 引导未完成。
+原因二：仓库内置的 `MinGit-<版本>/` 因 `.gitignore` 的 `*.exe` 规则，克隆版**缺少 `git.exe`**，是空壳。
+解决：按引导下载 MinGit，或在 `config/settings.json` 把 `git.mode` 改为 `system` 走系统 Git。
+
+**Git 操作权限错误**
+原因：Windows 文件权限。
+解决：检查仓库目录权限，必要时以管理员身份运行。
+
+### 8.4 日志
+
+- 位置：`source-code/run/<env>/logs/comfyui-box_<日期时间>.log`；发布版在安装目录 `logs/`
+- 级别配置：`settings.json` 的 `logging.level`，可选 `DEBUG` / `INFO`（默认）/ `WARNING` / `ERROR`
+
 ```json
 {
   "logging": {
@@ -395,15 +473,7 @@ git rm -r --cached <路径>  # 移出版本控制（保留本地文件）
 }
 ```
 
-### Git 问题
-
-**问题**：应用提示"Git 不可用"  
-**原因**：首次启动的 Bootstrap 引导未完成  
-**解决**：按照 Bootstrap 窗口提示下载 MinGit 或指定系统 Git 路径
-
-**问题**：Git 操作权限错误  
-**原因**：Windows 文件权限问题  
-**解决**：检查仓库目录权限，必要时以管理员身份运行
+> `keepDays` 与 `maxFileSize` 的实际生效值以 `utils/logger.py` 与 settings 默认值为准。
 
 ---
 
@@ -411,33 +481,39 @@ git rm -r --cached <路径>  # 移出版本控制（保留本地文件）
 
 ### 配套文档
 
-- `source-code/backend/LOGGING_SECURITY.md` - 日志安全规范
-- `source-code/build_scripts/打包说明.md` - 构建详细说明
-- `README.md` - 产品功能介绍
-- `source-code/README.md` - 源码目录导航
+| 文档 | 内容 |
+|---|---|
+| `source-code/backend/LOGGING_SECURITY.md` | 日志安全规范（脱敏规则细则） |
+| `source-code/build_scripts/打包说明.md` | 构建流程详细说明 |
+| `README.md` | 产品功能介绍 |
+| `source-code/README.md` | 源码目录导航 |
 
-### 开发工具
+> 注意：`source-code/.gitignore` 默认忽略 `*.md`（仅放行 `README.md` 与显式白名单）。新增规范文档必须先在 `.gitignore` 加 `!路径`，否则无法入库——`LOGGING_SECURITY.md` 曾因此长期游离在版本控制之外。
 
-| 工具 | 位置 | 用途 |
+### 工具脚本
+
+| 脚本 | 位置 | 用途 |
 |---|---|---|
-| `security_utils.py` | `backend/src/utils/` | 敏感信息脱敏 |
+| `security_utils.py` | `backend/src/utils/` | 日志脱敏 |
 | `check_log_security.py` | `source-code/scripts/` | 日志安全检查 |
-| `dev_fixtures.py` | `source-code/scripts/` | 开发假数据生成 |
-| `sync_version.py` | `source-code/scripts/` | 版本号同步（部分） |
+| `dev_fixtures.py` | `source-code/scripts/` | dev/test 假数据生成（`list` / `seed` / `clean` / `status`） |
+| `sync_version.py` | `source-code/scripts/` | 版本号同步（仅覆盖 2 处） |
+| `generate_version_json.py` | `source-code/scripts/` | 生成 `version.json` |
 
-### 技术债与已知问题
+### 已知技术债
 
-1. **版本号同步机制不完整**：脚本只覆盖 2/6 处，需手工确认其余 4 处
-2. **前端 API 收敛未完成**：64 处直接调用 `window.pywebview.api`，未完全封装
-3. **前端代码质量**：ESLint 811 errors，测试失败率 26.6%（持续改进中）
-4. **联网搜索密钥未加密**：存储为明文（待后续整改）
+1. **版本号同步不完整**：`sync_version.py` 只覆盖根 `version.json` 与 `package.json`，其余 3 处需手工确认
+2. **桥接直调未收敛**：仍有大量页面/组件直接调用 `window.pywebview.api`，新代码应优先走 `src/api/` 封装（现状用 `grep -rc "window.pywebview.api" source-code/frontend/src` 自查）
+3. **前端质量基线未清零**：ESLint 与单元测试均有存量失败，CI 处于报告模式（数值见 6.1 命令）
+4. **脱敏覆盖率低**：`sanitize_for_log()` 全仓非测试调用点仅个位数；`settings_manager.py` 多个分支仍直接打印 `updates` / `settings`（自查：`grep -nE "logger\.(info|debug).*\{(updates|settings)\}" source-code/backend/src/core/settings_manager.py`）
+5. **联网搜索密钥未加密**：Tavily 等搜索配置以明文 JSON 落盘（`core/ai/search/search_config.py`），待整改
+6. **内置 MinGit 缺可执行文件**：`.gitignore` 的 `*.exe` 规则使克隆版只有脚本没有 `git.exe`
 
 ### 获取帮助
 
 - GitHub Issues：https://github.com/qiqStrong/Comfyui-Box/issues
-- 项目文档：仓库 README.md
-- 开发指南：本文件（AGENTS.md）
+- 开发指南：本文件
 
 ---
 
-**文档维护说明**：本文档随项目演进持续更新。修改后请更新顶部 `Last verified` 日期，并确保所有命令和路径经过实际验证。
+**维护说明**：修改本文件后请更新顶部"最后核验"日期；新增任何 B / C 类信息前，先确认能否给出核实命令或唯一来源路径。
