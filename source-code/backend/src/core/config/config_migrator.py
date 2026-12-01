@@ -183,8 +183,8 @@ class ConfigMigrator(ABC):
                 # 只有真正缺失字段时才补充并保存
                 filled_config = fill_missing_fields(config, default_config)
                 logger.debug(f"[{self.__class__.__name__}] 检测到缺失字段，补充并保存配置")
-                logger.debug(f"[{self.__class__.__name__}] 补充前: {json.dumps(config, sort_keys=True, ensure_ascii=False)}")
-                logger.debug(f"[{self.__class__.__name__}] 补充后: {json.dumps(filled_config, sort_keys=True, ensure_ascii=False)}")
+                # 🔒 安全：移除补充前后的完整配置日志（可能含敏感字段）
+                logger.debug(f"[{self.__class__.__name__}] 缺失字段已补充，准备保存")
                 self.save_config(filled_config)
                 return filled_config
             else:

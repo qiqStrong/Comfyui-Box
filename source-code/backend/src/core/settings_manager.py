@@ -10,6 +10,7 @@ from datetime import datetime
 
 from .config.config_migrator import ConfigMigrator
 from backend.src.utils.logger import app_logger as logger
+from backend.src.utils.security_utils import sanitize_for_log
 
 
 class SettingsManager(ConfigMigrator):
@@ -181,22 +182,22 @@ class SettingsManager(ConfigMigrator):
         try:
             # 读取当前设置
             config = self.load_config()
-            
+
             logger.info(f"[SettingsManager] ===== 开始更新设置 =====")
-            logger.info(f"[SettingsManager] 接收到的更新: {updates}")
-            logger.info(f"[SettingsManager] 更新前的 general 配置: {config.get('general', {})}")
-            
+            # 🔒 安全：脱敏后再记录
+            logger.debug(f"[SettingsManager] 接收到的更新: {sanitize_for_log(updates)}")
+
             # 更新设置（深度合并）
             for section, values in updates.items():
                 if section in config and isinstance(config[section], dict):
-                    logger.info(f"[SettingsManager] 合并 {section} 配置: {values}")
+                    logger.debug(f"[SettingsManager] 合并 {section} 配置")
                     config[section].update(values)
                 else:
-                    logger.info(f"[SettingsManager] 设置 {section} 配置: {values}")
+                    logger.debug(f"[SettingsManager] 设置 {section} 配置")
                     config[section] = values
-            
-            logger.info(f"[SettingsManager] 更新后的 general 配置: {config.get('general', {})}")
-            logger.info(f"[SettingsManager] 完整的合并后配置: {config}")
+
+            # 🔒 安全：移除明文完整配置日志（包含 GitHub Token / API Keys）
+            logger.debug("[SettingsManager] 配置合并完成")
             
             # 保存设置
             logger.info(f"[SettingsManager] 开始保存配置到文件")
@@ -636,11 +637,13 @@ class SettingsManager(ConfigMigrator):
             
             if "github" not in config:
                 config["github"] = self.get_default_config()["github"]
-            
+
             config["github"].update(updates)
-            
-            logger.debug(f"[SettingsManager] 更新 GitHub 配置: {updates}")
-            
+
+            # 🔒 安全：脱敏后记录（updates 可能包含 apiToken）
+            from backend.src.utils.security_utils import sanitize_for_log
+            logger.debug(f"[SettingsManager] 更新 GitHub 配置: {sanitize_for_log(updates)}")
+
             save_result = self.save_config(config)
             
             if not save_result:

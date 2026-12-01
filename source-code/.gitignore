@@ -139,6 +139,8 @@ $RECYCLE.BIN/
 # ============================================
 *.md
 !README.md
+# 被 AGENTS.md 强制引用的规范文档必须入库，否则引用会失效
+!backend/LOGGING_SECURITY.md
 
 # ============================================
 # AI Agent Configuration Directories

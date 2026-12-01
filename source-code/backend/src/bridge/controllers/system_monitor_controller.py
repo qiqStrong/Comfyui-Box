@@ -204,7 +204,8 @@ class SystemMonitorController:
             settings["visible"] = self._floating_window_visible
             self._floating_window_settings = settings
             self._settings_manager.save_floating_window_settings(settings)
-            logger.info(f"Floating window settings saved: {settings}")
+            # 悬浮窗设置不含敏感信息，但遵循一致的日志级别（DEBUG）
+            logger.debug(f"Floating window settings saved: {settings}")
             return {"success": True}
         except Exception as e:
             logger.error(f"Failed to update floating window settings: {e}")
