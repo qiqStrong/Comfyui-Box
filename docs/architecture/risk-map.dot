@@ -18,7 +18,7 @@ digraph cn_risk_map {
     style="dashed";
     color="#888888";
     mediaSrv [label="mediaSrv\n回环 Flask 服务\n127.0.0.1:{5000+}\nhttp_server.py:300", fillcolor="#1e88e5", fontcolor="white"];
-    bridgeApi [label="bridgeApi\npywebview 桥 389 方法\napi.py:7705 行", fillcolor="#7c3aed", fontcolor="white"];
+    bridgeApi [label="bridgeApi\npywebview 桥 412 顶层 def / 420 总 def\napi.py:8097 行", fillcolor="#7c3aed", fontcolor="white"];
     updater  [label="updater\n独立更新器进程\nupdater.py:599-680", fillcolor="#2563eb", fontcolor="white"];
     filesys  [label="本机文件系统\nconfig/*.json · ai_assistant.db\nsecrets/ai_fernet.key", fillcolor="#2f855a", fontcolor="white"];
     appdir   [label="应用安装目录\n(绿色免安装)", fillcolor="#2f855a", fontcolor="white"];

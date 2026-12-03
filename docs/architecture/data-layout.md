@@ -105,8 +105,9 @@ resource\
 
 > 用户数据按**部署环境**分开：`userdata.location`（prod）、`userdata.location.dev`、
 > `userdata.location.test` 三个独立指针，互不影响。
-> 源码运行默认走 dev，打包产物由 `sys.frozen` 强制走 prod，因此开发调试不会碰到
-> 用户真实使用的数据。
+> 源码运行默认走 dev；打包产物也不会因 `sys.frozen` 自动强制走 prod——环境由
+> `--env` / `COMFYUI_BOX_ENV` / base `deploy.json` 的 `active_env` / 默认 dev 决定，
+> 因此开发调试与发布运行都按同一套规则判定。
 
 ---
 
@@ -159,14 +160,14 @@ resource\
 真源：`source-code/resource/config/deploy.json`，唯一读取入口
 `backend/src/core/deploy_env.py`。判定优先级（高 → 低）：
 
-1. `sys.frozen` 为真 → 强制 `prod`（打包产物永远是 prod）
-2. 启动参数 `--env <name>`
-3. 环境变量 `COMFYUI_BOX_ENV`
-4. `deploy.json` 的 `current_env`
-5. 默认 `dev`
+1. 启动参数 `--env <name>`
+2. 环境变量 `COMFYUI_BOX_ENV`
+3. `deploy.json` 的 `active_env`
+4. 默认 `dev`
 
-配置采用"公共段 + 环境差异段"覆盖：`defaults` 与 `environments.<env>` 深度合并，
-所以新增环境只需补差异项。
+配置加载方式：先读 base `deploy.json`，再叠加 `deploy-<env>.json`（如 `deploy-dev.json`），
+两者深度合并后取值；新增环境只需补差异项。打包产物**不会**因 `sys.frozen` 自动强制走 prod——
+环境完全由上述优先级决定（代码注释明确「不再根据 sys.frozen 强制判定环境」）。
 
 | 项 | dev | test | prod |
 | --- | --- | --- | --- |

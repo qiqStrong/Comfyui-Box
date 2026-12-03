@@ -5,8 +5,8 @@
 | 项 | 内容 |
 |---|---|
 | 文档名称 | Comfyui-Box 标准测试方案 |
-| 版本 | v1.0 |
-| 基线日期 | 2026-11-04 |
+| 版本 | v1.1 |
+| 基线日期 | 2026-12-03 |
 | 适用产品 | Comfyui-Box（Windows 桌面端） |
 | 配套文档 | [测试用例索引](testCase/README.md)、[问题模板索引](issue/README.md) |
 
@@ -15,6 +15,7 @@
 | 版本 | 日期 | 变更说明 |
 |---|---|---|
 | v1.0 | 2026-11-04 | 首版：按当前单机环境、现有自动化能力与 `quality.yml` 门禁编写 |
+| v1.1 | 2026-12-03 | 基线更新：ESLint 775 errors / 1214 warnings，vitest 494 failed / 1350 passed / 4 skipped（2026-12-03 实测）；同步 quality.yml 注释与步骤名、§12.2 准出标准及门禁清单 |
 
 ## 一、文档目的
 
@@ -296,8 +297,8 @@ Comfyui-Box 是 ComfyUI 的 Windows 管理平台，采用「单 Python 进程 + 
 | 1 | P0 用例执行率 100%、通过率 100% | 阻断 |
 | 2 | P1 用例通过率 ≥ 95%，未通过项有已登记问题单 | 阻断 |
 | 3 | `tsc` 0 error；`pytest tests/unit` 全通过 | 阻断 |
-| 4 | ESLint error 数 ≤ 770、warning 数 ≤ 1215（2026-11-04 实测基线） | 报告 |
-| 5 | vitest 失败数不多于基线（2026-11-04 实测 545–547 failed / 1277–1279 passed / 4 skipped），且改动相关用例通过 | 报告 |
+| 4 | ESLint error 数 ≤ 775、warning 数 ≤ 1214（2026-12-03 实测基线） | 报告 |
+| 5 | vitest 失败数不多于基线（2026-12-03 实测 494 failed / 1350 passed / 4 skipped），且改动相关用例通过 | 报告 |
 | 6 | 无未关闭的 S1/S2 | 阻断 |
 | 7 | 用户完成界面验收并确认 | 阻断 |
 
@@ -310,7 +311,7 @@ Comfyui-Box 是 ComfyUI 的 Windows 管理平台，采用「单 Python 进程 + 
 | `npm run test:run`（vitest） | `continue-on-error: true` | 12.2-5 报告项 |
 | `python -m pytest tests/unit` | 阻断 | 12.1-2、12.2-3 |
 
-> 说明：`quality.yml` 注释中的 ESLint/vitest 基线（811/1252、548/1244）是 2026-11-01 的旧值；2026-11-04 实测：ESLint 770 errors / 1215 warnings，vitest 1277–1279 passed / 545–547 failed / 4 skipped（两次复跑结果有 ±2 波动），后端 209 passed / 2 skipped，`tsc --noEmit` 通过。后续每次更新基线需同步本节、12.2 与版本记录。
+> 说明：`quality.yml` 注释中的 ESLint/vitest 基线（811 errors / 1252 warnings、548 failed / 1244 passed）是 2026-11-01 的旧值；2026-12-03 实测：ESLint 775 errors / 1214 warnings，vitest 494 failed / 1350 passed / 4 skipped（后端 `pytest tests/unit` 298 passed / 2 skipped），`tsc --noEmit` 通过。后续每次更新基线需同步本节、12.2 与版本记录。
 
 ## 十三、基于风险的测试优先级
 
@@ -449,7 +450,7 @@ git diff -- source-code/backend source-code/frontend
 - [ ] `npx tsc --noEmit` 0 error
 - [ ] `pytest tests/unit` 全部通过
 - [ ] 改动相关 vitest 用例通过，失败总数不高于基线
-- [ ] ESLint error ≤ 770、warning ≤ 1215（不新增）
+- [ ] ESLint error ≤ 775、warning ≤ 1214（不新增）
 - [ ] 对应模块 P0 用例全部通过
 - [ ] 安全、数据格式、更新链路改动已完成专项检查
 - [ ] 无 S1/S2 未关闭

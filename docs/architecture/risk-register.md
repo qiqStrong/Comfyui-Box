@@ -1,7 +1,7 @@
 # 架构风险登记 · Phase 1 范围
 
 **基线**：`fix/security-hardening` @ `88bdb15`（= `chore/baseline`，与 `main` = `ed49d2a` 的合并基线一致）。
-**基线 ≠ 工作区**：本登记锚定提交 `88bdb15`。会话期间工作区被并发改动（14 个已跟踪文件 + 未跟踪 `secret_store.py`，集中在密钥存储），故凡涉密钥存储的结论均显式区分 HEAD 与工作区两种状态，见 R-12。执行前先 `git status` 确认在途内容归属。
+**基线 ≠ 工作区**：本登记锚定提交 `88bdb15`。会话期间工作区被并发改动（14 个已跟踪文件 + 未跟踪 `secret_store.py`，集中在密钥存储）；该改动随后以独立提交 `10f6df2` 收口进入基线。凡涉密钥存储的结论均显式区分 HEAD 与工作区两种状态，见 R-12。执行前先 `git status` 确认在途内容归属。
 **范围**：安全加固、仓库卫生、CI 门禁、文档准确性。**不含**后端 API 层拆分、UI 重构、依赖升级、git 历史重写。
 **配套**：`current-architecture.structurizr.dsl`（红框元素 `mediaSrv`、`updater` 即风险面）、`risk-map.dot`。
 
@@ -28,9 +28,9 @@
 
 ### R-12 · HEAD 仍使用写死在源码里的固定 Fernet 密钥 · 严重 / high 置信
 
-**证据**：`git show HEAD:source-code/backend/src/core/ai/config_manager.py` 实测第 23 行 `_ENCRYPTION_KEY = b'ZmDfcTF7_…'`、第 26 行 `self._cipher = Fernet(self._ENCRYPTION_KEY)`；`git cat-file -e HEAD:source-code/backend/src/core/ai/secret_store.py` 失败——替代方案**不在基线中**。
+**证据**：基线 `88bdb15` 时，`git show HEAD:source-code/backend/src/core/ai/config_manager.py` 实测第 23 行 `_ENCRYPTION_KEY = b'ZmDfcTF7_…'`、第 26 行 `self._cipher = Fernet(self._ENCRYPTION_KEY)`；`git cat-file -e HEAD:source-code/backend/src/core/ai/secret_store.py` 失败——替代方案**不在基线中**。
 
-**工作区状态**：存在一份**未提交**的修复。新增未跟踪模块 `src/core/ai/secret_store.py`，配套改动 `config_manager.py`(+184 行)、`ai_service.py`、`models.py`、`ai_controller.py`、`frontend/src/stores/useAPIConfigStore.ts`、`APIConfigFormView.tsx`、`types/bridge.ts`、`useAPIConfigStore.test.ts`、`source-code/.gitignore`(+2 行 `data/secrets/`)。它做对了：按机器生成密钥、原子写入、`icacls /inheritance:r /grant:r {principal}:F`、旧密钥幂等迁移（`secret_store.py:4-16, 71-116, 134-183`）。
+**状态（2026-12-03）**：已收口。该修复以独立提交 `10f6df2`（fix(ai-security): API Key 改用本机唯一密钥加密，桥接层只回传掩码）进入基线；当前 HEAD 上 `config_manager.py` 已无 `_ENCRYPTION_KEY` 命中，`secret_store.py` 已被 git 跟踪。它做对了：按机器生成密钥、原子写入、`icacls /inheritance:r /grant:r {principal}:F`、旧密钥幂等迁移（`secret_store.py:4-16, 71-116, 134-183`）。
 
 **影响**：固定密钥写在公开仓库源码里，任何拿到源码或安装包（PyInstaller 产物可反解）的人都能解密各机器上 `ai_assistant.db` 里的 `api_key` 密文——加密在此退化为混淆。
 
@@ -43,6 +43,8 @@
 2. 在途改动作为**独立提交**收口，不与 R-01/R-09 等混提；
 3. 离线迁移用例：旧格式密文 + 旧密钥 → 明文 → 新密钥重加密 → `reencrypt_required` 翻假；
 4. 文档需明示：已泄露的固定密钥无法追回历史暴露，用户若要彻底干净须重设 key。
+
+**状态（2026-12-03）**：验收项 1、2 **已完成**——当前 HEAD 上 `config_manager.py` 无 `_ENCRYPTION_KEY` 命中，修复以独立提交 `10f6df2` 进入基线。验收项 3（离线迁移用例）与 4（文档明示历史暴露）仍待核实/补齐；本登记不替代其结论。
 
 ---
 
@@ -58,7 +60,9 @@
 
 **Phase 1 归属**：local HTTP hardening → static-path traversal。
 
-**验收**：`/<path:path>` 与其余 5 处 `dir / name` 拼接路由（`:110, 141, 199, 224, 239`）全部改为 `safe_join`/显式根目录前缀校验；新增确定性离线用例：上述四类请求必须 `404/403` 而非 `200`。
+**验收**：`/<path:path>` 与其余 5 处 `dir / name` 拼接路由（原 `:110, 141, 199, 224, 239`）全部改为 `safe_join`/显式根目录前缀校验；新增确定性离线用例：上述四类请求必须 `404/403` 而非 `200`。
+
+**状态（2026-12-03）**：已修复。当前实现中 catch-all 路由在 `http_server.py:381`，路径经 `_resolve_within()`（`:49`）收敛到 static_dir 内部；其余拼接路由（原 `:110, 141, 199, 224, 239`）同样走 `_resolve_within()`（实测命中 `:250、:284、:344、:386`）。越界请求返回固定文案 `Not Found` + `404`，不回显路径片段。
 
 ### R-02 · CORS 反射任意来源 · 高 / high 置信 · **实测**
 
@@ -72,9 +76,11 @@
 
 **验收**：显式 `origins=` 白名单（本应用自身回环来源），并证明跨来源预检被拒。
 
+**状态（2026-12-03）**：已修复。当前实现在 `http_server.py:199-202`：`CORS(self.app, resources={r"/*": {"origins": ALLOWED_CORS_ORIGINS}}, supports_credentials=False)`，白名单为正则 `^http://(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$`（`:31-33`）。跨来源预检不再被反射放行。
+
 ### R-03 · 回环服务无鉴权、端口自 5000 起顺序可预测 · 中 / high 置信
 
-**证据**：`http_server.py:19-44`（`find_available_port(5000, 100)`，逐个 `bind('127.0.0.1', port)`）、`:300`（`make_server('127.0.0.1', self.port, …)`）、`:324`。8 组路由均无任何 token/来源校验（`:97-279`）。
+**证据**：`http_server.py:19-44`（`find_available_port(5000, 100)`，逐个 `bind('127.0.0.1', port)`）、`:300`（`make_server('127.0.0.1', self.port, …)`）、`:324`。7 组路由均无任何 token/来源校验（`:242-381`）。
 
 **影响**：进一步降低 R-01/R-02 的利用成本（攻击者可从 5000–5100 小范围枚举）。绑定 `127.0.0.1` 本身是正确的，不构成外网暴露——不要把「改为随机高位端口」当成主要修复，那只是降噪。
 
@@ -110,13 +116,13 @@
 
 ### R-06 · 更新源硬编码上游仓库，与本 fork 发布链路错位 · 中 / high 置信
 
-**证据**：`src/core/updater/update_checker.py:16` —— `VERSION_JSON_URL = https://raw.githubusercontent.com/Allen-xxa/Comfyui-Box/main/version.json`，`download_url` 亦指向 `github.com/Allen-xxa/…`（根 `version.json:4`）。本仓库远端为 `origin = https://github.com/qiqStrong/Comfyui-Box.git`（实测 `git remote -v`）。
+**证据**：基线时，`src/core/updater/update_checker.py:16` —— `VERSION_JSON_URL = https://raw.githubusercontent.com/Allen-xxa/Comfyui-Box/main/version.json`，`download_url` 亦指向 `github.com/Allen-xxa/…`（根 `version.json:4`）。本仓库远端为 `origin = https://github.com/qiqStrong/Comfyui-Box.git`（实测 `git remote -v`）。当前 HEAD 已替换：`update_checker.py:16` 指向 `qiqStrong/Comfyui-Box`，根 `version.json:4` 的 `download_url` 亦为 `github.com/qiqStrong/Comfyui-Box/releases/...`。
 
 **已处置（2026-11-02）**：全仓库 `Allen-xxa` 引用已替换为 `qiqStrong`，共 22 处，覆盖更新源、数据源
 （`comfyui_api_nodes.json` / `pytorch_mapping.json` / `comfyui_releases.json`）、前端 GitHub 跳转与
 `version.json` 的 `download_url`。该风险从「源错位」降级为「仍需人工发布对应 release 资产」。
 
-**影响**：本 fork 的 `.github/workflows/update-version.yml` 会写自己仓库的 `version.json`，但客户端永远读上游的。若用户手动开启更新检查，得到的是**上游构建产物**，会覆盖 fork 的本地改动。
+**影响**：本 fork 的 `.github/workflows/update-version.yml` 会写自己仓库的 `version.json`；客户端读取的是同一仓库（当前 HEAD 已指向 `qiqStrong/Comfyui-Box`）。若用户手动开启更新检查，得到的是**本 fork 发布的构建产物**——但 release 资产需人工上传，否则下载链接 404。
 
 **现状缓解**：`autoUpdate` 默认 `False`（`settings_manager.py:47`），且 `README.md:151` 已声明默认关闭——这条文档表述与代码一致，已核对。
 
@@ -155,17 +161,19 @@
 ### R-09 · 无有效 CI 质量门禁 · 高 / high 置信
 
 **证据**（三条独立事实）：
-1. 仓库根 `.github/workflows/` 仅 4 个文件：`sync_pytorch_versions.yml`、`update-version.yml`、`update_comfyui_release.yml`、`update_nodes.yml`——实测 `grep -lE "pytest|npm (run )?test|eslint"` 结果为**空**，即全部不跑测试或 lint，都是定时/数据同步类。
-2. 真正的 lint 作业在 `source-code/.github/workflows/lint.yml`。GitHub **只读取仓库根**的 `.github/`，而本仓库是单 git 根（实测 `git ls-files` 同时列出两处路径），故该工作流**永远不会被触发**。同目录的 `source-code/.github/workflows/update-version.yml` 同理失效，且与根目录同名文件重复。
+1. 仓库根 `.github/workflows/` 共 **5** 个文件：`quality.yml`、`sync_pytorch_versions.yml`、`update-version.yml`、`update_comfyui_release.yml`、`update_nodes.yml`。其中 `quality.yml`（commit `9a84d26`）是真正的质量门禁：前端 job 跑 `tsc --noEmit`（阻断）+ ESLint/vitest（报告模式，continue-on-error），后端 job 跑 `pytest tests/unit`。其余四个仍为定时/数据同步类，不跑测试或 lint。
+2. 嵌套的 `source-code/.github/workflows/lint.yml` **已被移除**（commit `9a84d26`）；GitHub 只读取仓库根的 `.github/`，故原先失效的嵌套 lint 作业随之消失。同目录现仅剩 `source-code/.github/workflows/update-version.yml`——与根目录同名文件重复且仍不会被触发（GitHub 只读取仓库根），属待清理的遗留副本。
 3. 构建管线里唯一的测试是非阻断的编码探针：`build_scripts/构建.ps1:171-190` —— `:177` 只跑 `backend/tests/test_utf8_encoding.py`，`:181` 失败时 `Write-Warning-Custom "UTF-8 编码测试失败，但继续构建"`，`:183-184` 异常也只告警；`build_scripts/快速构建.ps1:45-47` 调用构建时同时带 `-SkipTests -SkipClean`，直接跳过整个步骤 3。
 
    附注：`build_scripts/` 下**不存在** `quick_build.ps1`（实测目录清单），只有中文名脚本；探索阶段曾误报该文件，已更正。
 
-**影响**：后端 100+ 测试文件（`backend/tests/`）、`tox.ini`、`run_tests.py` 全部**没有执行者**。任何回归只能靠人工本地发现。这不是「缺一个功能」，而是 Phase 1 其余各项**无法被守住**——修好的 traversal 与 zip-slip 没有任何机制防止被改回去。
+**影响**：后端 100+ 测试文件（`backend/tests/`）、`tox.ini`、`run_tests.py`——其中 `tests/unit` 已由根 `quality.yml` 的 backend job 执行，其余目录仍无 CI 执行者。任何回归只能靠人工本地发现（除 unit 外）。这不是「缺一个功能」，而是 Phase 1 其余各项**无法被守住**——修好的 traversal 与 zip-slip 没有任何机制防止被改回去。
 
 **Phase 1 归属**：minimal CI quality gate（本项是该目标唯一缺失的实现）。
 
 **验收**：根 `.github/workflows/` 下存在工作流，至少 (a) 迁移 `lint.yml` 内容到根目录并删除 `source-code/.github/`，(b) 新增后端 `pytest` 作业，(c) 构建脚本对测试失败改为阻断或显式区分「快速构建」与「发布构建」。
+
+**状态（2026-12-03）**：(a)、(b) **已完成**——根 `quality.yml`（commit `9a84d26`）含前端 tsc/ESLint/vitest + 后端 pytest；嵌套 lint.yml 已随之移除。仍待清理的是 `source-code/.github/workflows/update-version.yml`（与根同名、永不触发的遗留副本）。(c) **未完成**——构建脚本仍为非阻断探针，快速构建直接跳过测试步骤。
 
 ---
 
@@ -173,15 +181,17 @@
 
 ### R-10 · 构建产物与运行时数据混入版本控制 · 中 / high 置信
 
-**证据**（计数为实测 `git ls-files`）：跟踪文件共 1151；其中 `.pyc` **10 个**（含 `backend/__pycache__/*.pyc`、`build/build_exe/localpycs/*.pyc`）；`source-code/dist/` 11 个 + `source-code/build/build_exe/` 14 个（`.toc`、`.pyz`、`.pkg`、`base_library.zip`、`xref-build_exe.html`、`warn-build_exe.txt`）；`source-code/data/` 整目录被 `source-code/.gitignore:16` 的 `data/` 忽略，**但 8 个文件仍被跟踪**（`core_nodes.json`、`system_prompts.json`、`snapshot_metadata.json`、`prompt/*`、`workflows/*_metadata.json`）。
+**证据**（计数为实测 `git ls-files`）：跟踪文件共 **1195**；其中 `.pyc` **0 个**；`source-code/dist/` + `source-code/build/` 产物 **0 个**；`source-code/data/` 整目录被忽略，**0 个文件仍被跟踪**（种子数据已迁移至 `source-code/backend/data/`，其中仅 `active_system_prompts.json`、`system_prompts.json` 两个文件被跟踪）。
 
-**当前工作区即处于脏状态**：`git status --short` 实测有 5 个 `.pyc` 显示为 `M`（会话开始时只有这 5 个；随后又出现 9 个源文件改动与 4 个未跟踪文件，见 R-12 与分叉台账）。这会让任何「工作区干净」前置条件失效，也是本次会话开始时 git 快照标注「working-tree cleanliness unknown」的原因。
+**当前工作区状态（2026-12-03）**：`git status --short` 实测无已跟踪文件改动，仅有 3 个未跟踪文档（本核对报告、质量评分报告、CLAUDE_vs_AGENTS 对比报告——后者用户明确不管）。工作区干净，「工作区干净」前置条件可用。
 
 **影响**：`.gitignore` 与跟踪状态并存 = 状态漂移；每次本地运行都会产生噪声 diff，掩盖真实改动；`data/` 下跟踪文件与运行时写入同名文件，行为随环境变化。
 
 **Phase 1 归属**：repository hygiene。
 
 **验收**：`git ls-files | grep -c '\.pyc$'` 为 0；`dist`/`build` 无跟踪文件；`data/` 的忽略与跟踪二选一，且明确保留哪些为种子数据（注意：这是**有意的 git 移除操作**，须按检查点流程执行，不可与功能改动混在同一提交）。
+
+**状态（2026-12-03）**：验收项前两条已达成——`.pyc` 0 个、`dist`/`build` 无跟踪文件。第三条部分完成：`source-code/data/` 已清空跟踪，种子数据迁移至 `source-code/backend/data/`（仅 2 个文件被跟踪）；仍需明确保留哪些为种子数据并在文档中写明。
 
 ### R-11 · 构建脚本含破坏性步骤 · 中 / high 置信
 

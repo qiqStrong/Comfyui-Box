@@ -69,16 +69,16 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
         properties {
           state "current"
           confidence "high"
-          sourceRefs "source-code/backend/src/utils/http_server.py:19-44, 86, 97-279, 300"
+          sourceRefs "source-code/backend/src/utils/http_server.py:19-44, 31-33 (ALLOWED_CORS_ORIGINS), 49 (_resolve_within), 199-202 (CORS whitelist), 381 (catch-all route), 300"
         }
       }
 
-      bridgeApi = container "pywebview 桥门面" "单一 Api 类 7705 行 / 389 个方法，聚合 11 个 bridge 控制器暴露给前端 JS" "Python" {
+      bridgeApi = container "pywebview 桥门面" "单一 Api 类 8097 行 / 412 顶层 def（总 def 420），聚合 11 个 bridge 控制器暴露给前端 JS" "Python" {
         tags "TrustBoundary"
         properties {
           state "current"
           confidence "high"
-          sourceRefs "source-code/backend/src/bridge/api.py (wc -l=7705, def=389), source-code/backend/src/bridge/controllers/ (11 控制器), source-code/backend/main.py:817"
+          sourceRefs "source-code/backend/src/bridge/api.py (wc -l=8097, top-level def=412 / total def=420), source-code/backend/src/bridge/controllers/ (11 控制器), source-code/backend/main.py:817"
         }
       }
 
@@ -147,11 +147,11 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
     mediaSrv -> spa "HTTP GET 提供 index.html 与 /<path:path> 静态文件、媒体预览" "HTTP (sync)" {
       properties {
         confidence "high"
-        sourceRefs "source-code/backend/src/utils/http_server.py:234-261"
+        sourceRefs "source-code/backend/src/utils/http_server.py:381-393 (catch-all route + _resolve_within)"
         note "SPA 兜底路由会把未命中路径回落到 index.html"
       }
     }
-    spa -> bridgeApi "调用 389 个方法（业务 API 主通道）" "window.pywebview.api，WebView2 内联通信（sync），非 HTTP、无鉴权、无来源校验" {
+    spa -> bridgeApi "调用 412 顶层 def / 420 总 def（业务 API 主通道）" "window.pywebview.api，WebView2 内联通信（sync），非 HTTP、无鉴权、无来源校验" {
       properties {
         confidence "high"
         sourceRefs "source-code/frontend/src/services/bridge.ts, source-code/frontend/src/api/dependencyApi.ts (头注释: 通过 pywebview JS Bridge 通信), source-code/backend/src/bridge/api.py"

@@ -38,15 +38,15 @@ jobs:
       - name: TypeScript check (blocking)
         run: npx tsc --noEmit
 
-      # 基线未清零：eslint 现有 811 errors / 1252 warnings（2026-11-01 实测）。
+      # 基线未清零：eslint 现有 775 errors / 1214 warnings（2026-12-03 实测）。
       # 先以报告模式运行，保证结果可见但不阻塞合并；清理到 0 后删除 continue-on-error。
-      - name: ESLint (report-only, baseline 811 errors)
+      - name: ESLint (report-only, baseline 775 errors)
         continue-on-error: true
         run: npm run lint
 
-      # 基线未清零：vitest 现有 548 failed / 1244 passed / 4 skipped（2026-11-01 实测）。
+      # 基线未清零：vitest 现有 494 failed / 1350 passed / 4 skipped（2026-12-03 实测）。
       # 同上，先报告不阻塞；修复后再切换为阻断。
-      - name: Unit tests (report-only, baseline 548 failed)
+      - name: Unit tests (report-only, baseline 494 failed)
         continue-on-error: true
         run: npm run test:run
 

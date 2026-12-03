@@ -52,7 +52,7 @@ Comfyui-Box 是一个为 ComfyUI 设计的 Windows 桌面管理平台，核心�
 
 | 层级 | 技术选型 | 硬约束（不可随意变更） |
 |---|---|---|
-| 前端 | React + TypeScript + Vite + TailwindCSS | React 19 / Vite 7 的 API 语义；Node ≥ 20.19 或 ≥ 22.12 |
+| 前端 | React + TypeScript + Vite + TailwindCSS | React 19 / Vite 7 的 API 语义；Node ≥ 20.19 或 ≥ 22.12（无强制载体：package.json 未声明 engines，CI quality.yml 用 node-version '20'，仅作建议） |
 | 后端 | Python + Flask + pywebview | **Python 3.12.x**；3.13+ 未验证（`distutils` 已移除，会破坏 GPUtil） |
 | 桌面 | pywebview + Edge WebView2 | 仅 Windows；强制 `gui='edgechromium'` |
 | 版本控制 | Git | 由首次启动引导获取，不随安装包分发 |
@@ -77,7 +77,7 @@ Comfyui-Box 是一个为 ComfyUI 设计的 Windows 桌面管理平台，核心�
 
 **系统运行库**：.NET 8 Desktop Runtime、Edge WebView2 Runtime、VC++ 2015-2022 x64
 
-**开发工具**：Python 3.12.x、Node.js 20.19+ / 22.12+
+**开发工具**：Python 3.12.x、Node.js 20.19+ / 22.12+（无强制载体：package.json 未声明 engines，CI quality.yml 用 node-version '20'，仅作建议）
 
 ### 首次启动
 

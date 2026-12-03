@@ -31,21 +31,21 @@ Windows 绿色免安装桌面应用：**单个 Python 进程**（`main.py:378`�
 
 | 通道 | 协议 | 暴露范围 | 鉴权 |
 |:---|:---|:---|:---|
-| SPA → 桥（389 方法） | `window.pywebview.api`，WebView2 内联 | 仅窗口内 JS | 无（依赖「页面是我自己加载的」这一前提） |
+| SPA → 桥（412 顶层 def / 420 总 def） | `window.pywebview.api`，WebView2 内联 | 仅窗口内 JS | 无（依赖「页面是我自己加载的」这一前提） |
 | SPA/任意来源 → 回环服务 | HTTP，`127.0.0.1:{5000 起自动探测}` | 本机任意进程 + 任意浏览器页面 | 无 |
 
-回环服务只托管静态文件与媒体预览（`http_server.py:97-279` 的 8 组路由），**不含业务 API**。这一点决定了它的影响面是「读文件」而不是「调用能力」。
+回环服务只托管静态文件与媒体预览（`http_server.py:242-381` 的 7 组路由），**不含业务 API**。这一点决定了它的影响面是「读文件」而不是「调用能力」。
 
 ### 3. 桥是事实上的信任边界
 
-`src/bridge/api.py` 是 7705 行、389 个方法的单一门面（实测 `wc -l` 与 `grep -c "def "`），聚合 11 个控制器（`src/bridge/controllers/`，实测文件数）。其中存在接收任意文件路径或 URL 的方法（如 `api.py:2367` 写 `model_paths.yaml`、`api.py:2717` 按路径读日志、`api.py:3262` 打开任意目录）。这些能力**只对窗口内 JS 开放**，因此它们本身不是远程入口，而是「一旦前端被注入即等于本机文件操作」的放大面。
+`src/bridge/api.py` 是 8097 行、412 个顶层 def（总 def 420）的单一门面（实测 `wc -l` 与 `grep -cE "^    def |^def "`），聚合 11 个控制器（`src/bridge/controllers/`，实测文件数）。其中存在接收任意文件路径或 URL 的方法（如 `api.py:2367` 写 `model_paths.yaml`、`api.py:2717` 按路径读日志、`api.py:3262` 打开任意目录）。这些能力**只对窗口内 JS 开放**，因此它们本身不是远程入口，而是「一旦前端被注入即等于本机文件操作」的放大面。
 
 ### 4. 数据落在三类位置
 
 - SQLite `data/ai_assistant.db`（`src/core/ai/database.py:15`）——会话与 AI 配置，`api_key` 以 `encrypted:` 前缀存 Fernet 密文。
 - 明文 JSON 配置 `backend/config`（开发）/ `exe 同级 config`（打包）（`src/utils/paths.py:166-197`）——`autoUpdate` 默认 `false`（`settings_manager.py:47`）。
 - 本机密钥文件 `data/secrets/ai_fernet.key`（`secret_store.py:44, 62`）——首用生成、原子写、`icacls /inheritance:r` 只授权当前用户（`secret_store.py:71-116`），已被 `source-code/.gitignore:16` 的 `data/` 覆盖。
-  **注意状态**：`secret_store.py` 是**未提交的新文件**，不在基线 `88bdb15` 中。HEAD 上加密密钥写死在 `config_manager.py:23`，所谓「按机器密钥」在基线上尚不存在（详见 `risk-register.md` R-12）。
+  **注意状态**：该修复已以独立提交 `10f6df2` 进入基线；当前 HEAD 上 `config_manager.py` 无 `_ENCRYPTION_KEY` 命中，`secret_store.py` 已被 git 跟踪。历史暴露的固定密钥无法追回（详见 `risk-register.md` R-12）。
 
 ### 5. 后台并发是常驻线程，不是进程池
 
