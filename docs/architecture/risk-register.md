@@ -44,7 +44,7 @@
 3. 离线迁移用例：旧格式密文 + 旧密钥 → 明文 → 新密钥重加密 → `reencrypt_required` 翻假；
 4. 文档需明示：已泄露的固定密钥无法追回历史暴露，用户若要彻底干净须重设 key。
 
-**状态（2026-12-03）**：验收项 1、2 **已完成**——当前 HEAD 上 `config_manager.py` 无 `_ENCRYPTION_KEY` 命中，修复以独立提交 `10f6df2` 进入基线。验收项 3（离线迁移用例）与 4（文档明示历史暴露）仍待核实/补齐；本登记不替代其结论。
+**状态（2026-12-03）**：验收项 1、2 **已完成**——当前 HEAD 上 `config_manager.py` 无 `_ENCRYPTION_KEY` 命中，修复以独立提交 `10f6df2` 进入基线。验收项 3 **已完成**——离线迁移用例 `test_历史共享密钥密文可解密并要求重加密`（旧格式密文 + 旧密钥 → 明文 → 新密钥重加密 → `reencrypt_required` 翻假）存在且通过（实测 1 passed）。验收项 4 **已完成**——历史暴露说明已写入 `docs/test/testCase/05-安全与密钥.md` §1：固定密钥无法追回，用户若要彻底干净须重设 Key。
 
 ---
 
@@ -162,8 +162,8 @@
 
 **证据**（三条独立事实）：
 1. 仓库根 `.github/workflows/` 共 **5** 个文件：`quality.yml`、`sync_pytorch_versions.yml`、`update-version.yml`、`update_comfyui_release.yml`、`update_nodes.yml`。其中 `quality.yml`（commit `9a84d26`）是真正的质量门禁：前端 job 跑 `tsc --noEmit`（阻断）+ ESLint/vitest（报告模式，continue-on-error），后端 job 跑 `pytest tests/unit`。其余四个仍为定时/数据同步类，不跑测试或 lint。
-2. 嵌套的 `source-code/.github/workflows/lint.yml` **已被移除**（commit `9a84d26`）；GitHub 只读取仓库根的 `.github/`，故原先失效的嵌套 lint 作业随之消失。同目录现仅剩 `source-code/.github/workflows/update-version.yml`——与根目录同名文件重复且仍不会被触发（GitHub 只读取仓库根），属待清理的遗留副本。
-3. 构建管线里唯一的测试是非阻断的编码探针：`build_scripts/构建.ps1:171-190` —— `:177` 只跑 `backend/tests/test_utf8_encoding.py`，`:181` 失败时 `Write-Warning-Custom "UTF-8 编码测试失败，但继续构建"`，`:183-184` 异常也只告警；`build_scripts/快速构建.ps1:45-47` 调用构建时同时带 `-SkipTests -SkipClean`，直接跳过整个步骤 3。
+2. 嵌套的 `source-code/.github/workflows/lint.yml` **已被移除**（commit `9a84d26`）；GitHub 只读取仓库根的 `.github/`，故原先失效的嵌套 lint 作业随之消失。同目录遗留副本 `source-code/.github/workflows/update-version.yml`（与根同名、永不触发）已于 2026-12-03 删除——`source-code/.github/` 整树不复存在，仓库内仅剩根目录 workflows。
+3. 构建管线的测试门禁：`build_scripts/构建.ps1:169-192`（步骤 3）——发布构建时运行后端 venv 中的 `tests/unit/test_build_script_and_cli_help.py`（UTF-8 写入与 CLI 帮助文本回归），失败即 throw 阻断；快速构建通过 `-SkipTests` 显式跳过该步骤。
 
    附注：`build_scripts/` 下**不存在** `quick_build.ps1`（实测目录清单），只有中文名脚本；探索阶段曾误报该文件，已更正。
 
@@ -173,7 +173,7 @@
 
 **验收**：根 `.github/workflows/` 下存在工作流，至少 (a) 迁移 `lint.yml` 内容到根目录并删除 `source-code/.github/`，(b) 新增后端 `pytest` 作业，(c) 构建脚本对测试失败改为阻断或显式区分「快速构建」与「发布构建」。
 
-**状态（2026-12-03）**：(a)、(b) **已完成**——根 `quality.yml`（commit `9a84d26`）含前端 tsc/ESLint/vitest + 后端 pytest；嵌套 lint.yml 已随之移除。仍待清理的是 `source-code/.github/workflows/update-version.yml`（与根同名、永不触发的遗留副本）。(c) **未完成**——构建脚本仍为非阻断探针，快速构建直接跳过测试步骤。
+**状态（2026-12-03）**：(a)、(b)、(c) **均已完成**——根 `quality.yml`（commit `9a84d26`）含前端 tsc/ESLint/vitest + 后端 pytest；嵌套 lint.yml 与遗留副本 update-version.yml 均已移除，`source-code/.github/` 整树不复存在。(c)：构建脚本步骤 3（`build_scripts/构建.ps1:169-192`）改为运行后端 venv 中的 `tests/unit/test_build_script_and_cli_help.py`，失败即 throw 阻断发布构建；快速构建通过 `-SkipTests` 显式跳过该步骤（打印「跳过测试：是」）。
 
 ---
 
@@ -191,7 +191,14 @@
 
 **验收**：`git ls-files | grep -c '\.pyc$'` 为 0；`dist`/`build` 无跟踪文件；`data/` 的忽略与跟踪二选一，且明确保留哪些为种子数据（注意：这是**有意的 git 移除操作**，须按检查点流程执行，不可与功能改动混在同一提交）。
 
-**状态（2026-12-03）**：验收项前两条已达成——`.pyc` 0 个、`dist`/`build` 无跟踪文件。第三条部分完成：`source-code/data/` 已清空跟踪，种子数据迁移至 `source-code/backend/data/`（仅 2 个文件被跟踪）；仍需明确保留哪些为种子数据并在文档中写明。
+**状态（2026-12-03）**：验收项前两条已达成——`.pyc` 0 个、`dist`/`build` 无跟踪文件。第三条 **已完成**——种子数据保留清单如下，均为有意的 git 跟踪（随仓库分发的默认内容）：
+
+| 文件 | 用途 | 说明 |
+|---|---|---|
+| `source-code/backend/data/system_prompts.json` | AI 系统提示词预设列表（name + content，如「ComfyUI专家」） | 随仓库分发的默认预设；运行时由 `SystemPromptService` 读取并在缺失时创建空文件 |
+| `source-code/backend/data/active_system_prompts.json` | 话题/配置 ID → 激活预设 ID 的映射 | 同上，默认为空映射；运行时随用户选择更新 |
+
+其余数据（资产库、提示词库、工作流、AI 对话等）均不入库——`source-code/data/` 整目录被 `.gitignore` 忽略且无跟踪文件，运行时写入用户级数据根（`<user_data_root>/data/`）。
 
 ### R-11 · 构建脚本含破坏性步骤 · 中 / high 置信
 

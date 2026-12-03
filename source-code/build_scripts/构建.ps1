@@ -171,22 +171,20 @@ try {
     if (-not $SkipTests) {
         Write-Step "步骤 3/8: 运行测试"
         
-        Write-Info "运行 UTF-8 编码测试..."
-        Push-Location $ProjectRoot
+        # 发布构建的门禁：构建脚本回归测试（UTF-8 写入与 CLI 帮助文本）。
+        # 失败即阻断发布构建；快速构建通过 -SkipTests 显式跳过，不受此影响。
+        Write-Info "运行构建脚本回归测试（UTF-8 写入与 CLI 帮助文本）..."
+        $BackendVenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
+        if (-not (Test-Path $BackendVenvPython)) {
+            throw "后端虚拟环境不存在: $BackendVenvPython（请先在 backend/ 下创建 .venv）"
+        }
+        Push-Location $BackendDir
         try {
-            $Utf8TestFile = "backend\tests\test_utf8_encoding.py"
-            if (-not (Test-Path $Utf8TestFile)) {
-                Write-Warning-Custom "UTF-8 编码测试脚本不存在，跳过"
-            } else {
-                & $VenvPython $Utf8TestFile
-                if ($LASTEXITCODE -eq 0) {
-                    Write-Success "UTF-8 编码测试通过"
-                } else {
-                    Write-Warning-Custom "UTF-8 编码测试失败，但继续构建"
-                }
+            & $BackendVenvPython -m pytest tests/unit/test_build_script_and_cli_help.py -o addopts="" -q
+            if ($LASTEXITCODE -ne 0) {
+                throw "构建脚本回归测试失败（exit $LASTEXITCODE），阻断发布构建"
             }
-        } catch {
-            Write-Warning-Custom "测试执行出错: $_"
+            Write-Success "构建脚本回归测试通过"
         } finally {
             Pop-Location
         }
