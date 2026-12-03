@@ -142,6 +142,8 @@ function AppInitializer() {
   const fetchEnvironments = useEnvStore((state) => state.fetchEnvironments)
   const loading = useModuleConfigStore((state) => state.loading)
   const globalTextSelection = useSettingsStore((state) => state.systemSettings.globalTextSelection)
+  // 「启动时检查更新」开关：关闭时完全不弹出任何更新相关提示（含首次/版本变化的更新日志）
+  const autoUpdate = useSettingsStore((state) => state.systemSettings?.autoUpdate ?? false)
   const isGlobalTextSelectionModeActive = useGlobalTextSelectionStore((state) => state.active)
   const setGlobalTextSelectionVisible = useGlobalTextSelectionStore((state) => state.setVisible)
   
@@ -204,6 +206,8 @@ function AppInitializer() {
   }, [])
   
   useEffect(() => {
+    // 「启动时检查更新」关闭时，完全不弹出任何更新相关提示（含首次/版本变化的更新日志）。
+    if (!autoUpdate) return
     if (isReady && !versionLoading && currentVersion) {
       if (!shouldShowChangelog(currentVersion)) return
 
@@ -228,7 +232,7 @@ function AppInitializer() {
         cancelled = true
       }
     }
-  }, [isReady, versionLoading, currentVersion, shouldShowChangelog, setLastViewedVersion])
+  }, [autoUpdate, isReady, versionLoading, currentVersion, shouldShowChangelog, setLastViewedVersion])
   
   const handleChangelogClose = () => {
     setShowChangelog(false)

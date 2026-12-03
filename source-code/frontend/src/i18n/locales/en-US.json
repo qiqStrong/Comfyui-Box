@@ -2626,7 +2626,7 @@
     "openGithubTokenPage": "Open GitHub Token creation page",
     "autoUpdateOnStartup": {
       "label": "Check for updates on startup",
-      "description": "When enabled, checks about 2 seconds after launch and then every 10 minutes; when disabled, never checks"
+      "description": "When enabled, checks about 2 seconds after launch and then every 10 minutes; when disabled, never checks or shows update popups"
     },
     "comfyuiStartupAction": {
       "label": "Action after ComfyUI starts",
