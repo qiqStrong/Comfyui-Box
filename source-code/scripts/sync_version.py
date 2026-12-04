@@ -3,6 +3,7 @@
 单一事实来源: source-code/comfyui_box_version.py
 同步目标:
 - version.json (仓库根)
+- source-code/version.json (开发态副本，与 __version__ 格式一致)
 - frontend/package.json
 """
 
@@ -29,19 +30,21 @@ def get_source_version() -> str:
 
 def sync_version_json(version: str) -> None:
     """同步到 version.json（仅更新 version 字段，保留其余内容）"""
-    version_json = get_project_root() / "version.json"
-    if not version_json.exists():
-        print(f"跳过 {version_json}：文件不存在")
-        return
+    for rel in ("version.json", "source-code/version.json"):
+        version_json = get_project_root() / rel
+        if not version_json.exists():
+            print(f"跳过 {rel}：文件不存在")
+            continue
 
-    data = json.loads(version_json.read_text(encoding="utf-8"))
-    if data.get("version") == version:
-        print(f"✓ {version_json.name} 已是 {version}")
-        return
+        data = json.loads(version_json.read_text(encoding="utf-8"))
+        if data.get("version") == version:
+            print(f"✓ {rel} 已是 {version}")
+            continue
 
-    data["version"] = version
-    version_json.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"✓ {version_json.name}: {data.get('version', '(未知)')} → {version}")
+        old = data.get("version", "(未知)")
+        data["version"] = version
+        version_json.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"✓ {rel}: {old} → {version}")
 
 
 def sync_package_json(version: str) -> None:
