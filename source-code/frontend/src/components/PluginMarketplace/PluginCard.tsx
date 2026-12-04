@@ -93,7 +93,7 @@ export const PluginCard: React.FC<PluginCardProps> = ({
     >
       { }
       <div 
-        className="duration-400 absolute inset-x-0 top-0 h-px opacity-0 transition-opacity group-hover:opacity-100"
+        className="absolute inset-x-0 top-0 h-px opacity-0 transition-opacity duration-400 group-hover:opacity-100"
         style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--bg-surface)/0.25), transparent)' }}
       />
 

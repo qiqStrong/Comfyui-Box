@@ -217,7 +217,7 @@ export const TopicList: React.FC = () => {
         <Button
           onClick={handleCreateTopic}
           disabled={isLoading}
-          className="bg-plugin-primary hover:bg-plugin-primary-dark w-full shadow-sm transition-all duration-200 hover:shadow-md"
+          className="w-full bg-plugin-primary shadow-sm transition-all duration-200 hover:bg-plugin-primary-dark hover:shadow-md"
           variant="default"
         >
           <Plus className="mr-2 size-4" />
@@ -286,14 +286,14 @@ export const TopicList: React.FC = () => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="hover:bg-muted-foreground/10 size-6 p-0"
+                      className="size-6 p-0 hover:bg-muted-foreground/10"
                       onClick={(e) => {
                         e.stopPropagation()
                         handleDoubleClick(topic.id, topic.name)
                       }}
                       title="重命名"
                     >
-                      <Pencil className="text-muted-foreground size-3" />
+                      <Pencil className="size-3 text-muted-foreground" />
                     </Button>
                     
                     {/* 导出按钮 */}
@@ -301,11 +301,11 @@ export const TopicList: React.FC = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="hover:bg-blue-100 dark:hover:bg-blue-900/30 size-6 p-0"
+                        className="size-6 p-0 hover:bg-blue-100 dark:hover:bg-blue-900/30"
                         onClick={(e) => handleExportTopic(topic.id, e)}
                         title={t("common.title.exportConversation")}
                       >
-                        <Upload className="text-blue-600 dark:text-blue-400 size-3" />
+                        <Upload className="size-3 text-blue-600 dark:text-blue-400" />
                       </Button>
                     )}
                     
@@ -313,11 +313,11 @@ export const TopicList: React.FC = () => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="hover:bg-red-100 dark:hover:bg-red-900/30 size-6 p-0"
+                      className="size-6 p-0 hover:bg-red-100 dark:hover:bg-red-900/30"
                       onClick={(e) => handleDeleteTopic(topic.id, e)}
                       title={t("common.title.deleteTopic")}
                     >
-                      <Trash2 className="text-red-600 dark:text-red-400 size-3" />
+                      <Trash2 className="size-3 text-red-600 dark:text-red-400" />
                     </Button>
                   </div>
                 )}

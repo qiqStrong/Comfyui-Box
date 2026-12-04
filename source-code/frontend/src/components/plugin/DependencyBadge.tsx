@@ -25,18 +25,18 @@ export const DependencyBadge: React.FC<DependencyBadgeProps> = ({ show }) => {
         onMouseLeave={() => setIsHovered(false)}
       >
         <div className="relative">
-          <AlertCircle className="text-orange-500 size-3.5 animate-pulse" />
+          <AlertCircle className="size-3.5 animate-pulse text-orange-500" />
           <span className="absolute inset-0 animate-ping">
-            <AlertCircle className="text-orange-500 size-3.5 opacity-75" />
+            <AlertCircle className="size-3.5 text-orange-500 opacity-75" />
           </span>
         </div>
       </div>
       
       {/* 悬浮提示 */}
       {isHovered && (
-        <div className="bg-gray-900 text-white absolute -bottom-8 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded px-2 py-1 text-xs shadow-lg">
+        <div className="absolute -bottom-8 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs text-white shadow-lg">
           依赖有更新
-          <div className="bg-gray-900 absolute -top-0.5 left-1/2 size-1.5 -translate-x-1/2 rotate-45" />
+          <div className="absolute -top-0.5 left-1/2 size-1.5 -translate-x-1/2 rotate-45 bg-gray-900" />
         </div>
       )}
     </>

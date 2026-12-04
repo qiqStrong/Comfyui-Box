@@ -189,7 +189,7 @@ function VersionManagePageContent() {
         <div className="flex size-24 items-center justify-center rounded-full bg-muted">
           <Monitor className="size-12 text-muted-foreground" />
         </div>
-        <div className="max-w-md text-center space-y-3">
+        <div className="max-w-md space-y-3 text-center">
           <h2 className="text-xl font-semibold text-foreground">
             {t('version.desktopEnv.title')}
           </h2>

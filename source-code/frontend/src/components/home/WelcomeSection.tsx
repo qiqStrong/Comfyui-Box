@@ -130,7 +130,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
       <div className="absolute bottom-0 left-0 size-64 rounded-full bg-gradient-to-tr from-info/10 to-primary/10 blur-3xl" />
 
       <div className="relative space-y-4">
-        <div className="text-muted-foreground flex items-center gap-4">
+        <div className="flex items-center gap-4 text-muted-foreground">
           <Clock className="size-5" />
           <div className="flex items-center gap-3">
             <span className="text-base font-medium">{dateStr}</span>
@@ -140,18 +140,18 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-foreground flex items-center gap-3 text-4xl font-bold">
-            <Sparkles className="text-warning size-8" />
+          <h1 className="flex items-center gap-3 text-4xl font-bold text-foreground">
+            <Sparkles className="size-8 text-warning" />
             {greeting}
           </h1>
           {userName && (
-            <p className="text-muted-foreground text-xl">
+            <p className="text-xl text-muted-foreground">
               {userName}，{t('home.welcomeBack')}
             </p>
           )}
         </div>
 
-        <p className="text-muted-foreground text-base">
+        <p className="text-base text-muted-foreground">
           {t('home.startComfyUIJourney')}
         </p>
       </div>

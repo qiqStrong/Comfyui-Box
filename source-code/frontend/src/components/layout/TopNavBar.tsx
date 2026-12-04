@@ -129,7 +129,7 @@ export function TopNavBar() {
     // 没有环境时，只显示添加环境按钮
     return (
       <>
-        <div className="dark:bg-dark-primary dark:border-dark-border flex h-12 items-center justify-between gap-2 overflow-x-auto border-b border-border bg-background px-4">
+        <div className="flex h-12 items-center justify-between gap-2 overflow-x-auto border-b border-border bg-background px-4 dark:border-dark-border dark:bg-dark-primary">
           <div className="flex items-center gap-2">
             {/* 添加环境按钮 */}
             <Button
@@ -149,7 +149,7 @@ export function TopNavBar() {
 
   return (
     <>
-      <div className="dark:bg-dark-primary dark:border-dark-border flex h-12 items-center justify-between gap-2 border-b border-border bg-background px-4">
+      <div className="flex h-12 items-center justify-between gap-2 border-b border-border bg-background px-4 dark:border-dark-border dark:bg-dark-primary">
         {/* 左侧：环境标签列表 */}
         <div className="flex flex-1 items-center gap-2">
           {environments.map((env) => {

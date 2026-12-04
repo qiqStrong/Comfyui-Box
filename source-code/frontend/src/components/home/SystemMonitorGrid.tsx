@@ -144,20 +144,20 @@ export const SystemMonitorGrid: React.FC<SystemMonitorGridProps> = ({ className 
   return (
     <div className={cn('space-y-3', className)}>
       <div className="flex items-center justify-between">
-        <h3 className="text-foreground text-lg font-semibold">
+        <h3 className="text-lg font-semibold text-foreground">
           {t('home.systemMonitor')}
         </h3>
         
         <div className="flex items-center gap-2">
           {monitorError && (
-            <span className="text-danger text-xs" title={monitorError}>
+            <span className="text-xs text-danger" title={monitorError}>
               {t('home.error.loadMonitorData')}
             </span>
           )}
           
           {monitorLoading && !monitorData && (
             <div className="flex items-center gap-1">
-              <div className="bg-primary size-2 animate-pulse rounded-full" />
+              <div className="size-2 animate-pulse rounded-full bg-primary" />
               <span className="text-xs text-muted-foreground">
                 {t('common.loading')}
               </span>
@@ -166,8 +166,8 @@ export const SystemMonitorGrid: React.FC<SystemMonitorGridProps> = ({ className 
           
           {!monitorError && !monitorLoading && monitorData && (
             <div className="flex items-center gap-1">
-              <div className="bg-success size-2 animate-pulse rounded-full" />
-              <span className="text-success text-xs">
+              <div className="size-2 animate-pulse rounded-full bg-success" />
+              <span className="text-xs text-success">
                 {t('home.monitor.realtimeUpdate')}
               </span>
             </div>

@@ -85,7 +85,7 @@ export function PresetSelector({
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-foreground">{t('env.acceleration.presetMode')}</span>
         </div>
-        <p className="text-[13px] text-muted-foreground mt-0.5">{t('env.acceleration.presetModeDesc')}</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{t('env.acceleration.presetModeDesc')}</p>
       </div>
 
       <div className="flex items-center gap-3">
@@ -94,21 +94,21 @@ export function PresetSelector({
           onValueChange={handleValueChange}
           disabled={isLoading}
         >
-          <SelectTrigger className="w-56 font-semibold bg-background/80 border-primary/20 shadow-sm">
+          <SelectTrigger className="w-56 border-primary/20 bg-background/80 font-semibold shadow-sm">
             <SelectValue placeholder={t('preset.selectPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
             {showGroups ? (
               <>
                 <SelectGroup>
-                  <div className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70 bg-muted/30 border-b border-border/50 mx-1 mb-1 rounded-t">
+                  <div className="mx-1 mb-1 rounded-t border-b border-border/50 bg-muted/30 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
                     {t('preset.officialGroup')}
                   </div>
                   {builtinPresets.map(renderPresetItem)}
                 </SelectGroup>
                 {customPresets.length > 0 && (
                   <SelectGroup>
-                    <div className="px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70 bg-muted/30 border-b border-border/50 mx-1 mt-2 mb-1 rounded-t">
+                    <div className="mx-1 mb-1 mt-2 rounded-t border-b border-border/50 bg-muted/30 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
                       {t('preset.customGroup')}
                     </div>
                     {customPresets.map(renderPresetItem)}
@@ -127,9 +127,9 @@ export function PresetSelector({
           variant="outline"
           size="sm"
           onClick={onSaveAs}
-          className="bg-background border-primary/20 text-primary hover:bg-primary/10"
+          className="border-primary/20 bg-background text-primary hover:bg-primary/10"
         >
-          <Save className="size-4 mr-1.5" />
+          <Save className="mr-1.5 size-4" />
           {t('preset.saveAs')}
         </Button>
 
@@ -137,9 +137,9 @@ export function PresetSelector({
           variant="outline"
           size="sm"
           onClick={onManage}
-          className="bg-background border-primary/20 text-primary hover:bg-primary/10"
+          className="border-primary/20 bg-background text-primary hover:bg-primary/10"
         >
-          <Settings className="size-4 mr-1.5" />
+          <Settings className="mr-1.5 size-4" />
           {t('preset.manage')}
         </Button>
       </div>

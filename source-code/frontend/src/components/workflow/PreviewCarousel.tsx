@@ -128,7 +128,7 @@ export function PreviewCarousel({
           <img
             src={previewFiles[currentIndex]}
             alt={t('workflow.previewImage', { index: currentIndex + 1 })}
-            className="relative z-10 h-full w-full object-cover"
+            className="relative z-10 size-full object-cover"
           />
 
           <div className="absolute inset-0 z-10 bg-gradient-to-t from-background to-transparent opacity-60" />
@@ -139,17 +139,17 @@ export function PreviewCarousel({
                 variant="ghost"
                 size="icon"
                 onClick={goToPrevious}
-                className="absolute left-2.5 top-1/2 z-20 h-7 w-7 -translate-y-1/2 bg-foreground/60 text-background opacity-0 transition-all hover:bg-foreground/80 group-hover/carousel:opacity-100"
+                className="absolute left-2.5 top-1/2 z-20 size-7 -translate-y-1/2 bg-foreground/60 text-background opacity-0 transition-all hover:bg-foreground/80 group-hover/carousel:opacity-100"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="size-4" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={goToNext}
-                className="absolute right-2.5 top-1/2 z-20 h-7 w-7 -translate-y-1/2 bg-foreground/60 text-background opacity-0 transition-all hover:bg-foreground/80 group-hover/carousel:opacity-100"
+                className="absolute right-2.5 top-1/2 z-20 size-7 -translate-y-1/2 bg-foreground/60 text-background opacity-0 transition-all hover:bg-foreground/80 group-hover/carousel:opacity-100"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="size-4" />
               </Button>
 
               <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
@@ -171,7 +171,7 @@ export function PreviewCarousel({
       ) : (
         <div className="absolute inset-0 z-10 flex items-center justify-center">
           <div className="flex flex-col items-center gap-2 text-muted-foreground">
-            <ImageOff className="h-12 w-12 opacity-30" />
+            <ImageOff className="size-12 opacity-30" />
             <span className="text-xs">{t('workflow.noPreview')}</span>
           </div>
         </div>
@@ -192,18 +192,18 @@ export function PreviewCarousel({
             size="icon"
             onClick={handleUploadClick}
             disabled={isUploading}
-            className="h-7 w-7 bg-foreground/60 text-background hover:bg-foreground/80"
+            className="size-7 bg-foreground/60 text-background hover:bg-foreground/80"
           >
-            <Upload className="h-3.5 w-3.5" />
+            <Upload className="size-3.5" />
           </Button>
           {hasPreviews && (
             <Button
               variant="ghost"
               size="icon"
               onClick={handleDeleteClick}
-              className="h-7 w-7 bg-foreground/60 text-background hover:bg-foreground/80 hover:text-danger"
+              className="size-7 bg-foreground/60 text-background hover:bg-foreground/80 hover:text-danger"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="size-3.5" />
             </Button>
           )}
         </div>

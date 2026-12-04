@@ -94,14 +94,14 @@ export default function EnvironmentInfo({ className = '' }: EnvironmentInfoProps
       <AlertDescription>
         <div className="mt-2 space-y-1 text-sm">
           <div className="flex items-center gap-2">
-            <span className="dark:text-dark-text-primary text-gray-700 font-medium">{t('dependency.pythonPath')}:</span>
-            <span className="dark:text-dark-text-secondary text-gray-600 truncate font-mono">
+            <span className="font-medium text-gray-700 dark:text-dark-text-primary">{t('dependency.pythonPath')}:</span>
+            <span className="truncate font-mono text-gray-600 dark:text-dark-text-secondary">
               {envInfo.pythonPath}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="dark:text-dark-text-primary text-gray-700 font-medium">{t('dependency.pythonVersion')}:</span>
-            <span className="dark:text-dark-text-secondary text-gray-600">
+            <span className="font-medium text-gray-700 dark:text-dark-text-primary">{t('dependency.pythonVersion')}:</span>
+            <span className="text-gray-600 dark:text-dark-text-secondary">
               {envInfo.pythonVersion}
             </span>
           </div>

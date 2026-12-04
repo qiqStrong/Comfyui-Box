@@ -365,14 +365,14 @@ function AppInitializer() {
   // 错误状态
   if (error) {
     return (
-      <div className="dark:bg-dark-primary flex h-screen items-center justify-center bg-background">
+      <div className="flex h-screen items-center justify-center bg-background dark:bg-dark-primary">
         <div className="max-w-md px-4 text-center">
-          <div className="text-red-500 mb-4">
+          <div className="mb-4 text-red-500">
             <svg className="mx-auto size-16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h2 className="dark:text-dark-foreground mb-2 text-xl font-semibold text-foreground">
+          <h2 className="mb-2 text-xl font-semibold text-foreground dark:text-dark-foreground">
             初始化失败
           </h2>
           <p className="mb-4 text-muted-foreground">{error}</p>
@@ -389,7 +389,7 @@ function AppInitializer() {
   // 加载状态
   if (!isReady || loading) {
     return (
-      <div className="dark:bg-dark-primary flex h-screen items-center justify-center bg-background">
+      <div className="flex h-screen items-center justify-center bg-background dark:bg-dark-primary">
         <div className="text-center">
           <div className="mx-auto mb-4 size-12 animate-spin rounded-full border-b-2 border-primary"></div>
           <p className="text-muted-foreground">

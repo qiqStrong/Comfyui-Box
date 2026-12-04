@@ -61,13 +61,13 @@ export default function ManualInstallSection() {
   }
 
   return (
-    <div className="dark:border-dark-border dark:bg-dark-secondary border-gray-200 bg-white rounded-lg border p-4">
-      <h3 className="dark:text-dark-text-primary text-gray-900 mb-4 font-semibold">{t("dependency.manualInstall")}</h3>
+    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-border dark:bg-dark-secondary">
+      <h3 className="mb-4 font-semibold text-gray-900 dark:text-dark-text-primary">{t("dependency.manualInstall")}</h3>
       
       <div className="space-y-4">
         {/* 包名输入 */}
         <div>
-          <label className="dark:text-dark-text-secondary text-gray-500 mb-2 block text-sm">
+          <label className="mb-2 block text-sm text-gray-500 dark:text-dark-text-secondary">
             包名
           </label>
           <div className="flex gap-2">
@@ -94,7 +94,7 @@ export default function ManualInstallSection() {
 
         {/* 版本选择 */}
         <div>
-          <label className="dark:text-dark-text-secondary text-gray-500 mb-2 block text-sm">
+          <label className="mb-2 block text-sm text-gray-500 dark:text-dark-text-secondary">
             版本
           </label>
           <Select
@@ -117,7 +117,7 @@ export default function ManualInstallSection() {
 
         {/* 安装模式切换 */}
         <div>
-          <label className="dark:text-dark-text-secondary text-gray-500 mb-2 block text-sm">
+          <label className="mb-2 block text-sm text-gray-500 dark:text-dark-text-secondary">
             操作模式
           </label>
           <Tabs

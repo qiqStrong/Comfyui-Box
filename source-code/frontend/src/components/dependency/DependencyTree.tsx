@@ -161,7 +161,7 @@ export const DependencyTree: React.FC<DependencyTreeProps> = ({
 
           {/* 包图标 */}
           {hasConflict ? (
-            <AlertCircle className="text-red-600 size-4 shrink-0" />
+            <AlertCircle className="size-4 shrink-0 text-red-600" />
           ) : (
             <Package className="size-4 shrink-0 text-muted-foreground" />
           )}

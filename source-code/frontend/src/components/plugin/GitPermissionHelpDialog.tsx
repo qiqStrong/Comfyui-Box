@@ -114,11 +114,11 @@ export function GitPermissionHelpDialog({
           </section>
 
           {/* 注意事项 */}
-          <section className="border-info bg-info/10 rounded border-l-4 p-3">
-            <h3 className="text-info mb-1 text-sm font-semibold">
+          <section className="rounded border-l-4 border-info bg-info/10 p-3">
+            <h3 className="mb-1 text-sm font-semibold text-info">
               💡 {t('plugin.gitPermission.tip')}
             </h3>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {t('plugin.gitPermission.oneTimeFix')}
             </p>
           </section>

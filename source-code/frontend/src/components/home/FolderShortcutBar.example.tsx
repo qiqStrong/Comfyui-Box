@@ -28,7 +28,7 @@ export default function FolderShortcutBarExample() {
             默认展示文件夹快捷方式，支持拖拽调整顺序
           </p>
         </div>
-        <div className="dark:bg-dark-bg-secondary bg-white rounded-lg border p-6">
+        <div className="rounded-lg border bg-white p-6 dark:bg-dark-bg-secondary">
           <FolderShortcutBar />
         </div>
       </section>
@@ -41,8 +41,8 @@ export default function FolderShortcutBarExample() {
             可以通过 className 属性自定义容器样式
           </p>
         </div>
-        <div className="dark:bg-dark-bg-secondary bg-white rounded-lg border p-6">
-          <FolderShortcutBar className="dark:bg-dark-bg-tertiary bg-gray-50 rounded-lg p-6" />
+        <div className="rounded-lg border bg-white p-6 dark:bg-dark-bg-secondary">
+          <FolderShortcutBar className="rounded-lg bg-gray-50 p-6 dark:bg-dark-bg-tertiary" />
         </div>
       </section>
 
@@ -52,7 +52,7 @@ export default function FolderShortcutBarExample() {
           <h2 className="mb-2 text-2xl font-bold">功能说明</h2>
           <div className="space-y-3 text-sm">
             <div className="flex items-start gap-3">
-              <div className="bg-blue-500 mt-1.5 size-2 rounded-full" />
+              <div className="mt-1.5 size-2 rounded-full bg-blue-500" />
               <div>
                 <p className="font-medium">拖拽排序</p>
                 <p className="text-muted-foreground">
@@ -61,7 +61,7 @@ export default function FolderShortcutBarExample() {
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="bg-blue-500 mt-1.5 size-2 rounded-full" />
+              <div className="mt-1.5 size-2 rounded-full bg-blue-500" />
               <div>
                 <p className="font-medium">路径同步</p>
                 <p className="text-muted-foreground">
@@ -70,7 +70,7 @@ export default function FolderShortcutBarExample() {
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="bg-blue-500 mt-1.5 size-2 rounded-full" />
+              <div className="mt-1.5 size-2 rounded-full bg-blue-500" />
               <div>
                 <p className="font-medium">设置入口</p>
                 <p className="text-muted-foreground">
@@ -79,7 +79,7 @@ export default function FolderShortcutBarExample() {
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="bg-blue-500 mt-1.5 size-2 rounded-full" />
+              <div className="mt-1.5 size-2 rounded-full bg-blue-500" />
               <div>
                 <p className="font-medium">响应式布局</p>
                 <p className="text-muted-foreground">
@@ -88,7 +88,7 @@ export default function FolderShortcutBarExample() {
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="bg-blue-500 mt-1.5 size-2 rounded-full" />
+              <div className="mt-1.5 size-2 rounded-full bg-blue-500" />
               <div>
                 <p className="font-medium">状态处理</p>
                 <p className="text-muted-foreground">
@@ -104,10 +104,10 @@ export default function FolderShortcutBarExample() {
       <section className="space-y-4">
         <div>
           <h2 className="mb-2 text-2xl font-bold">使用说明</h2>
-          <div className="dark:bg-dark-bg-tertiary bg-gray-50 space-y-4 rounded-lg p-6">
+          <div className="space-y-4 rounded-lg bg-gray-50 p-6 dark:bg-dark-bg-tertiary">
             <div>
               <h3 className="mb-2 font-medium">基础用法</h3>
-              <pre className="dark:bg-dark-bg-secondary bg-white overflow-x-auto rounded border p-4 text-xs">
+              <pre className="overflow-x-auto rounded border bg-white p-4 text-xs dark:bg-dark-bg-secondary">
 {`import { FolderShortcutBar } from '@/components/home/FolderShortcutBar'
 
 function HomePage() {
@@ -122,7 +122,7 @@ function HomePage() {
             
             <div>
               <h3 className="mb-2 font-medium">自定义样式</h3>
-              <pre className="dark:bg-dark-bg-secondary bg-white overflow-x-auto rounded border p-4 text-xs">
+              <pre className="overflow-x-auto rounded border bg-white p-4 text-xs dark:bg-dark-bg-secondary">
 {`import { FolderShortcutBar } from '@/components/home/FolderShortcutBar'
 
 function HomePage() {
@@ -144,7 +144,7 @@ function HomePage() {
           <h2 className="mb-2 text-2xl font-bold">Props</h2>
           <div className="overflow-hidden rounded-lg border">
             <table className="w-full text-sm">
-              <thead className="dark:bg-dark-bg-tertiary bg-gray-50">
+              <thead className="bg-gray-50 dark:bg-dark-bg-tertiary">
                 <tr>
                   <th className="p-3 text-left font-medium">属性</th>
                   <th className="p-3 text-left font-medium">类型</th>
@@ -152,7 +152,7 @@ function HomePage() {
                   <th className="p-3 text-left font-medium">说明</th>
                 </tr>
               </thead>
-              <tbody className="dark:divide-dark-border divide-y">
+              <tbody className="divide-y dark:divide-dark-border">
                 <tr>
                   <td className="p-3 font-mono text-xs">className</td>
                   <td className="p-3 font-mono text-xs">string</td>
@@ -172,11 +172,11 @@ function HomePage() {
           <div className="space-y-2 text-sm">
             <p className="text-muted-foreground">该组件依赖以下模块：</p>
             <ul className="list-inside list-disc space-y-1 text-muted-foreground">
-              <li><code className="dark:bg-dark-bg-tertiary bg-gray-100 rounded px-1.5 py-0.5 text-xs">useFolderShortcutStore</code> - 文件夹快捷方式状态管理</li>
-              <li><code className="dark:bg-dark-bg-tertiary bg-gray-100 rounded px-1.5 py-0.5 text-xs">useEnvStore</code> - 环境配置状态管理</li>
-              <li><code className="dark:bg-dark-bg-tertiary bg-gray-100 rounded px-1.5 py-0.5 text-xs">FolderShortcutCard</code> - 文件夹快捷方式卡片组件</li>
-              <li><code className="dark:bg-dark-bg-tertiary bg-gray-100 rounded px-1.5 py-0.5 text-xs">@dnd-kit/core</code> - 拖拽功能库</li>
-              <li><code className="dark:bg-dark-bg-tertiary bg-gray-100 rounded px-1.5 py-0.5 text-xs">@dnd-kit/sortable</code> - 排序功能库</li>
+              <li><code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-dark-bg-tertiary">useFolderShortcutStore</code> - 文件夹快捷方式状态管理</li>
+              <li><code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-dark-bg-tertiary">useEnvStore</code> - 环境配置状态管理</li>
+              <li><code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-dark-bg-tertiary">FolderShortcutCard</code> - 文件夹快捷方式卡片组件</li>
+              <li><code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-dark-bg-tertiary">@dnd-kit/core</code> - 拖拽功能库</li>
+              <li><code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-dark-bg-tertiary">@dnd-kit/sortable</code> - 排序功能库</li>
             </ul>
           </div>
         </div>

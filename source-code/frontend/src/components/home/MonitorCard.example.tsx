@@ -12,14 +12,14 @@ import { MonitorCard } from './MonitorCard'
  */
 export const MonitorCardExample = () => {
   return (
-    <div className="dark:bg-dark-primary bg-gray-50 min-h-screen space-y-6 p-8">
-      <h1 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+    <div className="min-h-screen space-y-6 bg-gray-50 p-8 dark:bg-dark-primary">
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
         MonitorCard 组件示例
       </h1>
 
       {/* 基础示例 */}
       <section className="space-y-4">
-        <h2 className="dark:text-dark-text-primary text-gray-800 text-xl font-semibold">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
           1. 基础使用
         </h2>
         <div className="grid grid-cols-3 gap-4">
@@ -49,7 +49,7 @@ export const MonitorCardExample = () => {
 
       {/* 温度预警示例 */}
       <section className="space-y-4">
-        <h2 className="dark:text-dark-text-primary text-gray-800 text-xl font-semibold">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
           2. 温度预警（自动变色）
         </h2>
         <div className="grid grid-cols-3 gap-4">
@@ -79,7 +79,7 @@ export const MonitorCardExample = () => {
 
       {/* 功率显示示例 */}
       <section className="space-y-4">
-        <h2 className="dark:text-dark-text-primary text-gray-800 text-xl font-semibold">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
           3. 功率显示（无进度条）
         </h2>
         <div className="grid grid-cols-3 gap-4">
@@ -112,7 +112,7 @@ export const MonitorCardExample = () => {
 
       {/* 数据缺失示例 */}
       <section className="space-y-4">
-        <h2 className="dark:text-dark-text-primary text-gray-800 text-xl font-semibold">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
           4. 数据缺失处理
         </h2>
         <div className="grid grid-cols-3 gap-4">
@@ -143,7 +143,7 @@ export const MonitorCardExample = () => {
 
       {/* 边界值示例 */}
       <section className="space-y-4">
-        <h2 className="dark:text-dark-text-primary text-gray-800 text-xl font-semibold">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
           5. 边界值测试
         </h2>
         <div className="grid grid-cols-3 gap-4">
@@ -173,7 +173,7 @@ export const MonitorCardExample = () => {
 
       {/* 完整的 3x3 监控网格示例 */}
       <section className="space-y-4">
-        <h2 className="dark:text-dark-text-primary text-gray-800 text-xl font-semibold">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
           6. 完整监控网格（3x3）
         </h2>
         <div className="grid grid-cols-3 gap-4">

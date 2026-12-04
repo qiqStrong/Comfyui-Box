@@ -161,7 +161,7 @@ const WorkspacePage = memo(() => {
   if (error) {
     return (
       <div className="flex h-full flex-col items-center justify-center space-y-4 p-8">
-        <AlertCircle className="text-red-500 size-16" />
+        <AlertCircle className="size-16 text-red-500" />
         <p className="text-lg font-medium">{t("workspace.error")}</p>
         <p className="max-w-md text-center text-sm text-muted-foreground">
           {error}
@@ -175,7 +175,7 @@ const WorkspacePage = memo(() => {
   if (!comfyUIStatus) {
     return (
       <div className="flex h-full flex-col items-center justify-center space-y-4 p-8">
-        <AlertCircle className="text-yellow-500 size-16" />
+        <AlertCircle className="size-16 text-yellow-500" />
         <p className="text-lg font-medium">{t("workspace.statusUnknown")}</p>
         <p className="max-w-md text-center text-sm text-muted-foreground">
           {t('workspace.statusInfoMissing')}

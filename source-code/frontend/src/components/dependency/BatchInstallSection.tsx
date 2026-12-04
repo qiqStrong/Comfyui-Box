@@ -37,13 +37,13 @@ export default function BatchInstallSection() {
   }
 
   return (
-    <div className="border-border bg-card rounded-lg border p-4">
-      <h3 className="text-foreground mb-4 font-semibold">{t("dependency.manifestInstall")}</h3>
+    <div className="rounded-lg border border-border bg-card p-4">
+      <h3 className="mb-4 font-semibold text-foreground">{t("dependency.manifestInstall")}</h3>
       
       <div className="space-y-4">
         {/* 文件选择 */}
         <div>
-          <label className="text-muted-foreground mb-2 block text-sm">
+          <label className="mb-2 block text-sm text-muted-foreground">
             requirements.txt 文件
           </label>
           <div className="flex gap-2">
@@ -66,7 +66,7 @@ export default function BatchInstallSection() {
 
         {/* 安装模式切换 */}
         <div>
-          <label className="text-muted-foreground mb-2 block text-sm">
+          <label className="mb-2 block text-sm text-muted-foreground">
             操作模式
           </label>
           <Tabs

@@ -136,11 +136,11 @@ export function CivitaiPullModal({
   return (
     <>
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader className="flex-shrink-0">
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("common.title.pullFromCivitai")}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-5 overflow-y-auto flex-1 pr-2 -mr-2">
+        <div className="-mr-2 flex-1 space-y-5 overflow-y-auto pr-2">
           {(loading || (progress && progress.stage === 'done')) && progress ? (
             <>
               <div className="flex items-center justify-between">
@@ -170,14 +170,14 @@ export function CivitaiPullModal({
                 </div>
                 
                 <div 
-                  className="max-h-20 overflow-y-auto rounded-md bg-muted/50 px-4 py-2 text-center text-sm text-muted-foreground break-words"
+                  className="max-h-20 overflow-y-auto break-words rounded-md bg-muted/50 px-4 py-2 text-center text-sm text-muted-foreground"
                   title={stopping ? t('lora.pullStage.stoppingWait') : progress.message}
                 >
                   {stopping ? t('lora.pullStage.stoppingWait') : progress.message}
                 </div>
               </div>
               
-              <div className="flex justify-end gap-2 pt-2 flex-shrink-0">
+              <div className="flex shrink-0 justify-end gap-2 pt-2">
                 {progress.stage === 'done' ? (
                   <Button 
                     onClick={onClose}
@@ -191,7 +191,7 @@ export function CivitaiPullModal({
                     <Button 
                       variant="outline" 
                       onClick={onToggleMinimize}
-                      className="gap-2 flex-shrink-0"
+                      className="shrink-0 gap-2"
                       disabled={stopping}
                     >
                       <Minimize2 className="size-4" />
@@ -200,7 +200,7 @@ export function CivitaiPullModal({
                     <Button 
                       variant="ghost" 
                       onClick={() => setShowForceCloseConfirm(true)}
-                      className="gap-2 flex-shrink-0 text-muted-foreground"
+                      className="shrink-0 gap-2 text-muted-foreground"
                       disabled={stopping && !stoppingTimeout}
                     >
                       {t('common.forceClose')}
@@ -208,7 +208,7 @@ export function CivitaiPullModal({
                     <Button 
                       variant="destructive" 
                       onClick={onStop}
-                      className="gap-2 flex-shrink-0"
+                      className="shrink-0 gap-2"
                       disabled={stopping}
                     >
                       {stopping ? (
@@ -255,9 +255,9 @@ export function CivitaiPullModal({
                   ) : (
                     <RefreshCw className="size-6 shrink-0" />
                   )}
-                  <div className="text-left min-w-0 flex-1">
-                    <div className="text-base font-medium whitespace-normal">{t("lora.pull.fullPull")}</div>
-                    <div className="text-sm font-normal text-muted-foreground whitespace-normal">
+                  <div className="min-w-0 flex-1 text-left">
+                    <div className="whitespace-normal text-base font-medium">{t("lora.pull.fullPull")}</div>
+                    <div className="whitespace-normal text-sm font-normal text-muted-foreground">
                       {t('lora.pull.fullPullDescription')}
                     </div>
                   </div>
@@ -276,16 +276,16 @@ export function CivitaiPullModal({
                   ) : (
                     <CloudDownload className="size-6 shrink-0" />
                   )}
-                  <div className="text-left min-w-0 flex-1">
-                    <div className="text-base font-medium whitespace-normal">{t("lora.pull.incrementalPull")}</div>
-                    <div className="text-sm font-normal text-muted-foreground whitespace-normal">
+                  <div className="min-w-0 flex-1 text-left">
+                    <div className="whitespace-normal text-base font-medium">{t("lora.pull.incrementalPull")}</div>
+                    <div className="whitespace-normal text-sm font-normal text-muted-foreground">
                       {t('lora.pull.incrementalPullDescription')}
                     </div>
                   </div>
                 </Button>
               </div>
               
-              <div className="flex justify-end pt-2 flex-shrink-0">
+              <div className="flex shrink-0 justify-end pt-2">
                 <Button variant="ghost" onClick={onClose} disabled={loading}>
                   {t('common.cancel')}
                 </Button>

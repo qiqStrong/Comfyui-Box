@@ -29,9 +29,9 @@ export function DependencyInfoSection({ dependencies, onRefresh }: DependencyInf
       <CardContent>
         <div className="space-y-3">
           {depItems.map((item, index) => (
-            <div key={index} className="border-gray-100 dark:border-gray-700 flex items-center justify-between border-b py-2 last:border-0">
-              <span className="text-gray-600 dark:text-gray-400 text-sm">{item.label}</span>
-              <span className="text-gray-900 dark:text-gray-100 text-sm font-medium">{item.value}</span>
+            <div key={index} className="flex items-center justify-between border-b border-gray-100 py-2 last:border-0 dark:border-gray-700">
+              <span className="text-sm text-gray-600 dark:text-gray-400">{item.label}</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{item.value}</span>
             </div>
           ))}
         </div>

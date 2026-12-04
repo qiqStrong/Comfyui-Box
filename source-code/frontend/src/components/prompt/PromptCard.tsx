@@ -210,17 +210,17 @@ export const PromptCard = forwardRef<HTMLDivElement, PromptCardProps>(function P
       onMouseLeave={handleMouseLeave}
       onMouseDown={handleMouseDown}
     >
-      <div className="w-32 flex-shrink-0 border-r border-border-subtle bg-background cursor-grab">
+      <div className="w-32 shrink-0 cursor-grab border-r border-border-subtle bg-background">
         {prompt.previewImage ? (
           <img
             src={prompt.previewImage}
             alt={prompt.name}
-            className="h-full w-full object-cover opacity-90 transition-opacity duration-300 group-hover:opacity-100"
+            className="size-full object-cover opacity-90 transition-opacity duration-300 group-hover:opacity-100"
             loading="lazy"
             draggable={false}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground/60">
+          <div className="flex size-full items-center justify-center text-xs text-muted-foreground/60">
             {t('prompt.card.noPreview')}
           </div>
         )}
@@ -300,7 +300,7 @@ export const PromptCard = forwardRef<HTMLDivElement, PromptCardProps>(function P
               )}
               {params?.workflowName && (
                 <span
-                  className="max-w-[8rem] truncate rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+                  className="max-w-32 truncate rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
                   title={`${t('prompt.card.workflowSource')}: ${params.workflowName}`}
                 >
                   ⚙ {params.workflowName}
@@ -341,7 +341,7 @@ export const PromptCard = forwardRef<HTMLDivElement, PromptCardProps>(function P
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-6 w-6 p-0"
+                className="size-6 p-0"
                 onClick={handleEdit}
               >
                 <Pencil className="size-3.5 text-muted-foreground hover:text-primary" />
@@ -349,7 +349,7 @@ export const PromptCard = forwardRef<HTMLDivElement, PromptCardProps>(function P
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-6 w-6 p-0 hover:bg-danger/10"
+                className="size-6 p-0 hover:bg-danger/10"
                 onClick={handleDelete}
               >
                 <Trash2 className="size-3.5 text-muted-foreground hover:text-danger" />

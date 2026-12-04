@@ -30,8 +30,8 @@ export default function ToolboxSection() {
   }
 
   return (
-    <div className="dark:border-dark-border dark:bg-dark-secondary border-gray-200 bg-white rounded-lg border p-4">
-      <h3 className="dark:text-dark-text-primary text-gray-900 mb-4 font-semibold">{t("dependency.toolbox")}</h3>
+    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-border dark:bg-dark-secondary">
+      <h3 className="mb-4 font-semibold text-gray-900 dark:text-dark-text-primary">{t("dependency.toolbox")}</h3>
       
       <div className="space-y-2">
         {/* 打开终端按钮 */}

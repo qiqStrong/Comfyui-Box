@@ -138,7 +138,7 @@ export function VersionCard({
           {showReleaseNotes && (
             <div className="mt-2 rounded-md border bg-muted/30 p-3">
               <div 
-                className="prose prose-sm dark:prose-invert max-w-none text-sm"
+                className="prose prose-sm max-w-none text-sm dark:prose-invert"
                 dangerouslySetInnerHTML={{ __html: version.releaseNotesHtml || '' }}
               />
               {version.releaseUrl && (

@@ -179,7 +179,7 @@ export default function DiffDialog({ snapshot, open, onClose }: Props) {
                         ))}
                         {diff.dependencies.removed.map((d) => (
                           <tr key={`rm-${d.name}`}>
-                            <td className="px-3 py-1.5"><Badge className="text-success-foreground bg-success text-xs">{t("rescue.install")}</Badge></td>
+                            <td className="px-3 py-1.5"><Badge className="bg-success text-xs text-success-foreground">{t("rescue.install")}</Badge></td>
                             <td className="px-3 py-1.5 text-content-primary">{d.name}</td>
                             <td className="px-3 py-1.5 text-content-secondary">{d.version}</td>
                           </tr>
@@ -219,7 +219,7 @@ export default function DiffDialog({ snapshot, open, onClose }: Props) {
                         ))}
                         {diff.plugins.removed.map((p) => (
                           <tr key={`prm-${p}`}>
-                            <td className="px-3 py-1.5"><Badge className="text-success-foreground bg-success text-xs">{t("rescue.restore")}</Badge></td>
+                            <td className="px-3 py-1.5"><Badge className="bg-success text-xs text-success-foreground">{t("rescue.restore")}</Badge></td>
                             <td className="px-3 py-1.5 text-content-primary">{p}</td>
                           </tr>
                         ))}

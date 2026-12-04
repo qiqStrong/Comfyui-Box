@@ -32,12 +32,12 @@ export const DeleteConfirmDialog: React.FC<DeleteConfirmDialogProps> = ({
           <DialogTitle>{t('env.deleteEnvTitle')}</DialogTitle>
         </DialogHeader>
 
-        <p className="text-muted-foreground mb-3">
+        <p className="mb-3 text-muted-foreground">
           {t('env.deleteEnvConfirm', { alias })}
         </p>
 
-        <div className="border-warning bg-warning/10 mb-6 rounded border-l-4 p-3">
-          <p className="text-warning text-sm">
+        <div className="mb-6 rounded border-l-4 border-warning bg-warning/10 p-3">
+          <p className="text-sm text-warning">
             {t('env.deleteEnvWarning')}
           </p>
         </div>

@@ -85,10 +85,10 @@ export function WorkflowGraph({ data, selectedPluginId, className }: WorkflowGra
         proOptions={{ hideAttribution: true }}
       >
         <Background variant={'dots' as BackgroundVariant} gap={20} size={1} color="hsl(var(--border-subtle))" />
-        <Controls className="!bg-surface !border-border-subtle" />
+        <Controls className="!border-border-subtle !bg-surface" />
         <MiniMap
           nodeColor={nodeColor}
-          className="!bg-surface !border-border-subtle"
+          className="!border-border-subtle !bg-surface"
           maskColor="hsl(var(--background)/0.8)"
         />
       </ReactFlow>

@@ -88,7 +88,7 @@ export const VersionSwitchCard: React.FC<VersionSwitchCardProps> = ({
           {progress.requiresForce && progress.currentStep === 'idle' && (
             <div className="rounded-lg border-2 border-warning/50 bg-warning/10 p-4">
               <div className="flex items-start gap-3">
-                <div className="text-warning-foreground mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-warning text-xs font-bold">
+                <div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-warning text-xs font-bold text-warning-foreground">
                   !
                 </div>
                 <div className="flex-1 space-y-2">

@@ -145,7 +145,7 @@ export const ComfyUIStatusBar: React.FC<ComfyUIStatusBarProps> = ({ className })
         subText: t('home.status.startingService'),
         color: 'text-warning',
         bgColor: 'bg-warning',
-        icon: <Loader2 className="text-warning size-5 animate-spin" />
+        icon: <Loader2 className="size-5 animate-spin text-warning" />
       }
     }
     
@@ -155,7 +155,7 @@ export const ComfyUIStatusBar: React.FC<ComfyUIStatusBarProps> = ({ className })
         subText: t('home.status.serviceNormal'),
         color: 'text-success',
         bgColor: 'bg-success',
-        icon: <Activity className="text-success size-5 animate-pulse" />
+        icon: <Activity className="size-5 animate-pulse text-success" />
       }
     }
     
@@ -181,7 +181,7 @@ export const ComfyUIStatusBar: React.FC<ComfyUIStatusBarProps> = ({ className })
         className
       )}
     >
-      <div className="bg-surface-hover flex items-center justify-between rounded-xl p-3">
+      <div className="flex items-center justify-between rounded-xl bg-surface-hover p-3">
         <div className="flex items-center gap-3">
           <div className="relative">
             <div
@@ -204,7 +204,7 @@ export const ComfyUIStatusBar: React.FC<ComfyUIStatusBarProps> = ({ className })
               {statusInfo.text}
             </div>
             {statusInfo.subText && (
-              <div className="text-muted-foreground text-xs">
+              <div className="text-xs text-muted-foreground">
                 {statusInfo.subText}
               </div>
             )}
@@ -216,26 +216,26 @@ export const ComfyUIStatusBar: React.FC<ComfyUIStatusBarProps> = ({ className })
 
       {currentEnv && (
         <div className="mt-3 space-y-2">
-          <div className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {t('home.currentEnv')}
           </div>
           
-          <div className="bg-surface-hover rounded-lg p-2.5">
-            <div className="text-foreground text-sm font-semibold">
+          <div className="rounded-lg bg-surface-hover p-2.5">
+            <div className="text-sm font-semibold text-foreground">
               {currentEnv.name || t('home.defaultEnvironment')}
             </div>
           </div>
           
           {currentEnv.dependencies?.pythonVersion && (
-            <div className="hover:bg-surface-hover flex items-center gap-2 rounded-lg p-1.5 transition-colors">
-              <div className="bg-primary/10 rounded-md p-1.5">
-                <Cpu className="text-primary size-3.5" />
+            <div className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-surface-hover">
+              <div className="rounded-md bg-primary/10 p-1.5">
+                <Cpu className="size-3.5 text-primary" />
               </div>
               <div className="flex-1">
-                <div className="text-muted-foreground text-xs">
+                <div className="text-xs text-muted-foreground">
                   Python
                 </div>
-                <div className="text-foreground text-sm font-medium">
+                <div className="text-sm font-medium text-foreground">
                   {currentEnv.dependencies.pythonVersion}
                 </div>
               </div>
@@ -243,30 +243,30 @@ export const ComfyUIStatusBar: React.FC<ComfyUIStatusBarProps> = ({ className })
           )}
           
           {currentEnv.dependencies?.pytorchVersion && (
-            <div className="hover:bg-surface-hover flex items-center gap-2 rounded-lg p-1.5 transition-colors">
-              <div className="bg-warning/10 rounded-md p-1.5">
-                <Zap className="text-warning size-3.5" />
+            <div className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-surface-hover">
+              <div className="rounded-md bg-warning/10 p-1.5">
+                <Zap className="size-3.5 text-warning" />
               </div>
               <div className="flex-1">
-                <div className="text-muted-foreground text-xs">
+                <div className="text-xs text-muted-foreground">
                   PyTorch
                 </div>
-                <div className="text-foreground text-sm font-medium">
+                <div className="text-sm font-medium text-foreground">
                   {currentEnv.dependencies.pytorchVersion}
                 </div>
               </div>
             </div>
           )}
 
-          <div className="hover:bg-surface-hover flex items-center gap-2 rounded-lg p-1.5 transition-colors">
-            <div className="bg-success/10 rounded-md p-1.5">
-              <Clock className="text-success size-3.5" />
+          <div className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-surface-hover">
+            <div className="rounded-md bg-success/10 p-1.5">
+              <Clock className="size-3.5 text-success" />
             </div>
             <div className="flex-1">
-              <div className="text-muted-foreground text-xs">
+              <div className="text-xs text-muted-foreground">
                 {t('home.uptime')}
               </div>
-              <div className="text-foreground text-sm font-medium">
+              <div className="text-sm font-medium text-foreground">
                 {formatUptime(localUptime)}
               </div>
             </div>

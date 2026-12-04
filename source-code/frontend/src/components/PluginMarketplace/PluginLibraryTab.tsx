@@ -422,7 +422,7 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
                   onClick={handleInstallFromGithub}
                   disabled={!state.githubUrl.trim() || installingPluginName !== null}
                   size="sm"
-                  className="border-black/20 dark:border-white/10 flex shrink-0 items-center gap-1 border"
+                  className="flex shrink-0 items-center gap-1 border border-black/20 dark:border-white/10"
                 >
                   <Download className="size-3" />
                   {t('common.install')}
@@ -573,7 +573,7 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
 
       {state.selectedPlugin && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center" onClick={handleCloseDialog}>
-          <div className="bg-black/50 fixed inset-0" onClick={handleCloseDialog} />
+          <div className="fixed inset-0 bg-black/50" onClick={handleCloseDialog} />
           
           <div className="relative z-[60] w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg" onClick={e => e.stopPropagation()}>
             <div className="border-b border-border p-6">

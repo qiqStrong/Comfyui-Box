@@ -77,8 +77,8 @@ export const ResponsiveLayoutExample: React.FC = () => {
  */
 export const DarkThemeExample: React.FC = () => {
   return (
-    <div className="bg-gray-900 min-h-screen p-4">
-      <h2 className="text-white mb-4 text-xl font-bold">深色主题</h2>
+    <div className="min-h-screen bg-gray-900 p-4">
+      <h2 className="mb-4 text-xl font-bold text-white">深色主题</h2>
       <div className="dark">
         <ComfyUIStatusCard />
       </div>
@@ -93,9 +93,9 @@ export const DarkThemeExample: React.FC = () => {
  */
 export const FullPageExample: React.FC = () => {
   return (
-    <div className="bg-gray-50 dark:bg-gray-900 min-h-screen p-6">
+    <div className="min-h-screen bg-gray-50 p-6 dark:bg-gray-900">
       <div className="mx-auto max-w-7xl">
-        <h1 className="text-gray-900 dark:text-white mb-6 text-3xl font-bold">
+        <h1 className="mb-6 text-3xl font-bold text-gray-900 dark:text-white">
           ComfyUI 管理面板
         </h1>
         
@@ -105,8 +105,8 @@ export const FullPageExample: React.FC = () => {
           
           {/* 其他卡片可以放在这里 */}
           <div className="lg:col-span-2">
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-md">
-              <h2 className="text-gray-900 dark:text-white mb-4 text-xl font-semibold">
+            <div className="rounded-lg bg-white p-6 shadow-md dark:bg-gray-800">
+              <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
                 其他内容区域
               </h2>
               <p className="text-gray-600 dark:text-gray-400">
@@ -133,7 +133,7 @@ export const StatusExplanationExample: React.FC = () => {
       <div className="space-y-4">
         <div>
           <h3 className="mb-2 font-semibold">运行中状态</h3>
-          <ul className="text-gray-600 dark:text-gray-400 mb-2 list-inside list-disc text-sm">
+          <ul className="mb-2 list-inside list-disc text-sm text-gray-600 dark:text-gray-400">
             <li>显示绿色脉冲指示器</li>
             <li>显示"运行中"文本</li>
             <li>显示端口号和运行时长</li>
@@ -144,7 +144,7 @@ export const StatusExplanationExample: React.FC = () => {
         
         <div>
           <h3 className="mb-2 font-semibold">已停止状态</h3>
-          <ul className="text-gray-600 dark:text-gray-400 mb-2 list-inside list-disc text-sm">
+          <ul className="mb-2 list-inside list-disc text-sm text-gray-600 dark:text-gray-400">
             <li>显示灰色静态指示器</li>
             <li>显示"已停止"文本</li>
             <li>不显示运行信息</li>

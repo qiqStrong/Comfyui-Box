@@ -70,8 +70,8 @@ export function CloseConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-4">
+      <DialogContent className="overflow-hidden p-0 sm:max-w-[420px]">
+        <DialogHeader className="px-6 pb-4 pt-6">
           <DialogTitle className="text-lg font-semibold">
             {t('titleBar.window.closeConfirmTitle')}
           </DialogTitle>
@@ -80,7 +80,7 @@ export function CloseConfirmDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-6 pb-4 space-y-3">
+        <div className="space-y-3 px-6 pb-4">
           <button
             onClick={handleMinimizeToTray}
             className={cn(
@@ -89,14 +89,14 @@ export function CloseConfirmDialog({
               "transition-all duration-200 cursor-pointer"
             )}
           >
-            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-brand/10 group-hover:bg-brand/20 transition-colors">
+            <div className="flex size-10 items-center justify-center rounded-full bg-brand/10 transition-colors group-hover:bg-brand/20">
               <Minimize2 className="size-5 text-brand" />
             </div>
             <div className="flex-1 text-left">
               <div className="font-medium text-foreground">
                 {t('titleBar.window.minimizeToTray')}
               </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
+              <div className="mt-0.5 text-xs text-muted-foreground">
                 {t('titleBar.window.minimizeToTrayHint')}
               </div>
             </div>
@@ -110,22 +110,22 @@ export function CloseConfirmDialog({
               "transition-all duration-200 cursor-pointer"
             )}
           >
-            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-danger/10 group-hover:bg-danger/20 transition-colors">
+            <div className="flex size-10 items-center justify-center rounded-full bg-danger/10 transition-colors group-hover:bg-danger/20">
               <X className="size-5 text-danger" />
             </div>
             <div className="flex-1 text-left">
               <div className="font-medium text-danger">
                 {t('titleBar.window.closeAppAction')}
               </div>
-              <div className="text-xs text-danger/70 mt-0.5">
+              <div className="mt-0.5 text-xs text-danger/70">
                 {t('titleBar.window.closeAppHint')}
               </div>
             </div>
           </button>
         </div>
 
-        <div className="px-6 py-4 bg-muted/30 border-t border-border flex items-center justify-between gap-3">
-          <Label className="flex cursor-pointer items-center gap-2.5 select-none">
+        <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/30 px-6 py-4">
+          <Label className="flex cursor-pointer select-none items-center gap-2.5">
             <Checkbox
               checked={dontAskAgain}
               onCheckedChange={(checked) => setDontAskAgain(checked === true)}

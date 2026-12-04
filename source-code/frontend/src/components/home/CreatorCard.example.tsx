@@ -66,31 +66,31 @@ const exampleCreators: Creator[] = [
  */
 export const CreatorCardExample: React.FC = () => {
   return (
-    <div className="dark:bg-dark-background bg-gray-50 min-h-screen space-y-8 p-8">
+    <div className="min-h-screen space-y-8 bg-gray-50 p-8 dark:bg-dark-background">
       <div className="mx-auto max-w-7xl">
-        <h1 className="dark:text-dark-text-primary text-gray-900 mb-2 text-3xl font-bold">
+        <h1 className="mb-2 text-3xl font-bold text-gray-900 dark:text-dark-text-primary">
           CreatorCard 组件示例
         </h1>
-        <p className="dark:text-dark-text-secondary text-gray-600 mb-8">
+        <p className="mb-8 text-gray-600 dark:text-dark-text-secondary">
           展示不同平台和场景下的创作者卡片
         </p>
 
         {/* 单个卡片示例 */}
         <section className="mb-12">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-2xl font-semibold">
+          <h2 className="mb-4 text-2xl font-semibold text-gray-800 dark:text-dark-text-primary">
             单个卡片
           </h2>
-          <div className="dark:bg-dark-surface bg-white max-w-xs rounded-lg p-6 shadow-sm">
+          <div className="max-w-xs rounded-lg bg-white p-6 shadow-sm dark:bg-dark-surface">
             <CreatorCard creator={exampleCreators[0]} />
           </div>
         </section>
 
         {/* 网格布局示例 (3列) */}
         <section className="mb-12">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-2xl font-semibold">
+          <h2 className="mb-4 text-2xl font-semibold text-gray-800 dark:text-dark-text-primary">
             网格布局 (3列)
           </h2>
-          <div className="dark:bg-dark-surface bg-white rounded-lg p-6 shadow-sm">
+          <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-dark-surface">
             <div className="grid grid-cols-3 gap-4">
               {exampleCreators.slice(0, 3).map(creator => (
                 <CreatorCard key={creator.id} creator={creator} />
@@ -101,10 +101,10 @@ export const CreatorCardExample: React.FC = () => {
 
         {/* 所有平台示例 */}
         <section className="mb-12">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-2xl font-semibold">
+          <h2 className="mb-4 text-2xl font-semibold text-gray-800 dark:text-dark-text-primary">
             所有平台图标
           </h2>
-          <div className="dark:bg-dark-surface bg-white rounded-lg p-6 shadow-sm">
+          <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-dark-surface">
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               {exampleCreators.map(creator => (
                 <CreatorCard key={creator.id} creator={creator} />
@@ -115,13 +115,13 @@ export const CreatorCardExample: React.FC = () => {
 
         {/* 响应式布局示例 */}
         <section className="mb-12">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-2xl font-semibold">
+          <h2 className="mb-4 text-2xl font-semibold text-gray-800 dark:text-dark-text-primary">
             响应式布局
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600 mb-4 text-sm">
+          <p className="mb-4 text-sm text-gray-600 dark:text-dark-text-secondary">
             调整浏览器窗口大小查看响应式效果
           </p>
-          <div className="dark:bg-dark-surface bg-white rounded-lg p-6 shadow-sm">
+          <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-dark-surface">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {exampleCreators.map(creator => (
                 <CreatorCard key={creator.id} creator={creator} />
@@ -132,11 +132,11 @@ export const CreatorCardExample: React.FC = () => {
 
         {/* 交互说明 */}
         <section className="mb-12">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-2xl font-semibold">
+          <h2 className="mb-4 text-2xl font-semibold text-gray-800 dark:text-dark-text-primary">
             交互说明
           </h2>
-          <div className="dark:bg-dark-surface bg-white rounded-lg p-6 shadow-sm">
-            <ul className="dark:text-dark-text-secondary text-gray-700 space-y-2">
+          <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-dark-surface">
+            <ul className="space-y-2 text-gray-700 dark:text-dark-text-secondary">
               <li className="flex items-start">
                 <span className="mr-2">✓</span>
                 <span>悬停卡片时，背景色会变化</span>
@@ -167,35 +167,35 @@ export const CreatorCardExample: React.FC = () => {
 
         {/* 平台图标说明 */}
         <section>
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-2xl font-semibold">
+          <h2 className="mb-4 text-2xl font-semibold text-gray-800 dark:text-dark-text-primary">
             平台图标映射
           </h2>
-          <div className="dark:bg-dark-surface bg-white rounded-lg p-6 shadow-sm">
+          <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-dark-surface">
             <table className="w-full text-left">
               <thead>
-                <tr className="dark:border-dark-border border-b">
-                  <th className="dark:text-dark-text-primary text-gray-700 pb-2">平台</th>
-                  <th className="dark:text-dark-text-primary text-gray-700 pb-2">图标</th>
-                  <th className="dark:text-dark-text-primary text-gray-700 pb-2">说明</th>
+                <tr className="border-b dark:border-dark-border">
+                  <th className="pb-2 text-gray-700 dark:text-dark-text-primary">平台</th>
+                  <th className="pb-2 text-gray-700 dark:text-dark-text-primary">图标</th>
+                  <th className="pb-2 text-gray-700 dark:text-dark-text-primary">说明</th>
                 </tr>
               </thead>
-              <tbody className="dark:text-dark-text-secondary text-gray-600">
-                <tr className="dark:border-dark-border border-b">
+              <tbody className="text-gray-600 dark:text-dark-text-secondary">
+                <tr className="border-b dark:border-dark-border">
                   <td className="py-2">bilibili</td>
                   <td className="py-2">Video</td>
                   <td className="py-2">B站创作者</td>
                 </tr>
-                <tr className="dark:border-dark-border border-b">
+                <tr className="border-b dark:border-dark-border">
                   <td className="py-2">youtube</td>
                   <td className="py-2">Youtube</td>
                   <td className="py-2">YouTube 创作者</td>
                 </tr>
-                <tr className="dark:border-dark-border border-b">
+                <tr className="border-b dark:border-dark-border">
                   <td className="py-2">github</td>
                   <td className="py-2">Github</td>
                   <td className="py-2">GitHub 开发者</td>
                 </tr>
-                <tr className="dark:border-dark-border border-b">
+                <tr className="border-b dark:border-dark-border">
                   <td className="py-2">web</td>
                   <td className="py-2">Globe</td>
                   <td className="py-2">网站/其他平台</td>

@@ -56,7 +56,7 @@ export function PrecisionControlSection({ config, onConfigChange }: PrecisionCon
               variant="ghost"
               size="icon"
               onClick={() => setShowUnetHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.unetPrecisionHelp')}
             >
               <HelpCircle className="size-4" />
@@ -91,7 +91,7 @@ export function PrecisionControlSection({ config, onConfigChange }: PrecisionCon
               variant="ghost"
               size="icon"
               onClick={() => setShowVaeHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.vaePrecisionHelp')}
             >
               <HelpCircle className="size-4" />
@@ -126,7 +126,7 @@ export function PrecisionControlSection({ config, onConfigChange }: PrecisionCon
               variant="ghost"
               size="icon"
               onClick={() => setShowTextEncHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.textEncoderPrecisionHelp')}
             >
               <HelpCircle className="size-4" />

@@ -105,7 +105,7 @@ export default function ProcessManagePage() {
               <div className="flex items-center gap-2">
                 <div
                   className={`size-3 rounded-full ${
-                    status.isRunning ? 'bg-green-500 animate-pulse' : 'bg-gray-400'
+                    status.isRunning ? 'animate-pulse bg-green-500' : 'bg-gray-400'
                   }`}
                 />
                 <span className="font-medium">
@@ -165,7 +165,7 @@ export default function ProcessManagePage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="bg-black text-green-400 h-96 overflow-y-auto rounded-lg p-4 font-mono text-sm">
+          <div className="h-96 overflow-y-auto rounded-lg bg-black p-4 font-mono text-sm text-green-400">
             {logs.length > 0 ? (
               logs.map((log, index) => (
                 <div key={index} className="mb-1">

@@ -111,14 +111,14 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
     if (causes && causes.length > 0 && solutions && solutions.length > 0) {
       return (
         <div className="space-y-2">
-          <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-          <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+          <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+          <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
             {causes.map((cause, index) => (
               <li key={index}>{cause}</li>
             ))}
           </ul>
-          <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-          <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+          <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+          <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
             {solutions.map((solution, index) => (
               <li key={index}>{solution}</li>
             ))}
@@ -132,13 +132,13 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'timeout':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.networkUnstable")}</li>
               <li>{t("plugin.gitError.remoteSlow")}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.checkNetwork")}</li>
               <li>{t("plugin.gitError.retryLater")}</li>
               <li>{t('plugin.gitError.configProxyInSettings')}</li>
@@ -148,31 +148,31 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'permission':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t('plugin.gitError.gitRepoCorrupted')}</li>
               <li>{t("plugin.gitError.folderPermission")}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.clickTopRight")} <strong className="text-foreground">{t('plugin.gitError.gitPermissionFix')}</strong> {t('plugin.gitError.button')}</li>
-              <li>{t("plugin.gitError.orRunCommand")}:<code className="bg-muted text-foreground rounded px-1 py-0.5 text-xs">git config --global --add safe.directory [{t('plugin.gitError.pluginPath')}]</code></li>
+              <li>{t("plugin.gitError.orRunCommand")}:<code className="rounded bg-muted px-1 py-0.5 text-xs text-foreground">git config --global --add safe.directory [{t('plugin.gitError.pluginPath')}]</code></li>
             </ul>
           </div>
         );
       case 'repository':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t('plugin.gitError.gitRepoCorrupted')}</li>
               <li>{t("plugin.gitError.emptyRepo")}</li>
               <li>{t('plugin.gitError.headRefLost')}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.tryReclone")}</li>
-              <li>{t("plugin.gitError.orRunInFolder")}:<code className="bg-muted text-foreground rounded px-1 py-0.5 text-xs">git fsck</code> {t('plugin.gitError.checkIntegrity')}</li>
+              <li>{t("plugin.gitError.orRunInFolder")}:<code className="rounded bg-muted px-1 py-0.5 text-xs text-foreground">git fsck</code> {t('plugin.gitError.checkIntegrity')}</li>
               <li>{t("plugin.gitError.needCommit")}</li>
             </ul>
           </div>
@@ -180,14 +180,14 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'network':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.cannotConnect")}</li>
               <li>{t('plugin.gitError.dnsFailed')}</li>
               <li>{t('plugin.gitError.sslCertIssue')}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.checkNetwork")}</li>
               <li>{t('plugin.gitError.configProxyInSettings')}</li>
               <li>{t("plugin.gitError.checkFirewall")}</li>
@@ -197,13 +197,13 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'remote':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.noRemote")}</li>
               <li>{t("plugin.gitError.remoteCorrupted")}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.checkValidRepo")}</li>
               <li>{t("plugin.gitError.reconfigureRemote")}</li>
             </ul>
@@ -212,14 +212,14 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'branch':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.branchNotExist")}</li>
               <li>{t("plugin.gitError.noUpstream")}</li>
               <li>{t("plugin.gitError.detachedHead")}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.viewBranches")}</li>
               <li>{t("plugin.gitError.configureUpstream")}</li>
             </ul>
@@ -228,13 +228,13 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'commit':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.noCommits")}</li>
               <li>{t("plugin.gitError.commitCorrupted")}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.checkIntegrity")}</li>
               <li>{t("plugin.gitError.mayNeedReclone")}</li>
             </ul>
@@ -243,13 +243,13 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'authentication':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.authFailed")}</li>
               <li>{t("plugin.gitError.tokenExpired")}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.checkCredentials")}</li>
               <li>{t("plugin.gitError.useSshOrToken")}</li>
             </ul>
@@ -258,13 +258,13 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       case 'conflict':
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.possibleCauses")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.possibleCauses")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.conflictChanges")}</li>
               <li>{t("plugin.gitError.unstagedChanges")}</li>
             </ul>
-            <p className="text-foreground mt-2 text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="mt-2 text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.resolveConflict")}</li>
               <li>{t("plugin.gitError.commitOrStage")}</li>
             </ul>
@@ -273,8 +273,8 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
       default:
         return (
           <div className="space-y-2">
-            <p className="text-foreground text-sm">{t("plugin.gitError.suggestedAction")}:</p>
-            <ul className="text-muted-foreground list-inside list-disc space-y-1 text-sm">
+            <p className="text-sm text-foreground">{t("plugin.gitError.suggestedAction")}:</p>
+            <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
               <li>{t("plugin.gitError.viewDetailLog")}</li>
               <li>{t("plugin.gitError.tryFetch")}</li>
               <li>{t("plugin.gitError.contactSupport")}</li>
@@ -359,25 +359,25 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
             <div className="flex items-start gap-2">
               <AlertCircle className={cn('h-5 w-5 mt-0.5 shrink-0', getIconColor())} />
               <div className="flex-1">
-                <h4 className="text-foreground text-base font-semibold">{t('plugin.gitError.gitInfoFetchFailed')}</h4>
-                <p className="text-muted-foreground mt-1 text-sm">
+                <h4 className="text-base font-semibold text-foreground">{t('plugin.gitError.gitInfoFetchFailed')}</h4>
+                <p className="mt-1 text-sm text-muted-foreground">
                   {t('plugin.plugin')}: {pluginName}
                 </p>
               </div>
             </div>
 
-            <div className="border-border bg-muted rounded-md border p-3">
-              <p className="text-foreground text-sm font-medium">{errorMessage}</p>
+            <div className="rounded-md border border-border bg-muted p-3">
+              <p className="text-sm font-medium text-foreground">{errorMessage}</p>
             </div>
 
-            <div className="border-border border-t pt-4">
+            <div className="border-t border-border pt-4">
               {getSolution()}
             </div>
 
             {errorType === 'remote' && onSetRemoteUrl && (
-              <div className="border-border border-t pt-4">
+              <div className="border-t border-border pt-4">
                 <div className="space-y-2">
-                  <label htmlFor="remote-url-input" className="text-foreground text-sm font-medium">
+                  <label htmlFor="remote-url-input" className="text-sm font-medium text-foreground">
                     {t('plugin.gitError.inputRemoteUrl')}
                   </label>
                   <Input
@@ -402,11 +402,11 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
               </div>
             )}
 
-            <div className="border-border border-t pt-4">
+            <div className="border-t border-border pt-4">
               <Button
                 onClick={() => setShowDetail(!showDetail)}
                 variant="ghost"
-                className="text-foreground h-auto w-full justify-start gap-2 p-0 text-sm font-medium transition-colors"
+                className="h-auto w-full justify-start gap-2 p-0 text-sm font-medium text-foreground transition-colors"
               >
                 {showDetail ? (
                   <ChevronUp className="size-4" />
@@ -416,8 +416,8 @@ export const GitErrorPopover: React.FC<GitErrorPopoverProps> = ({
                 <span>{t("plugin.gitError.detailedLog")}</span>
               </Button>
               {showDetail && (
-                <div className="border-border bg-muted mt-2 max-h-48 overflow-y-auto rounded-md border p-3">
-                  <pre className="text-foreground whitespace-pre-wrap break-words font-mono text-xs">
+                <div className="mt-2 max-h-48 overflow-y-auto rounded-md border border-border bg-muted p-3">
+                  <pre className="whitespace-pre-wrap break-words font-mono text-xs text-foreground">
                     {errorDetail}
                   </pre>
                 </div>

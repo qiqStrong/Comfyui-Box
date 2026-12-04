@@ -423,7 +423,7 @@ export function GeekModePresets({
               <div className="space-y-3">
                 <div>
                   <h4 className="flex items-center gap-2 text-base font-medium">
-                    {isCustom && <Settings className="text-primary size-4" />}
+                    {isCustom && <Settings className="size-4 text-primary" />}
                     {preset.name}
                   </h4>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">

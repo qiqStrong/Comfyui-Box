@@ -160,7 +160,7 @@ export const PluginMarketplace: React.FC = () => {
               {sortModeLabels[sortMode]}
             </Button>
 
-            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+            <label className="flex cursor-pointer select-none items-center gap-2.5">
               <span className="text-sm font-medium text-content-secondary transition-colors hover:text-content-primary">
                 {t('pluginMarket.autoInstallDeps')}
               </span>
@@ -214,7 +214,7 @@ export const PluginMarketplace: React.FC = () => {
       
       {showConfirmDialog && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center">
-          <div className="bg-black/50 fixed inset-0" onClick={handleCancelDisableAutoInstall} />
+          <div className="fixed inset-0 bg-black/50" onClick={handleCancelDisableAutoInstall} />
           
           <div className="relative z-[60] w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-lg">
             <div className="mb-4 flex items-start gap-4">

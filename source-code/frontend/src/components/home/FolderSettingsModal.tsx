@@ -253,13 +253,13 @@ export const FolderSettingsModal: React.FC<FolderSettingsModalProps> = ({
                         title={isVisible ? '点击隐藏此快捷方式' : '点击显示此快捷方式'}
                       >
                         {isVisible ? (
-                          <Eye className="text-muted-foreground size-4" />
+                          <Eye className="size-4 text-muted-foreground" />
                         ) : (
-                          <EyeOff className="text-muted-foreground size-4" />
+                          <EyeOff className="size-4 text-muted-foreground" />
                         )}
                       </Button>
                       
-                      <Folder className="text-primary size-5 shrink-0" />
+                      <Folder className="size-5 shrink-0 text-primary" />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium">
                           {shortcut.isDefault ? t(shortcut.name) : shortcut.name}
@@ -272,7 +272,7 @@ export const FolderSettingsModal: React.FC<FolderSettingsModalProps> = ({
                     
                     <div className="flex shrink-0 items-center gap-2">
                       {shortcut.isDefault && (
-                        <span className="bg-primary/10 text-primary rounded px-2 py-1 text-xs">
+                        <span className="rounded bg-primary/10 px-2 py-1 text-xs text-primary">
                           {t('home.folder.default')}
                         </span>
                       )}
@@ -284,7 +284,7 @@ export const FolderSettingsModal: React.FC<FolderSettingsModalProps> = ({
                           className="size-8"
                           aria-label={t('home.folder.delete')}
                         >
-                          <Trash2 className="text-danger size-4" />
+                          <Trash2 className="size-4 text-danger" />
                         </Button>
                       )}
                     </div>

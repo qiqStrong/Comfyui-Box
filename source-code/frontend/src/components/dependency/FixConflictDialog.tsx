@@ -67,7 +67,7 @@ export function FixConflictDialog({
           <div className="flex flex-col items-center justify-center py-6">
             {status === 'fixing' && (
               <>
-                <Loader2 className="text-primary mb-4 size-12 animate-spin" />
+                <Loader2 className="mb-4 size-12 animate-spin text-primary" />
                 <p className="text-lg font-medium">{t("dependency.fixingConflicts")}</p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {t('common.packageName')}: {packageName}
@@ -77,8 +77,8 @@ export function FixConflictDialog({
 
             {status === 'success' && (
               <>
-                <CheckCircle2 className="text-success mb-4 size-12" />
-                <p className="text-success text-lg font-medium">
+                <CheckCircle2 className="mb-4 size-12 text-success" />
+                <p className="text-lg font-medium text-success">
                   {t('common.fixSuccess')}
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -94,15 +94,15 @@ export function FixConflictDialog({
 
             {status === 'error' && (
               <>
-                <XCircle className="text-danger mb-4 size-12" />
-                <p className="text-danger text-lg font-medium">
+                <XCircle className="mb-4 size-12 text-danger" />
+                <p className="text-lg font-medium text-danger">
                   {t('common.fixFailed')}
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {packageName} {t('common.fixFailed')}
                 </p>
                 {message && (
-                  <p className="text-danger mt-2 text-center text-sm">
+                  <p className="mt-2 text-center text-sm text-danger">
                     {message}
                   </p>
                 )}

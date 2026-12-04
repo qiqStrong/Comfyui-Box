@@ -598,15 +598,15 @@ export default function EnvManagePage() {
 
   return (
     <div className="h-full overflow-auto bg-background">
-      <header className="sticky top-0 z-20 px-8 py-8 flex items-center justify-between bg-background/50 backdrop-blur-xl border-b border-border-subtle/50 shadow-soft">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border-subtle/50 bg-background/50 p-8 shadow-soft backdrop-blur-xl">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-3">
+          <h1 className="flex items-center gap-3 text-xl font-bold text-foreground">
             {t('env.title')}
-            <span className="inline-flex items-center rounded-md bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary border border-primary/20">
+            <span className="inline-flex items-center rounded-md border border-primary/20 bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
               ACTIVE
             </span>
           </h1>
-          <p className="text-[13px] text-muted-foreground mt-1">{t('env.subtitle')}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">{t('env.subtitle')}</p>
         </div>
         
         <div className="absolute left-1/2 -translate-x-1/2">
@@ -660,7 +660,7 @@ export default function EnvManagePage() {
           >
             {loading ? (
               <>
-                <div className="border-white mr-2 size-4 animate-spin rounded-full border-2 border-t-transparent" />
+                <div className="mr-2 size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                 {t('common.saving') || '保存中...'}
               </>
             ) : (
@@ -673,7 +673,7 @@ export default function EnvManagePage() {
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-8 py-6">
+      <div className="mx-auto max-w-6xl px-8 py-6">
         <TabContainer
             ref={tabContainerRef}
             activeTab={activeTab}
@@ -801,18 +801,18 @@ export default function EnvManagePage() {
           <DialogHeader>
             <DialogTitle>{t("preset.manageTitle")}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 max-h-80 overflow-y-auto">
+          <div className="max-h-80 space-y-3 overflow-y-auto">
             {presets.map((preset) => (
               <div
                 key={preset.id}
-                className={`p-4 rounded-lg border flex items-center justify-between ${
+                className={`flex items-center justify-between rounded-lg border p-4 ${
                   preset.type === 'builtin' 
-                    ? 'bg-muted/30 border-border' 
-                    : 'bg-primary/5 border-primary/20'
+                    ? 'border-border bg-muted/30' 
+                    : 'border-primary/20 bg-primary/5'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                  <div className={`flex size-8 items-center justify-center rounded-lg ${
                     preset.type === 'builtin' ? 'bg-primary/10' : 'bg-success/10'
                   }`}>
                     <span className={`text-sm font-bold ${
@@ -884,7 +884,7 @@ export default function EnvManagePage() {
                     </>
                   )}
                   {preset.type === 'builtin' && (
-                    <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded font-medium">
+                    <span className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
                       {t('preset.builtinLabel')}
                     </span>
                   )}
@@ -892,7 +892,7 @@ export default function EnvManagePage() {
               </div>
             ))}
           </div>
-          <div className="flex justify-end gap-3 mt-6">
+          <div className="mt-6 flex justify-end gap-3">
             <Button variant="outline" onClick={() => {
               setShowManagePresetsDialog(false)
               setShowImportPresetDialog(true)
@@ -963,12 +963,12 @@ export default function EnvManagePage() {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-muted-foreground">
-              {t('env.preset.confirmApplyPrefix')}<span className="text-warning font-semibold">{pendingPresetName}</span>{t('env.preset.confirmApplySuffix')}
+              {t('env.preset.confirmApplyPrefix')}<span className="font-semibold text-warning">{pendingPresetName}</span>{t('env.preset.confirmApplySuffix')}
             </p>
             {pendingPresetId === 'author' && (
-              <div className="p-4 rounded-lg bg-warning/10 border border-warning/30 space-y-2">
-                <p className="text-sm text-warning font-medium">{t('env.preset.authorWarning.title')}</p>
-                <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+              <div className="space-y-2 rounded-lg border border-warning/30 bg-warning/10 p-4">
+                <p className="text-sm font-medium text-warning">{t('env.preset.authorWarning.title')}</p>
+                <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
                   <li>{t('env.preset.authorWarning.item1')}</li>
                   <li>{t('env.preset.authorWarning.item2')}</li>
                   <li>{t('env.preset.authorWarning.item3')}</li>
@@ -992,7 +992,7 @@ export default function EnvManagePage() {
           <DialogHeader>
             <DialogTitle>{t("common.title.exportPreset")}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 min-w-0">
+          <div className="min-w-0 space-y-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="block text-sm font-medium">{t("preset.selectToExport")}</label>
@@ -1000,7 +1000,7 @@ export default function EnvManagePage() {
                   {t('preset.selectedCount', { count: exportSelectedPresetIds.size })}
                 </span>
               </div>
-              <div className="grid max-h-64 gap-1 overflow-y-auto min-w-0">
+              <div className="grid max-h-64 min-w-0 gap-1 overflow-y-auto">
                 {presets.map(preset => (
                   <div
                     key={preset.id}
@@ -1060,7 +1060,7 @@ export default function EnvManagePage() {
           </DialogHeader>
           <div className="space-y-4">
             <div 
-              className="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors hover:border-primary"
+              className="cursor-pointer rounded-lg border-2 border-dashed p-8 text-center transition-colors hover:border-primary"
               onClick={() => document.getElementById('import-preset-file')?.click()}
             >
               <input

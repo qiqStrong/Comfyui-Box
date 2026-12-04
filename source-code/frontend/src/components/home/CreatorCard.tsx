@@ -133,7 +133,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({ creator }) => {
             'ring-2 ring-surface'
           )}
         >
-          <PlatformIcon className="text-muted-foreground size-3.5" />
+          <PlatformIcon className="size-3.5 text-muted-foreground" />
         </div>
 
         {isWeige && !loading && (

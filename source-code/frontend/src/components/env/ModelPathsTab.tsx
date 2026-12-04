@@ -100,11 +100,11 @@ export function ModelPathsTab({ comfyuiPath }: ModelPathsTabProps) {
   }
 
   return (
-    <Card className="h-full flex flex-col">
+    <Card className="flex h-full flex-col">
       <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2">
-            <FileCode2 className="h-4 w-4" />
+            <FileCode2 className="size-4" />
             extra_model_paths.yaml
           </CardTitle>
           <p className="mt-1 truncate text-xs text-muted-foreground" title={filePath}>
@@ -114,17 +114,17 @@ export function ModelPathsTab({ comfyuiPath }: ModelPathsTabProps) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button variant="outline" size="sm" onClick={load} disabled={loading || saving}>
-            <RefreshCw className={`mr-1 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`mr-1 size-3.5 ${loading ? 'animate-spin' : ''}`} />
             重新读取
           </Button>
           <Button size="sm" onClick={handleSave} disabled={saving || loading || !dirty}>
-            <Save className="mr-1 h-3.5 w-3.5" />
+            <Save className="mr-1 size-3.5" />
             {saving ? '保存中…' : '保存'}
           </Button>
         </div>
       </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col gap-3 pt-0">
+      <CardContent className="flex flex-1 flex-col gap-3 pt-0">
         <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           此处直接编辑 ComfyUI 的实际配置文件，保存时校验 YAML 语法并自动备份原文件。
           修改后需重启 ComfyUI 生效。
@@ -139,9 +139,9 @@ export function ModelPathsTab({ comfyuiPath }: ModelPathsTabProps) {
             }`}
           >
             {feedback.type === 'ok' ? (
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
             ) : (
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
             )}
             <span className="break-all">{feedback.text}</span>
           </div>
@@ -152,7 +152,7 @@ export function ModelPathsTab({ comfyuiPath }: ModelPathsTabProps) {
           onChange={(e) => setContent(e.target.value)}
           spellCheck={false}
           placeholder={EXAMPLE}
-          className="min-h-[360px] flex-1 w-full resize-y rounded-md border border-border bg-background px-3 py-2 font-mono text-xs leading-relaxed text-foreground outline-none focus:border-primary"
+          className="min-h-[360px] w-full flex-1 resize-y rounded-md border border-border bg-background px-3 py-2 font-mono text-xs leading-relaxed text-foreground outline-none focus:border-primary"
         />
 
         <div className="flex items-center justify-between text-xs text-muted-foreground">

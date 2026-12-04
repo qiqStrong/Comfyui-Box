@@ -40,7 +40,7 @@ export function WorkflowStats({
             key={stat.label}
             className="flex flex-col items-center justify-center rounded border border-border-subtle bg-surface-active p-2"
           >
-            <div className="mb-1 text-lg font-bold leading-none font-mono text-foreground">
+            <div className="mb-1 font-mono text-lg font-bold leading-none text-foreground">
               {stat.value}
             </div>
             <div className="text-[10px] text-muted-foreground">{stat.label}</div>

@@ -96,8 +96,8 @@ export const MessageList: React.FC = () => {
           {/* 空状态 */}
           {messages.length === 0 && !isLoading && (
             <div className="flex h-full flex-col items-center justify-center px-4 py-32 text-center">
-              <div className="from-purple-500 to-purple-600 mb-6 flex size-20 items-center justify-center rounded-2xl bg-gradient-to-br shadow-lg">
-                <MessageSquare className="text-white size-10" />
+              <div className="mb-6 flex size-20 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 shadow-lg">
+                <MessageSquare className="size-10 text-white" />
               </div>
               <h3 className="mb-3 text-xl font-semibold text-foreground">
                 开始新的对话

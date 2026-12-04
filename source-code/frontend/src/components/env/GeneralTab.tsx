@@ -126,23 +126,23 @@ export function GeneralTab({
   return (
     <div className="space-y-10">
       {/* 基本信息与核心路径 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-6 items-start">
-        <div className="lg:col-span-4 lg:sticky lg:top-36">
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Tag className="w-4 h-4 text-muted-foreground" />
+      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-6 lg:grid-cols-12">
+        <div className="lg:sticky lg:top-36 lg:col-span-4">
+          <h3 className="flex items-center gap-2 text-base font-bold text-foreground">
+            <Tag className="size-4 text-muted-foreground" />
             {t('env.general.basicInfoAndPaths')}
           </h3>
-          <p className="text-[13px] text-muted-foreground mt-2.5 leading-relaxed">
+          <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
             {t('env.general.basicInfoDesc')}
           </p>
         </div>
         <div className="lg:col-span-8">
           <div className="premium-card">
             <div className="divide-y divide-border">
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                 <div className="pr-8">
-                  <label className="text-sm font-semibold text-foreground block">{t('env.general.alias')}</label>
-                  <p className="text-[13px] text-muted-foreground mt-1">{t('env.general.aliasHint')}</p>
+                  <label className="block text-sm font-semibold text-foreground">{t('env.general.alias')}</label>
+                  <p className="mt-1 text-[13px] text-muted-foreground">{t('env.general.aliasHint')}</p>
                 </div>
                 <div className="w-72 shrink-0">
                   <Input
@@ -152,26 +152,26 @@ export function GeneralTab({
                   />
                 </div>
               </div>
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                 <div className="pr-8">
-                  <label className="text-sm font-semibold text-foreground block">{t('env.general.comfyuiPath')}</label>
+                  <label className="block text-sm font-semibold text-foreground">{t('env.general.comfyuiPath')}</label>
                 </div>
-                <div className="w-80 shrink-0 flex gap-2">
+                <div className="flex w-80 shrink-0 gap-2">
                   <Input
                     value={config.comfyuiPath}
                     onChange={(e) => onConfigChange({ comfyuiPath: e.target.value })}
                     className="font-mono text-xs"
                   />
                   <Button variant="outline" size="sm" onClick={() => handleSelectDirectory('comfyui')}>
-                    <FolderOpen className="w-4 h-4" />
+                    <FolderOpen className="size-4" />
                   </Button>
                 </div>
               </div>
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                 <div className="pr-8">
-                  <label className="text-sm font-semibold text-foreground block">{t('env.general.pythonPath')}</label>
+                  <label className="block text-sm font-semibold text-foreground">{t('env.general.pythonPath')}</label>
                 </div>
-                <div className="w-80 shrink-0 flex gap-2">
+                <div className="flex w-80 shrink-0 gap-2">
                   <Input
                     value={config.pythonPath}
                     onChange={(e) => onConfigChange({ pythonPath: e.target.value })}
@@ -179,15 +179,15 @@ export function GeneralTab({
                     className="font-mono text-xs"
                   />
                   <Button variant="outline" size="sm" onClick={() => handleSelectDirectory('python')}>
-                    <FileCode className="w-4 h-4" />
+                    <FileCode className="size-4" />
                   </Button>
                 </div>
               </div>
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                 <div className="pr-8">
-                  <label className="text-sm font-semibold text-foreground block">{t('env.general.pipPath')}</label>
+                  <label className="block text-sm font-semibold text-foreground">{t('env.general.pipPath')}</label>
                 </div>
-                <div className="w-80 shrink-0 flex gap-2">
+                <div className="flex w-80 shrink-0 gap-2">
                   <Input
                     value={config.pipPath}
                     onChange={(e) => onConfigChange({ pipPath: e.target.value })}
@@ -195,7 +195,7 @@ export function GeneralTab({
                     className="font-mono text-xs"
                   />
                   <Button variant="outline" size="sm" onClick={() => handleSelectDirectory('pip')}>
-                    <FileCode className="w-4 h-4" />
+                    <FileCode className="size-4" />
                   </Button>
                 </div>
               </div>
@@ -207,22 +207,22 @@ export function GeneralTab({
       <div className="ghost-divider my-5" />
 
       {/* 底层依赖探针 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-6 items-start">
-        <div className="lg:col-span-4 lg:sticky lg:top-36">
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Microchip className="w-4 h-4 text-muted-foreground" />
+      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-6 lg:grid-cols-12">
+        <div className="lg:sticky lg:top-36 lg:col-span-4">
+          <h3 className="flex items-center gap-2 text-base font-bold text-foreground">
+            <Microchip className="size-4 text-muted-foreground" />
             {t('env.general.dependencies')}
           </h3>
-          <p className="text-[13px] text-muted-foreground mt-2.5 leading-relaxed">
+          <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
             {t('env.general.dependenciesDesc')}
           </p>
           <Button
             variant="outline"
             size="sm"
-            className="mt-4 text-xs py-1.5 flex items-center gap-1.5"
+            className="mt-4 flex items-center gap-1.5 py-1.5 text-xs"
             onClick={onRefreshDependencies}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="size-3.5" />
             {t('env.general.refreshButton')}
           </Button>
         </div>
@@ -230,9 +230,9 @@ export function GeneralTab({
           <div className="premium-card bg-muted/30">
             <div className="divide-y divide-border p-2">
               {depItems.map((item, index) => (
-                <div key={index} className="px-6 py-3 flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground font-medium">{item.label}</span>
-                  <span className="text-[13px] font-mono font-semibold text-foreground bg-background px-2 py-1 rounded shadow-sm border border-border">
+                <div key={index} className="flex items-center justify-between px-6 py-3">
+                  <span className="text-sm font-medium text-muted-foreground">{item.label}</span>
+                  <span className="rounded border border-border bg-background px-2 py-1 font-mono text-[13px] font-semibold text-foreground shadow-sm">
                     {item.value}
                   </span>
                 </div>
@@ -245,27 +245,27 @@ export function GeneralTab({
       <div className="ghost-divider my-5" />
 
       {/* 网络与服务架构 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-6 items-start">
-        <div className="lg:col-span-4 lg:sticky lg:top-36">
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Globe className="w-4 h-4 text-muted-foreground" />
+      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-6 lg:grid-cols-12">
+        <div className="lg:sticky lg:top-36 lg:col-span-4">
+          <h3 className="flex items-center gap-2 text-base font-bold text-foreground">
+            <Globe className="size-4 text-muted-foreground" />
             {t('env.acceleration.network.title')}
           </h3>
-          <p className="text-[13px] text-muted-foreground mt-2.5 leading-relaxed">
+          <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
             {t('env.acceleration.network.desc')}
           </p>
         </div>
         <div className="lg:col-span-8">
           <div className="premium-card">
             <div className="divide-y divide-border">
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
-                <div className="pr-8 flex items-center gap-2">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
+                <div className="flex items-center gap-2 pr-8">
                   <label className="text-sm font-semibold text-foreground">{t('env.acceleration.network.listenNetwork')}</label>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowListenNetworkHelp(true)}
-                    className="text-muted-foreground size-5 p-0 hover:text-foreground"
+                    className="size-5 p-0 text-muted-foreground hover:text-foreground"
                   >
                     <HelpCircle className="size-4" />
                   </Button>
@@ -276,9 +276,9 @@ export function GeneralTab({
                 />
               </div>
               {config?.listenNetwork && (
-                <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+                <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                   <div className="pr-8">
-                    <label className="text-sm font-semibold text-foreground block">{t('env.acceleration.network.listenAddress')}</label>
+                    <label className="block text-sm font-semibold text-foreground">{t('env.acceleration.network.listenAddress')}</label>
                   </div>
                   <div className="w-80 shrink-0">
                     <Input
@@ -290,9 +290,9 @@ export function GeneralTab({
                   </div>
                 </div>
               )}
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                 <div className="pr-8">
-                  <label className="text-sm font-semibold text-foreground block">{t('env.acceleration.network.port')}</label>
+                  <label className="block text-sm font-semibold text-foreground">{t('env.acceleration.network.port')}</label>
                 </div>
                 <div className="w-32 shrink-0">
                   <Input
@@ -301,15 +301,15 @@ export function GeneralTab({
                     onChange={(e) => onConfigChange({ port: parseInt(e.target.value) })}
                     min="1024"
                     max="65535"
-                    className="font-mono text-center"
+                    className="text-center font-mono"
                   />
                 </div>
               </div>
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                 <div className="pr-8">
-                  <label className="text-sm font-semibold text-foreground block">{t('env.acceleration.network.tlsKeyfile')}</label>
+                  <label className="block text-sm font-semibold text-foreground">{t('env.acceleration.network.tlsKeyfile')}</label>
                 </div>
-                <div className="w-80 shrink-0 flex gap-2">
+                <div className="flex w-80 shrink-0 gap-2">
                   <Input
                     value={config?.tlsKeyfile || ''}
                     onChange={(e) => onConfigChange({ tlsKeyfile: e.target.value })}
@@ -321,11 +321,11 @@ export function GeneralTab({
                   </Button>
                 </div>
               </div>
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                 <div className="pr-8">
-                  <label className="text-sm font-semibold text-foreground block">{t('env.acceleration.network.tlsCertfile')}</label>
+                  <label className="block text-sm font-semibold text-foreground">{t('env.acceleration.network.tlsCertfile')}</label>
                 </div>
-                <div className="w-80 shrink-0 flex gap-2">
+                <div className="flex w-80 shrink-0 gap-2">
                   <Input
                     value={config?.tlsCertfile || ''}
                     onChange={(e) => onConfigChange({ tlsCertfile: e.target.value })}
@@ -337,14 +337,14 @@ export function GeneralTab({
                   </Button>
                 </div>
               </div>
-              <div className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
-                <div className="pr-8 flex items-center gap-2">
+              <div className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
+                <div className="flex items-center gap-2 pr-8">
                   <label className="text-sm font-semibold text-foreground">{t('env.acceleration.network.enableCors')}</label>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowCorsHelp(true)}
-                    className="text-muted-foreground size-5 p-0 hover:text-foreground"
+                    className="size-5 p-0 text-muted-foreground hover:text-foreground"
                   >
                     <HelpCircle className="size-4" />
                   </Button>
@@ -362,13 +362,13 @@ export function GeneralTab({
       <div className="ghost-divider my-5" />
 
       {/* 工作区目录映射 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-6 items-start">
-        <div className="lg:col-span-4 lg:sticky lg:top-36">
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <FolderKanban className="w-4 h-4 text-muted-foreground" />
+      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-6 lg:grid-cols-12">
+        <div className="lg:sticky lg:top-36 lg:col-span-4">
+          <h3 className="flex items-center gap-2 text-base font-bold text-foreground">
+            <FolderKanban className="size-4 text-muted-foreground" />
             {t('env.acceleration.paths.title')}
           </h3>
-          <p className="text-[13px] text-muted-foreground mt-2.5 leading-relaxed">
+          <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
             {t('env.acceleration.paths.desc')}
           </p>
         </div>
@@ -376,18 +376,18 @@ export function GeneralTab({
           <div className="premium-card">
             <div className="divide-y divide-border">
               {pathFields.map((field) => (
-                <div key={field.key} className="p-3 px-5 flex items-center justify-between hover:bg-muted/50 transition-colors">
+                <div key={field.key} className="flex items-center justify-between p-3 px-5 transition-colors hover:bg-muted/50">
                   <div className="pr-8">
-                    <label className="text-sm font-semibold text-foreground block">{field.label}</label>
+                    <label className="block text-sm font-semibold text-foreground">{field.label}</label>
                   </div>
-                  <div className="w-80 shrink-0 flex gap-2">
+                  <div className="flex w-80 shrink-0 gap-2">
                     <Input
                       value={(config?.[field.key as keyof typeof config] as string) || ''}
                       onChange={(e) => onConfigChange({ [field.key]: e.target.value })}
                       className="font-mono text-[13px]"
                     />
                     <Button variant="outline" size="sm" onClick={() => handleBrowsePath(field.key)}>
-                      <FolderOpen className="w-4 h-4" />
+                      <FolderOpen className="size-4" />
                     </Button>
                   </div>
                 </div>
@@ -426,11 +426,11 @@ export function GeneralTab({
                 <li>{t('env.acceleration.network.remoteAccess')}</li>
               </ul>
             </div>
-            <div className="border-danger bg-danger/10 rounded border-l-4 p-3">
-              <p className="text-danger mb-2 text-sm">
+            <div className="rounded border-l-4 border-danger bg-danger/10 p-3">
+              <p className="mb-2 text-sm text-danger">
                 <span className="font-medium">{t("env.acceleration.network.securityWarning")}:</span>{t('env.acceleration.network.securityWarningDesc')}
               </p>
-              <ul className="text-danger ml-2 list-inside list-disc text-sm">
+              <ul className="ml-2 list-inside list-disc text-sm text-danger">
                 <li>{t('env.acceleration.network.firewallSuggestion')}</li>
                 <li>{t('env.acceleration.network.noPublicWifi')}</li>
                 <li>{t('env.acceleration.network.sslForPublic')}</li>
@@ -472,8 +472,8 @@ export function GeneralTab({
                 <span className="font-medium">{t("env.acceleration.network.portRange")}:</span>1024-65535
               </p>
             </div>
-            <div className="border-primary bg-primary/10 rounded border-l-4 p-3">
-              <p className="text-primary text-sm">
+            <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
+              <p className="text-sm text-primary">
                 <span className="font-medium">{t('env.acceleration.network.tip')}:</span>{t('env.acceleration.network.portChangeHint')}
               </p>
             </div>
@@ -511,8 +511,8 @@ export function GeneralTab({
                 <li>{t('env.acceleration.network.enterpriseCompliance')}</li>
               </ul>
             </div>
-            <div className="border-primary bg-primary/10 rounded border-l-4 p-3">
-              <p className="text-primary text-sm">
+            <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
+              <p className="text-sm text-primary">
                 <span className="font-medium">{t('env.acceleration.network.tip')}:</span>{t('env.acceleration.network.localNoSsl')}
               </p>
             </div>
@@ -547,11 +547,11 @@ export function GeneralTab({
                 <li>{t('env.acceleration.network.browserExtension')}</li>
               </ul>
             </div>
-            <div className="border-warning bg-warning/10 rounded border-l-4 p-3">
-              <p className="text-warning mb-2 text-sm">
+            <div className="rounded border-l-4 border-warning bg-warning/10 p-3">
+              <p className="mb-2 text-sm text-warning">
                 <span className="font-medium">{t("env.acceleration.network.securityTip")}:</span>{t('env.acceleration.network.corsSecurityTip')}
               </p>
-              <ul className="text-danger ml-2 list-inside list-disc text-sm">
+              <ul className="ml-2 list-inside list-disc text-sm text-danger">
                 <li>{t('env.acceleration.network.corsWarning1')}</li>
                 <li>{t('env.acceleration.network.corsWarning2')}</li>
                 <li>{t('env.acceleration.network.corsWarning3')}</li>

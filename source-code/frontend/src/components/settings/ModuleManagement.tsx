@@ -60,7 +60,7 @@ export function ModuleManagement() {
         </div>
         <div className="flex items-center gap-2">
           {['home', 'system-settings', 'about'].includes(module.id) && (
-            <span className="bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200 rounded px-2 py-1 text-xs">
+            <span className="rounded bg-blue-100 px-2 py-1 text-xs text-blue-700 dark:bg-blue-900 dark:text-blue-200">
               {t('dependency.core')}
             </span>
           )}
@@ -90,7 +90,7 @@ export function ModuleManagement() {
       )}
 
       {/* 两列布局 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {/* 左列：核心模块 + 工具模块 */}
         <div className="space-y-6">
           <Card>
@@ -152,14 +152,14 @@ export function ModuleManagement() {
         </Button>
       </div>
 
-      <div className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 rounded-lg border p-3">
-        <p className="text-blue-900 dark:text-blue-200 text-sm">
+      <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
+        <p className="text-sm text-blue-900 dark:text-blue-200">
           {t('module.configNote')}
         </p>
       </div>
 
       {showResetConfirm && (
-        <div className="bg-black/50 fixed inset-0 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <Card className="w-96">
             <CardHeader>
               <CardTitle>{t("module.confirmReset")}</CardTitle>

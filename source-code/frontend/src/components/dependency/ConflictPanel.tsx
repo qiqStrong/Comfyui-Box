@@ -120,11 +120,11 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
   const getSeverityIcon = useCallback((severity: ConflictInfo['severity']) => {
     switch (severity) {
       case 'critical':
-        return <AlertCircle className="text-danger size-4" />
+        return <AlertCircle className="size-4 text-danger" />
       case 'warning':
-        return <AlertTriangle className="text-warning size-4" />
+        return <AlertTriangle className="size-4 text-warning" />
       case 'info':
-        return <Info className="text-info size-4" />
+        return <Info className="size-4 text-info" />
     }
   }, [])
 
@@ -134,11 +134,11 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
   const getConflictTypeIcon = useCallback((type: ConflictInfo['type']) => {
     switch (type) {
       case 'version_mismatch':
-        return <Package className="text-warning size-4" />
+        return <Package className="size-4 text-warning" />
       case 'circular_dependency':
-        return <RefreshCw className="text-purple-400 size-4" />
+        return <RefreshCw className="size-4 text-purple-400" />
       case 'missing_dependency':
-        return <AlertCircle className="text-danger size-4" />
+        return <AlertCircle className="size-4 text-danger" />
     }
   }, [])
 
@@ -299,20 +299,20 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
           </Card>
 
           {/* 版本冲突数 */}
-          <Card className="border-warning/50 border-2">
+          <Card className="border-2 border-warning/50">
             <CardHeader className="p-3">
               <CardDescription className="text-xs">{t("dependency.versionConflicts")}</CardDescription>
-              <CardTitle className="text-warning text-2xl">
+              <CardTitle className="text-2xl text-warning">
                 {stats.versionConflicts}
               </CardTitle>
             </CardHeader>
           </Card>
 
           {/* 循环依赖数 */}
-          <Card className="border-purple-400/50 border-2">
+          <Card className="border-2 border-purple-400/50">
             <CardHeader className="p-3">
               <CardDescription className="text-xs">{t("dependency.circularDeps")}</CardDescription>
-              <CardTitle className="text-purple-400 text-2xl">
+              <CardTitle className="text-2xl text-purple-400">
                 {stats.circularDependencies}
               </CardTitle>
             </CardHeader>
@@ -412,7 +412,7 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
                         }}
                       >
                         {copiedId === conflict.id ? (
-                        <CheckCircle className="text-success size-4" />
+                        <CheckCircle className="size-4 text-success" />
                       ) : (
                           <Copy className="size-4" />
                         )}
@@ -468,7 +468,7 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
             ))
           ) : (
             <div className="py-12 text-center">
-              <CheckCircle className="text-success mx-auto mb-3 size-12" />
+              <CheckCircle className="mx-auto mb-3 size-12 text-success" />
               <h4 className="mb-1 text-lg font-semibold">{t("dependency.noConflictsDetected")}</h4>
               <p className="text-sm text-muted-foreground">
                 {conflicts.length === 0 

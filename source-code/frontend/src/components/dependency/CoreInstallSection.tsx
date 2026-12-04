@@ -58,23 +58,23 @@ export default function CoreInstallSection() {
   }
 
   return (
-    <div className="dark:border-dark-border dark:bg-dark-secondary border-gray-200 bg-white rounded-lg border p-4">
-      <h3 className="dark:text-dark-text-primary text-gray-900 mb-4 font-semibold">{t("dependency.coreInstall")} (PyTorch)</h3>
+    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-border dark:bg-dark-secondary">
+      <h3 className="mb-4 font-semibold text-gray-900 dark:text-dark-text-primary">{t("dependency.coreInstall")} (PyTorch)</h3>
       
       <div className="space-y-4">
         {/* CUDA 版本显示 */}
         <div>
-          <label className="dark:text-dark-text-secondary text-gray-500 mb-2 block text-sm">
+          <label className="mb-2 block text-sm text-gray-500 dark:text-dark-text-secondary">
             CUDA 版本
           </label>
-          <div className="dark:bg-dark-tertiary dark:text-dark-text-primary bg-gray-100 text-gray-900 rounded px-3 py-2 text-sm">
+          <div className="rounded bg-gray-100 px-3 py-2 text-sm text-gray-900 dark:bg-dark-tertiary dark:text-dark-text-primary">
             {cudaVersion || '检测中...'}
           </div>
         </div>
 
         {/* PyTorch 版本选择 */}
         <div>
-          <label className="dark:text-dark-text-secondary text-gray-500 mb-2 block text-sm">
+          <label className="mb-2 block text-sm text-gray-500 dark:text-dark-text-secondary">
             PyTorch 版本
           </label>
           <Select
@@ -105,7 +105,7 @@ export default function CoreInstallSection() {
         </Button>
 
         {/* 提示信息 */}
-        <p className="dark:text-dark-text-secondary text-gray-500 text-xs">
+        <p className="text-xs text-gray-500 dark:text-dark-text-secondary">
           将自动安装 PyTorch、torchvision 和 torchaudio
         </p>
       </div>

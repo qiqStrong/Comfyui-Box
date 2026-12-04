@@ -9,15 +9,15 @@ import { CreatorRecommendationGrid } from './CreatorRecommendationGrid'
  */
 export const BasicExample = () => {
   return (
-    <div className="dark:bg-dark-background bg-gray-50 min-h-screen p-8">
+    <div className="min-h-screen bg-gray-50 p-8 dark:bg-dark-background">
       <div className="mx-auto max-w-6xl">
-        <h1 className="dark:text-dark-text-primary text-gray-900 mb-6 text-2xl font-bold">
+        <h1 className="mb-6 text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
           CreatorRecommendationGrid 组件示例
         </h1>
         
         {/* 基本使用 */}
         <section className="mb-8">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-xl font-semibold">
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
             基本使用
           </h2>
           <CreatorRecommendationGrid />
@@ -25,7 +25,7 @@ export const BasicExample = () => {
 
         {/* 自定义样式 */}
         <section className="mb-8">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-xl font-semibold">
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
             自定义样式
           </h2>
           <CreatorRecommendationGrid className="shadow-lg" />
@@ -33,7 +33,7 @@ export const BasicExample = () => {
 
         {/* 在容器中使用 */}
         <section className="mb-8">
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-xl font-semibold">
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
             在容器中使用
           </h2>
           <div className="mx-auto max-w-4xl">
@@ -50,15 +50,15 @@ export const BasicExample = () => {
  */
 export const ResponsiveExample = () => {
   return (
-    <div className="dark:bg-dark-background bg-gray-50 min-h-screen p-8">
+    <div className="min-h-screen bg-gray-50 p-8 dark:bg-dark-background">
       <div className="space-y-8">
-        <h1 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
           响应式布局示例
         </h1>
         
         {/* 超小屏模拟 (< 640px) */}
         <section>
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-xl font-semibold">
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
             超小屏 (&lt; 640px) - 1列布局
           </h2>
           <div className="max-w-sm">
@@ -68,7 +68,7 @@ export const ResponsiveExample = () => {
 
         {/* 小屏模拟 (640px - 1023px) */}
         <section>
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-xl font-semibold">
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
             小屏 (640px - 1023px) - 2列布局
           </h2>
           <div className="max-w-2xl">
@@ -78,7 +78,7 @@ export const ResponsiveExample = () => {
 
         {/* 大屏 (>= 1024px) */}
         <section>
-          <h2 className="dark:text-dark-text-primary text-gray-800 mb-4 text-xl font-semibold">
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-dark-text-primary">
             大屏 (&gt;= 1024px) - 3列布局
           </h2>
           <div className="max-w-6xl">
@@ -96,9 +96,9 @@ export const ResponsiveExample = () => {
 export const DarkThemeExample = () => {
   return (
     <div className="dark">
-      <div className="bg-dark-background min-h-screen p-8">
+      <div className="min-h-screen bg-dark-background p-8">
         <div className="mx-auto max-w-6xl">
-          <h1 className="text-dark-text-primary mb-6 text-2xl font-bold">
+          <h1 className="mb-6 text-2xl font-bold text-dark-text-primary">
             深色主题示例
           </h1>
           
@@ -114,11 +114,11 @@ export const DarkThemeExample = () => {
  */
 export const FullPageExample = () => {
   return (
-    <div className="dark:bg-dark-background bg-gray-50 min-h-screen">
+    <div className="min-h-screen bg-gray-50 dark:bg-dark-background">
       {/* 页面头部 */}
-      <header className="dark:bg-dark-secondary bg-white shadow-sm">
+      <header className="bg-white shadow-sm dark:bg-dark-secondary">
         <div className="mx-auto max-w-7xl px-4 py-6">
-          <h1 className="dark:text-dark-text-primary text-gray-900 text-3xl font-bold">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-dark-text-primary">
             ComfyUI 启动器
           </h1>
         </div>
@@ -128,11 +128,11 @@ export const FullPageExample = () => {
       <main className="mx-auto max-w-7xl px-4 py-8">
         <div className="space-y-8">
           {/* 其他内容区域 */}
-          <section className="dark:bg-dark-secondary bg-white rounded-lg p-6 shadow">
-            <h2 className="dark:text-dark-text-primary text-gray-900 mb-4 text-xl font-semibold">
+          <section className="rounded-lg bg-white p-6 shadow dark:bg-dark-secondary">
+            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-dark-text-primary">
               系统状态
             </h2>
-            <p className="dark:text-dark-text-secondary text-gray-600">
+            <p className="text-gray-600 dark:text-dark-text-secondary">
               ComfyUI 运行正常
             </p>
           </section>
@@ -141,11 +141,11 @@ export const FullPageExample = () => {
           <CreatorRecommendationGrid />
 
           {/* 其他内容区域 */}
-          <section className="dark:bg-dark-secondary bg-white rounded-lg p-6 shadow">
-            <h2 className="dark:text-dark-text-primary text-gray-900 mb-4 text-xl font-semibold">
+          <section className="rounded-lg bg-white p-6 shadow dark:bg-dark-secondary">
+            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-dark-text-primary">
               快速操作
             </h2>
-            <p className="dark:text-dark-text-secondary text-gray-600">
+            <p className="text-gray-600 dark:text-dark-text-secondary">
               启动 ComfyUI、打开工作流等
             </p>
           </section>

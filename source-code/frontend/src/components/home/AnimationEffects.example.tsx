@@ -52,24 +52,24 @@ export default function AnimationEffectsExample() {
   }
 
   return (
-    <div className="dark:bg-dark-primary bg-gray-50 min-h-screen space-y-8 p-8">
+    <div className="min-h-screen space-y-8 bg-gray-50 p-8 dark:bg-dark-primary">
       <div className="mx-auto max-w-6xl space-y-8">
         {/* 标题 */}
         <div>
-          <h1 className="dark:text-dark-text-primary text-gray-900 mb-2 text-3xl font-bold">
+          <h1 className="mb-2 text-3xl font-bold text-gray-900 dark:text-dark-text-primary">
             动画效果示例
           </h1>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             展示首页所有动画效果的实现
           </p>
         </div>
 
         {/* 1. 过渡动画 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             1. 过渡动画
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             所有组件使用统一的过渡时长：300ms
           </p>
           
@@ -107,16 +107,16 @@ export default function AnimationEffectsExample() {
 
         {/* 2. 悬停效果 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             2. 悬停效果
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             鼠标悬停时，卡片会显示阴影增强和边框高亮效果
           </p>
           
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <h3 className="dark:text-dark-text-primary text-gray-900 mb-2 text-lg font-semibold">
+              <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-dark-text-primary">
                 监控卡片悬停
               </h3>
               <MonitorCard
@@ -129,7 +129,7 @@ export default function AnimationEffectsExample() {
             </div>
             
             <div>
-              <h3 className="dark:text-dark-text-primary text-gray-900 mb-2 text-lg font-semibold">
+              <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-dark-text-primary">
                 状态卡片悬停
               </h3>
               <ComfyUIStatusCard />
@@ -139,10 +139,10 @@ export default function AnimationEffectsExample() {
 
         {/* 3. 拖拽效果 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             3. 拖拽效果
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             拖拽文件夹卡片时，会显示透明度降低和缩小效果
           </p>
           
@@ -156,8 +156,8 @@ export default function AnimationEffectsExample() {
             />
           </div>
           
-          <div className="border-blue-400 bg-blue-50 dark:border-blue-500 dark:bg-blue-900/20 rounded-lg border-2 border-dashed p-4">
-            <p className="dark:text-dark-text-secondary text-gray-600 text-sm">
+          <div className="rounded-lg border-2 border-dashed border-blue-400 bg-blue-50 p-4 dark:border-blue-500 dark:bg-blue-900/20">
+            <p className="text-sm text-gray-600 dark:text-dark-text-secondary">
               💡 提示：拖拽文件夹卡片时，拖放区域会显示虚线边框和背景色变化
             </p>
           </div>
@@ -165,24 +165,24 @@ export default function AnimationEffectsExample() {
 
         {/* 4. 状态指示器动画 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             4. 状态指示器动画
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             运行状态指示器使用脉冲动画（animate-pulse）
           </p>
           
-          <div className="dark:bg-dark-secondary bg-white flex items-center gap-4 rounded-lg p-4">
+          <div className="flex items-center gap-4 rounded-lg bg-white p-4 dark:bg-dark-secondary">
             <div className="flex items-center gap-2">
-              <div className="bg-green-500 size-3 animate-pulse rounded-full" />
-              <span className="dark:text-dark-text-primary text-gray-900 text-sm font-medium">
+              <div className="size-3 animate-pulse rounded-full bg-green-500" />
+              <span className="text-sm font-medium text-gray-900 dark:text-dark-text-primary">
                 运行中（脉冲动画）
               </span>
             </div>
             
             <div className="flex items-center gap-2">
-              <div className="bg-gray-400 dark:bg-gray-600 size-3 rounded-full" />
-              <span className="dark:text-dark-text-primary text-gray-900 text-sm font-medium">
+              <div className="size-3 rounded-full bg-gray-400 dark:bg-gray-600" />
+              <span className="text-sm font-medium text-gray-900 dark:text-dark-text-primary">
                 已停止（无动画）
               </span>
             </div>
@@ -191,10 +191,10 @@ export default function AnimationEffectsExample() {
 
         {/* 5. 创作者卡片动画 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             5. 创作者卡片动画
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             悬停时背景色变化，头像环和名称高亮
           </p>
           
@@ -211,10 +211,10 @@ export default function AnimationEffectsExample() {
 
         {/* 6. 按钮动画 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             6. 按钮动画
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             按钮悬停时颜色平滑过渡
           </p>
           
@@ -229,16 +229,16 @@ export default function AnimationEffectsExample() {
 
         {/* 7. 加载动画 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             7. 加载动画
           </h2>
-          <p className="dark:text-dark-text-secondary text-gray-600">
+          <p className="text-gray-600 dark:text-dark-text-secondary">
             使用旋转动画（animate-spin）显示加载状态
           </p>
           
-          <div className="dark:bg-dark-secondary bg-white flex items-center gap-4 rounded-lg p-4">
-            <div className="border-blue-500 size-8 animate-spin rounded-full border-b-2" />
-            <span className="dark:text-dark-text-secondary text-gray-600 text-sm">
+          <div className="flex items-center gap-4 rounded-lg bg-white p-4 dark:bg-dark-secondary">
+            <div className="size-8 animate-spin rounded-full border-b-2 border-blue-500" />
+            <span className="text-sm text-gray-600 dark:text-dark-text-secondary">
               加载中...
             </span>
           </div>
@@ -246,27 +246,27 @@ export default function AnimationEffectsExample() {
 
         {/* 动画规范总结 */}
         <section className="space-y-4">
-          <h2 className="dark:text-dark-text-primary text-gray-900 text-2xl font-bold">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text-primary">
             动画规范总结
           </h2>
           
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="dark:bg-dark-secondary bg-white rounded-lg p-4">
-              <h3 className="dark:text-dark-text-primary text-gray-900 mb-2 font-semibold">
+            <div className="rounded-lg bg-white p-4 dark:bg-dark-secondary">
+              <h3 className="mb-2 font-semibold text-gray-900 dark:text-dark-text-primary">
                 过渡时长
               </h3>
-              <ul className="dark:text-dark-text-secondary text-gray-600 space-y-1 text-sm">
+              <ul className="space-y-1 text-sm text-gray-600 dark:text-dark-text-secondary">
                 <li>• 默认：300ms (duration-300)</li>
                 <li>• 快速：150ms (duration-150)</li>
                 <li>• 慢速：500ms (duration-500)</li>
               </ul>
             </div>
             
-            <div className="dark:bg-dark-secondary bg-white rounded-lg p-4">
-              <h3 className="dark:text-dark-text-primary text-gray-900 mb-2 font-semibold">
+            <div className="rounded-lg bg-white p-4 dark:bg-dark-secondary">
+              <h3 className="mb-2 font-semibold text-gray-900 dark:text-dark-text-primary">
                 动画类型
               </h3>
-              <ul className="dark:text-dark-text-secondary text-gray-600 space-y-1 text-sm">
+              <ul className="space-y-1 text-sm text-gray-600 dark:text-dark-text-secondary">
                 <li>• transition-all: 所有属性过渡</li>
                 <li>• transition-colors: 颜色过渡</li>
                 <li>• animate-pulse: 脉冲动画</li>
@@ -274,22 +274,22 @@ export default function AnimationEffectsExample() {
               </ul>
             </div>
             
-            <div className="dark:bg-dark-secondary bg-white rounded-lg p-4">
-              <h3 className="dark:text-dark-text-primary text-gray-900 mb-2 font-semibold">
+            <div className="rounded-lg bg-white p-4 dark:bg-dark-secondary">
+              <h3 className="mb-2 font-semibold text-gray-900 dark:text-dark-text-primary">
                 悬停效果
               </h3>
-              <ul className="dark:text-dark-text-secondary text-gray-600 space-y-1 text-sm">
+              <ul className="space-y-1 text-sm text-gray-600 dark:text-dark-text-secondary">
                 <li>• hover:shadow-lg: 阴影增强</li>
                 <li>• hover:border-blue-300: 边框高亮</li>
                 <li>• hover:bg-gray-50: 背景色变化</li>
               </ul>
             </div>
             
-            <div className="dark:bg-dark-secondary bg-white rounded-lg p-4">
-              <h3 className="dark:text-dark-text-primary text-gray-900 mb-2 font-semibold">
+            <div className="rounded-lg bg-white p-4 dark:bg-dark-secondary">
+              <h3 className="mb-2 font-semibold text-gray-900 dark:text-dark-text-primary">
                 拖拽效果
               </h3>
-              <ul className="dark:text-dark-text-secondary text-gray-600 space-y-1 text-sm">
+              <ul className="space-y-1 text-sm text-gray-600 dark:text-dark-text-secondary">
                 <li>• opacity-50: 透明度降低</li>
                 <li>• scale-95: 缩小</li>
                 <li>• border-dashed: 虚线边框</li>

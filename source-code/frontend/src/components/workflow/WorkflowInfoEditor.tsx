@@ -69,7 +69,7 @@ export function WorkflowInfoEditor({
       <div className={cn('flex flex-col gap-2', className)}>
         <div className="mb-1 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-[12px] font-bold text-foreground">
-            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+            <Pencil className="size-3.5 text-muted-foreground" />
             {t('workflow.info.title')}
           </span>
           <Button
@@ -78,7 +78,7 @@ export function WorkflowInfoEditor({
             onClick={handleToggleEdit}
             className="h-6 gap-1 border border-border-subtle bg-surface-hover px-2 text-[11px] text-foreground hover:bg-surface-active"
           >
-            <Pencil className="h-3 w-3" />
+            <Pencil className="size-3" />
             {t('common.edit')}
           </Button>
         </div>
@@ -109,7 +109,7 @@ export function WorkflowInfoEditor({
     <div className={cn('flex flex-col gap-3', className)}>
       <div className="mb-1 flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[12px] font-bold text-foreground">
-          <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+          <Pencil className="size-3.5 text-muted-foreground" />
           {t('workflow.info.title')}
         </span>
         <div className="flex gap-1">
@@ -119,7 +119,7 @@ export function WorkflowInfoEditor({
             onClick={handleToggleEdit}
             className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
           >
-            <X className="h-3 w-3" />
+            <X className="size-3" />
             {t('common.cancel')}
           </Button>
           <Button
@@ -128,7 +128,7 @@ export function WorkflowInfoEditor({
             onClick={handleSave}
             className="h-6 gap-1 border border-success/30 bg-success/10 px-2 text-[11px] text-success hover:bg-success/20"
           >
-            <Check className="h-3 w-3" />
+            <Check className="size-3" />
             {t('common.save')}
           </Button>
         </div>
@@ -154,7 +154,7 @@ export function WorkflowInfoEditor({
             onClick={() => handleRemoveTag(tag)}
           >
             {tag}
-            <X className="h-2.5 w-2.5 opacity-60 transition-opacity hover:opacity-100" />
+            <X className="size-2.5 opacity-60 transition-opacity hover:opacity-100" />
           </span>
         ))}
         <Input
@@ -162,14 +162,14 @@ export function WorkflowInfoEditor({
           onChange={(e) => setNewTagInput(e.target.value)}
           onKeyDown={handleAddTag}
           placeholder={t('workflow.info.tagPlaceholder')}
-          className="min-w-[100px] flex-1 border-0 bg-transparent px-1 py-0.5 text-[11px] placeholder-muted-foreground focus:ring-0"
+          className="min-w-[100px] flex-1 border-0 bg-transparent px-1 py-0.5 text-[11px] placeholder:text-muted-foreground focus:ring-0"
         />
       </div>
 
       <Textarea
         value={editDescription}
         onChange={(e) => setEditDescription(e.target.value)}
-        className="h-[60px] resize-none bg-surface text-[12px] placeholder-muted-foreground"
+        className="h-[60px] resize-none bg-surface text-[12px] placeholder:text-muted-foreground"
         placeholder={t('workflow.info.descriptionPlaceholder')}
       />
     </div>

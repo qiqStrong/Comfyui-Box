@@ -186,16 +186,16 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({ className }) => {
             'border border-border-subtle',
             'backdrop-blur-xl mb-6'
           )}>
-            <Clock className="text-primary size-4" />
-            <span className="text-foreground font-mono text-sm font-medium">
+            <Clock className="size-4 text-primary" />
+            <span className="font-mono text-sm font-medium text-foreground">
               {formatDate(currentTime)} · {formatTime(currentTime)}
             </span>
           </div>
 
-          <h1 className="text-foreground mb-4 text-3xl font-bold">
-            {greeting}，<span className="from-primary to-info bg-gradient-to-r bg-clip-text text-transparent">{t('home.inspirationOnTheWay')}</span>
+          <h1 className="mb-4 text-3xl font-bold text-foreground">
+            {greeting}，<span className="bg-gradient-to-r from-primary to-info bg-clip-text text-transparent">{t('home.inspirationOnTheWay')}</span>
           </h1>
-          <p className="text-muted-foreground mb-8 text-base leading-relaxed">
+          <p className="mb-8 text-base leading-relaxed text-muted-foreground">
             {t('home.welcomeDescription')}
           </p>
 
@@ -287,9 +287,9 @@ const StatCard: React.FC<StatCardProps> = ({ icon, value, label, iconColor, icon
     <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center shrink-0', iconBg)}>
       <span className={iconColor}>{icon}</span>
     </div>
-    <div className="flex flex-col gap-0.5 min-w-0">
-      <span className="text-foreground font-mono text-xl font-bold truncate">{value}</span>
-      <span className="text-muted-foreground text-[11px] font-medium truncate">{label}</span>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="truncate font-mono text-xl font-bold text-foreground">{value}</span>
+      <span className="truncate text-[11px] font-medium text-muted-foreground">{label}</span>
     </div>
   </div>
 )

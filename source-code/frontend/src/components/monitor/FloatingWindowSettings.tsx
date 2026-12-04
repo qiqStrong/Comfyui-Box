@@ -81,7 +81,7 @@ function SortableItem({ item, onToggle }: SortableItemProps) {
       <div className="flex items-center gap-3.5">
         <span
           {...listeners}
-          className="cursor-grab select-none text-base font-bold tracking-tighter text-muted-foreground hover:text-foreground transition-colors active:cursor-grabbing"
+          className="cursor-grab select-none text-base font-bold tracking-tighter text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
         >
           ⋮⋮
         </span>

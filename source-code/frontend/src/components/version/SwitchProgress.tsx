@@ -100,7 +100,7 @@ export function SwitchProgress({ currentStep, error }: SwitchProgressProps) {
 
       {/* 完成信息 */}
       {currentStep === 'completed' && !error && (
-        <div className="bg-green-50 text-green-800 dark:bg-green-950/20 dark:text-green-200 rounded-md p-3 text-sm">
+        <div className="rounded-md bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950/20 dark:text-green-200">
           {t('version.switchSuccess')}
         </div>
       )}

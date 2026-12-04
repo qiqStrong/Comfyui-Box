@@ -253,7 +253,7 @@ export function LoraFolderManageDialog({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9 text-danger hover:bg-danger/10 hover:text-danger"
+                  className="size-9 text-danger hover:bg-danger/10 hover:text-danger"
                   onClick={() => row.isNew ? handleDeleteRow(row.id) : handleDeleteFolder(row.id)}
                   disabled={loading}
                 >

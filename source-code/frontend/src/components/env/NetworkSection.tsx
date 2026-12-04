@@ -75,7 +75,7 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
               variant="ghost"
               size="icon"
               onClick={() => setShowListenNetworkHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.lanAccessHelp')}
             >
               <HelpCircle className="size-4" />
@@ -113,7 +113,7 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
               variant="ghost"
               size="icon"
               onClick={() => setShowPortHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.portHelp')}
             >
               <HelpCircle className="size-4" />
@@ -139,7 +139,7 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
               variant="ghost"
               size="icon"
               onClick={() => setShowTlsHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.tlsHelp')}
             >
               <HelpCircle className="size-4" />
@@ -172,7 +172,7 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
               variant="ghost"
               size="icon"
               onClick={() => setShowTlsHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.dnsHelp')}
             >
               <HelpCircle className="size-4" />
@@ -205,7 +205,7 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
               variant="ghost"
               size="icon"
               onClick={() => setShowCorsHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.corsHelp')}
             >
               <HelpCircle className="size-4" />
@@ -246,11 +246,11 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
                 <li>{t('env.acceleration.network.remoteAccess')}</li>
               </ul>
             </div>
-            <div className="border-danger bg-danger/10 rounded border-l-4 p-3">
-              <p className="text-danger mb-2 text-sm">
+            <div className="rounded border-l-4 border-danger bg-danger/10 p-3">
+              <p className="mb-2 text-sm text-danger">
                 <span className="font-medium">{t("env.acceleration.network.securityWarning")}:</span>{t('env.acceleration.network.lanAccessSecurityWarning')}
               </p>
-              <ul className="text-danger ml-2 list-inside list-disc text-sm">
+              <ul className="ml-2 list-inside list-disc text-sm text-danger">
                 <li>{t('env.acceleration.network.firewallSuggestion')}</li>
                 <li>{t('env.acceleration.network.noPublicWifi')}</li>
                 <li>{t('env.acceleration.network.sslForPublic')}</li>
@@ -291,13 +291,13 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
                 <span className="font-medium">{t("env.acceleration.network.portRange")}:</span>{t('env.acceleration.network.webPortRange')}
               </p>
             </div>
-            <div className="border-primary bg-primary/10 rounded border-l-4 p-3">
-              <p className="text-primary text-sm">
+            <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
+              <p className="text-sm text-primary">
                 <span className="font-medium">{t('env.acceleration.network.tip')}:</span>{t('env.acceleration.network.portChangeHint')}
               </p>
             </div>
-            <div className="border-warning bg-warning/10 rounded border-l-4 p-3">
-              <p className="text-warning text-sm">
+            <div className="rounded border-l-4 border-warning bg-warning/10 p-3">
+              <p className="text-sm text-warning">
                 <span className="font-medium">{t('env.acceleration.network.note')}:</span>{t('env.acceleration.network.avoidReservedPorts')}
               </p>
             </div>
@@ -342,13 +342,13 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
                 <li>{t('env.acceleration.network.selfSignedCert')}</li>
               </ul>
             </div>
-            <div className="border-primary bg-primary/10 rounded border-l-4 p-3">
-              <p className="text-primary text-sm">
+            <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
+              <p className="text-sm text-primary">
                 <span className="font-medium">{t('env.acceleration.network.tip')}:</span>{t('env.acceleration.network.localNoSsl')}
               </p>
             </div>
-            <div className="border-warning bg-warning/10 rounded border-l-4 p-3">
-              <p className="text-warning text-sm">
+            <div className="rounded border-l-4 border-warning bg-warning/10 p-3">
+              <p className="text-sm text-warning">
                 <span className="font-medium">{t('env.acceleration.network.note')}:</span>{t('env.acceleration.network.httpsAccessHint')}
               </p>
             </div>
@@ -385,18 +385,18 @@ export function NetworkSection({ config, onConfigChange }: NetworkSectionProps) 
                 <span className="font-medium">{t("env.acceleration.network.defaultBehavior")}:</span>{t('env.acceleration.network.corsDefaultBehavior')}
               </p>
             </div>
-            <div className="border-warning bg-warning/10 rounded border-l-4 p-3">
-              <p className="text-warning mb-2 text-sm">
+            <div className="rounded border-l-4 border-warning bg-warning/10 p-3">
+              <p className="mb-2 text-sm text-warning">
                 <span className="font-medium">{t("env.acceleration.network.securityTip")}:</span>{t('env.acceleration.network.corsSecurityTip')}
               </p>
-              <ul className="text-danger ml-2 list-inside list-disc text-sm">
+              <ul className="ml-2 list-inside list-disc text-sm text-danger">
                 <li>{t('env.acceleration.network.corsWarning1')}</li>
                 <li>{t('env.acceleration.network.corsWarning2')}</li>
                 <li>{t('env.acceleration.network.corsWarning3')}</li>
               </ul>
             </div>
-            <div className="border-danger bg-danger/10 rounded border-l-4 p-3">
-              <p className="text-danger text-sm">
+            <div className="rounded border-l-4 border-danger bg-danger/10 p-3">
+              <p className="text-sm text-danger">
                 <span className="font-medium">{t("env.acceleration.network.prodSuggestion")}:</span>{t('env.acceleration.network.corsProdSuggestion')}
               </p>
             </div>

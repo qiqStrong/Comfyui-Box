@@ -67,7 +67,7 @@ export function TranslationSettings({
         
         <div className="space-y-3">
           <div 
-            className={`flex items-start gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${
+            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
               provider === 'google' 
                 ? 'border-primary bg-primary/5' 
                 : 'border-border hover:border-primary/50'
@@ -76,15 +76,15 @@ export function TranslationSettings({
           >
             <div className="flex h-5 items-center">
               <div 
-                className={`h-4 w-4 rounded-full border-2 ${
+                className={`size-4 rounded-full border-2 ${
                   provider === 'google' 
                     ? 'border-primary bg-primary' 
                     : 'border-muted-foreground'
                 }`}
               >
                 {provider === 'google' && (
-                  <div className="h-full w-full flex items-center justify-center">
-                    <div className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />
+                  <div className="flex size-full items-center justify-center">
+                    <div className="size-1.5 rounded-full bg-primary-foreground" />
                   </div>
                 )}
               </div>
@@ -98,7 +98,7 @@ export function TranslationSettings({
           </div>
 
           <div 
-            className={`flex items-start gap-3 rounded-lg border p-4 cursor-pointer transition-colors ${
+            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
               provider === 'llm' 
                 ? 'border-primary bg-primary/5' 
                 : 'border-border hover:border-primary/50'
@@ -107,15 +107,15 @@ export function TranslationSettings({
           >
             <div className="flex h-5 items-center">
               <div 
-                className={`h-4 w-4 rounded-full border-2 ${
+                className={`size-4 rounded-full border-2 ${
                   provider === 'llm' 
                     ? 'border-primary bg-primary' 
                     : 'border-muted-foreground'
                 }`}
               >
                 {provider === 'llm' && (
-                  <div className="h-full w-full flex items-center justify-center">
-                    <div className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />
+                  <div className="flex size-full items-center justify-center">
+                    <div className="size-1.5 rounded-full bg-primary-foreground" />
                   </div>
                 )}
               </div>

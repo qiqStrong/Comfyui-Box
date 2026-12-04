@@ -97,14 +97,14 @@ export const ComfyUIStatusCard: React.FC<ComfyUIStatusCardProps> = React.memo(({
                 ? 'bg-success animate-pulse'
                 : 'bg-muted-foreground'
             )} />
-            <span className="text-foreground font-medium">
+            <span className="font-medium text-foreground">
               {comfyUIStatus.isRunning ? t('home.status.running') : t('home.status.stopped')}
             </span>
           </div>
         </div>
 
         {comfyUIStatus.isRunning && (
-          <div className="text-muted-foreground space-y-1 text-sm">
+          <div className="space-y-1 text-sm text-muted-foreground">
             <p>{t('home.status.port')}: {comfyUIStatus.port}</p>
             <p>{t('home.status.uptime')}: {formatUptime(comfyUIStatus.uptime || 0, t)}</p>
           </div>

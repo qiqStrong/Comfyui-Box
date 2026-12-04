@@ -513,11 +513,11 @@ export const InputArea: React.FC = () => {
         
         {/* 拖拽提示覆盖层 */}
         {isDragging && (
-          <div className="border-purple-500 bg-purple-100/90 dark:border-purple-400 dark:bg-purple-900/30 pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed">
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-purple-500 bg-purple-100/90 dark:border-purple-400 dark:bg-purple-900/30">
             <div className="text-center">
-              <Upload className="text-purple-600 dark:text-purple-400 mx-auto mb-2 size-12" />
-              <p className="text-purple-700 dark:text-purple-300 text-lg font-medium">{t("ai.releaseToUpload")}</p>
-              <p className="text-purple-600 dark:text-purple-400 mt-1 text-sm">{t("ai.supportImageAndDoc")}</p>
+              <Upload className="mx-auto mb-2 size-12 text-purple-600 dark:text-purple-400" />
+              <p className="text-lg font-medium text-purple-700 dark:text-purple-300">{t("ai.releaseToUpload")}</p>
+              <p className="mt-1 text-sm text-purple-600 dark:text-purple-400">{t("ai.supportImageAndDoc")}</p>
             </div>
           </div>
         )}
@@ -571,7 +571,7 @@ export const InputArea: React.FC = () => {
                 if (activeConfig) {
                   return (
                     <>
-                      <span className="bg-purple-50 text-purple-700 dark:bg-purple-900/20 dark:text-purple-300 rounded-md px-2 py-1 font-medium">
+                      <span className="rounded-md bg-purple-50 px-2 py-1 font-medium text-purple-700 dark:bg-purple-900/20 dark:text-purple-300">
                         {activeConfig.alias}
                       </span>
                       <span className="text-muted-foreground/40">·</span>

@@ -90,7 +90,7 @@ export function ManagePresetsModal({
           <DialogHeader>
             <DialogTitle>{t('preset.manageTitle')}</DialogTitle>
           </DialogHeader>
-        <div className="space-y-3 max-h-80 overflow-y-auto pr-1 custom-scrollbar">
+        <div className="custom-scrollbar max-h-80 space-y-3 overflow-y-auto pr-1">
           {builtinPresets.map((preset) => (
             <div
               key={preset.id}
@@ -100,7 +100,7 @@ export function ManagePresetsModal({
               )}
             >
               <div className="flex items-center gap-3">
-                <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
                   {getPresetIcon(preset.id)}
                 </div>
                 <div>
@@ -108,7 +108,7 @@ export function ManagePresetsModal({
                   <p className="text-xs text-muted-foreground">{t('preset.officialUndeletable')}</p>
                 </div>
               </div>
-              <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded font-medium">
+              <span className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
                 {t('preset.systemPreset')}
               </span>
             </div>
@@ -123,7 +123,7 @@ export function ManagePresetsModal({
               )}
             >
               <div className="flex items-center gap-3">
-                <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
                   {getPresetIcon(preset.id)}
                 </div>
                 <div>
@@ -138,7 +138,7 @@ export function ManagePresetsModal({
                   variant="ghost"
                   size="icon"
                   onClick={() => onEdit(preset)}
-                  className="text-muted-foreground hover:text-primary size-8 p-1.5 hover:bg-primary/10"
+                  className="size-8 p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary"
                   aria-label={t('common.edit')}
                 >
                   <Pencil className="size-4" />
@@ -147,7 +147,7 @@ export function ManagePresetsModal({
                   variant="ghost"
                   size="icon"
                   onClick={() => handleDeleteClick(preset)}
-                  className="text-muted-foreground hover:text-destructive size-8 p-1.5 hover:bg-destructive/10"
+                  className="size-8 p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   aria-label={t('common.delete')}
                 >
                   <Trash2 className="size-4" />
@@ -157,13 +157,13 @@ export function ManagePresetsModal({
           ))}
 
           {builtinPresets.length === 0 && customPresets.length === 0 && (
-            <div className="text-center py-8 text-muted-foreground">{t('preset.noPresets')}</div>
+            <div className="py-8 text-center text-muted-foreground">{t('preset.noPresets')}</div>
           )}
         </div>
 
-        <div className="flex justify-end gap-3 mt-6">
+        <div className="mt-6 flex justify-end gap-3">
           <Button variant="outline" onClick={onImport}>
-            <Upload className="size-4 mr-1.5" />
+            <Upload className="mr-1.5 size-4" />
             {t('preset.import')}
           </Button>
           <Button onClick={onClose}>{t('common.done')}</Button>

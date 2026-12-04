@@ -41,7 +41,7 @@ export function DevWarningDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <div className="flex items-center gap-2">
-            <AlertTriangle className="text-warning size-6" />
+            <AlertTriangle className="size-6 text-warning" />
             <AlertDialogTitle>{t('version.devWarningTitle')}</AlertDialogTitle>
           </div>
           <AlertDialogDescription>
@@ -57,7 +57,7 @@ export function DevWarningDialog({
             <li>{t('version.devWarningRisk3')}</li>
           </ul>
 
-          <div className="bg-warning/10 text-warning mt-4 rounded-md p-3 text-sm">
+          <div className="mt-4 rounded-md bg-warning/10 p-3 text-sm text-warning">
             {t('version.devWarningNote')}
           </div>
         </div>

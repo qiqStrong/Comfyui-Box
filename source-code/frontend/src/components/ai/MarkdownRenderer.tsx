@@ -107,7 +107,7 @@ const CodeBlock: React.FC<{
       
       {/* 代码内容 */}
       <div className="max-h-[600px] overflow-y-auto">
-        <pre className="!my-0 max-w-full select-text overflow-x-auto bg-[hsl(220_14%_97%)] p-3 whitespace-pre-wrap dark:bg-[hsl(224_12%_8%)]">
+        <pre className="!my-0 max-w-full select-text overflow-x-auto whitespace-pre-wrap bg-[hsl(220_14%_97%)] p-3 dark:bg-[hsl(224_12%_8%)]">
           <code className={cn(className, "text-[12px] leading-relaxed font-mono block select-text break-all text-[#24292e] dark:text-[#c9d1d9]")}>{children}</code>
         </pre>
       </div>
@@ -215,7 +215,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
           // 添加 whitespace-pre-wrap 以保留段落内的换行符
           // 当 AI 引用多行日志但未用代码块包裹时，换行不会丢失
           p: ({ children }) => (
-            <p className="my-2 select-text leading-relaxed whitespace-pre-wrap break-words">{children}</p>
+            <p className="my-2 select-text whitespace-pre-wrap break-words leading-relaxed">{children}</p>
           )
         }}
       >

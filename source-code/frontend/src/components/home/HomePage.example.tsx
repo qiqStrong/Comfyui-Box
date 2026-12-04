@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/Button'
  */
 export const BasicExample: React.FC = () => {
   return (
-    <div className="dark:bg-dark-bg-primary bg-gray-50 min-h-screen">
+    <div className="min-h-screen bg-gray-50 dark:bg-dark-bg-primary">
       <HomePage />
     </div>
   )
@@ -29,7 +29,7 @@ export const BasicExample: React.FC = () => {
  */
 export const CustomStyleExample: React.FC = () => {
   return (
-    <div className="dark:bg-dark-bg-primary bg-gray-50 min-h-screen">
+    <div className="min-h-screen bg-gray-50 dark:bg-dark-bg-primary">
       <HomePage className="custom-home-page" />
     </div>
   )
@@ -42,7 +42,7 @@ export const CustomStyleExample: React.FC = () => {
  */
 export const RouterExample: React.FC = () => {
   return (
-    <div className="dark:bg-dark-bg-primary bg-gray-50 min-h-screen">
+    <div className="min-h-screen bg-gray-50 dark:bg-dark-bg-primary">
       <HomePage />
     </div>
   )
@@ -59,9 +59,9 @@ export const RouterExample: React.FC = () => {
  */
 export const ResponsiveExample: React.FC = () => {
   return (
-    <div className="dark:bg-dark-bg-primary bg-gray-50 min-h-screen">
-      <div className="bg-blue-50 dark:bg-blue-900 mb-4 p-4 text-center">
-        <p className="text-blue-900 dark:text-blue-100 text-sm">
+    <div className="min-h-screen bg-gray-50 dark:bg-dark-bg-primary">
+      <div className="mb-4 bg-blue-50 p-4 text-center dark:bg-blue-900">
+        <p className="text-sm text-blue-900 dark:text-blue-100">
           💡 提示：调整浏览器窗口大小查看响应式布局效果
         </p>
       </div>
@@ -81,7 +81,7 @@ export const DarkThemeExample: React.FC = () => {
 
   return (
     <div className={isDark ? 'dark' : ''}>
-      <div className="dark:bg-dark-bg-primary bg-gray-50 min-h-screen">
+      <div className="min-h-screen bg-gray-50 dark:bg-dark-bg-primary">
         {/* 主题切换按钮 */}
         <div className="fixed left-4 top-4 z-50">
           <Button
@@ -106,9 +106,9 @@ export const DarkThemeExample: React.FC = () => {
  */
 export const LoadingStateExample: React.FC = () => {
   return (
-    <div className="dark:bg-dark-bg-primary bg-gray-50 min-h-screen">
-      <div className="bg-yellow-50 dark:bg-yellow-900 mb-4 p-4 text-center">
-        <p className="text-yellow-900 dark:text-yellow-100 text-sm">
+    <div className="min-h-screen bg-gray-50 dark:bg-dark-bg-primary">
+      <div className="mb-4 bg-yellow-50 p-4 text-center dark:bg-yellow-900">
+        <p className="text-sm text-yellow-900 dark:text-yellow-100">
           ℹ️ 页面首次加载时，右上角会显示加载指示器
         </p>
       </div>
@@ -135,9 +135,9 @@ export default function HomePageExamples() {
   const CurrentComponent = examples.find(e => e.id === currentExample)?.component || BasicExample
 
   return (
-    <div className="bg-gray-100 min-h-screen">
+    <div className="min-h-screen bg-gray-100">
       {/* 示例选择器 */}
-      <div className="bg-white border-b shadow-sm">
+      <div className="border-b bg-white shadow-sm">
         <div className="container mx-auto p-4">
           <h1 className="mb-4 text-2xl font-bold">HomePage 组件示例</h1>
           <div className="flex flex-wrap gap-2">

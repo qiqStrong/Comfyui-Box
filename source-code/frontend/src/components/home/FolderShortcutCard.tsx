@@ -107,22 +107,22 @@ export const FolderShortcutCard: React.FC<FolderShortcutCardProps> = ({
           "border border-primary/20",
           "group-hover:scale-110 group-hover:bg-primary/20"
         )}>
-          <IconComponent className="text-primary size-6" />
+          <IconComponent className="size-6 text-primary" />
         </div>
         
         <div>
-          <p className="text-foreground text-sm font-medium">
+          <p className="text-sm font-medium text-foreground">
             {displayName}
           </p>
           {shortcut.path ? (
             <p
-              className="text-muted-foreground max-w-[100px] truncate text-xs"
+              className="max-w-[100px] truncate text-xs text-muted-foreground"
               title={shortcut.path}
             >
               {shortcut.path}
             </p>
           ) : (
-            <p className="text-warning flex items-center justify-center gap-1 text-xs">
+            <p className="flex items-center justify-center gap-1 text-xs text-warning">
               <AlertCircle className="size-3" />
               {t('home.folder.addEnvFirst')}
             </p>

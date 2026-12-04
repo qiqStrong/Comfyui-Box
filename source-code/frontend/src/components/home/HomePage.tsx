@@ -76,8 +76,8 @@ export const HomePage: React.FC<HomePageProps> = ({ className }) => {
       )}>
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Users className="text-muted-foreground size-4" />
-            <h2 className="text-foreground text-sm font-semibold">{t('home.creatorRecommendation')}</h2>
+            <Users className="size-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold text-foreground">{t('home.creatorRecommendation')}</h2>
           </div>
           <div className="size-7" />
         </div>
@@ -92,8 +92,8 @@ export const HomePage: React.FC<HomePageProps> = ({ className }) => {
           'border-border-subtle'
         )}>
           <div className="flex items-center gap-2">
-            <div className="border-primary size-4 animate-spin rounded-full border-b-2" />
-            <span className="text-foreground text-sm">{t('common.loading')}</span>
+            <div className="size-4 animate-spin rounded-full border-b-2 border-primary" />
+            <span className="text-sm text-foreground">{t('common.loading')}</span>
           </div>
         </div>
       )}

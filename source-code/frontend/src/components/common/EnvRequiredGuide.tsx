@@ -69,19 +69,19 @@ export function EnvRequiredGuide({
     <div className={cn("flex h-full flex-col items-center justify-center p-8", className)}>
       <div 
         onClick={handleAddEnvironment}
-        className="w-full max-w-md rounded-2xl border border-border bg-surface p-10 cursor-pointer hover:border-primary/50 hover:shadow-soft-md transition-all group"
+        className="group w-full max-w-md cursor-pointer rounded-2xl border border-border bg-surface p-10 transition-all hover:border-primary/50 hover:shadow-soft-md"
       >
-        <div className="flex justify-center mb-8">
-          <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 group-hover:bg-primary/20 transition-colors">
+        <div className="mb-8 flex justify-center">
+          <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20">
             {icon || <Monitor className="size-8 text-primary" />}
           </div>
         </div>
         
-        <h2 className="text-2xl font-bold text-center mb-4">
+        <h2 className="mb-4 text-center text-2xl font-bold">
           {displayTitle}
         </h2>
         
-        <p className="text-muted-foreground text-center mb-8 leading-relaxed">
+        <p className="mb-8 text-center leading-relaxed text-muted-foreground">
           {displayDescription}
         </p>
         

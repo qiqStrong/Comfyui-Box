@@ -135,14 +135,14 @@ export const PluginConfirmDialog: React.FC<PluginConfirmDialogProps> = ({
       </div>
 
       {/* 警告提示 */}
-      <div className="border-yellow-200 border-l-yellow-500 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950/30 mb-4 rounded-lg border border-l-4 p-4">
+      <div className="mb-4 rounded-lg border border-l-4 border-yellow-200 border-l-yellow-500 bg-yellow-50 p-4 dark:border-yellow-800 dark:bg-yellow-950/30">
         <div className="flex items-start gap-3">
-          <AlertCircle className="text-yellow-600 dark:text-yellow-500 mt-0.5 size-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-5 shrink-0 text-yellow-600 dark:text-yellow-500" />
           <div className="flex-1">
-            <h4 className="text-yellow-800 dark:text-yellow-400 mb-1 text-sm font-semibold">
+            <h4 className="mb-1 text-sm font-semibold text-yellow-800 dark:text-yellow-400">
               {t('plugin.versionSwitch.notice')}
             </h4>
-            <p className="text-yellow-700 dark:text-yellow-300 text-sm">
+            <p className="text-sm text-yellow-700 dark:text-yellow-300">
               {t('plugin.versionSwitch.noticeContent')}
             </p>
           </div>

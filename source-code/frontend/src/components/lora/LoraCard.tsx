@@ -679,7 +679,7 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 ml-auto border border-dashed border-danger/50 text-danger/70 hover:bg-danger/10 hover:text-danger hover:border-danger"
+            className="ml-auto h-6 border border-dashed border-danger/50 text-danger/70 hover:border-danger hover:bg-danger/10 hover:text-danger"
             onClick={handleDeleteModel}
             title={t('common.delete')}
           >
@@ -761,7 +761,7 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
               ? 'border-primary bg-primary text-primary-foreground' 
               : 'border-border bg-background/80'
           )}>
-            {isSelected && <Check className="h-3 w-3" />}
+            {isSelected && <Check className="size-3" />}
           </div>
         )}
         {/* 标题栏 */}
@@ -806,7 +806,7 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
               className="flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs text-primary hover:text-primary/80"
             >
               <ExternalLink className="size-3" />
-              {/* eslint-disable-next-line i18next/no-literal-string */}
+              { }
               Civitai
             </a>
           )}
@@ -923,7 +923,7 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
             ? 'border-primary bg-primary text-primary-foreground' 
             : 'border-border bg-background/80'
         )}>
-          {isSelected && <Check className="h-3 w-3" />}
+          {isSelected && <Check className="size-3" />}
         </div>
       )}
       <div
@@ -956,7 +956,7 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
                 className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-md bg-primary/80 px-2 py-1 text-xs text-primary-foreground opacity-0 transition-opacity hover:bg-primary group-hover:opacity-100"
               >
                 <ExternalLink className="size-3" />
-                {/* eslint-disable-next-line i18next/no-literal-string */}
+                { }
                 Civitai
               </a>
             )}
@@ -1002,8 +1002,8 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
 
         {/* 底部模型名（默认显示） */}
         {!isExpanded && (
-          <div className="from-foreground/60 absolute inset-x-0 bottom-0 bg-gradient-to-t to-transparent p-2">
-            <h3 className="text-background truncate text-xs font-medium">{editedName}</h3>
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/60 to-transparent p-2">
+            <h3 className="truncate text-xs font-medium text-background">{editedName}</h3>
           </div>
         )}
 

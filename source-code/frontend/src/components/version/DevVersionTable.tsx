@@ -251,7 +251,7 @@ export function DevVersionTable({
               >
                 {displayMessage}
                 {isTranslating && (
-                  <Loader2 className="size-3 animate-spin inline ml-1.5 text-primary" />
+                  <Loader2 className="ml-1.5 inline size-3 animate-spin text-primary" />
                 )}
               </div>
 

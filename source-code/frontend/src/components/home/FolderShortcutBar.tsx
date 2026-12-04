@@ -131,8 +131,8 @@ export const FolderShortcutBar: React.FC<FolderShortcutBarProps> = ({
     )}>
       <div className="mb-2.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Zap className="text-muted-foreground size-4" />
-          <h2 className="text-foreground text-sm font-semibold">
+          <Zap className="size-4 text-muted-foreground" />
+          <h2 className="text-sm font-semibold text-foreground">
             {t('home.quickAccess')}
           </h2>
         </div>
@@ -147,16 +147,16 @@ export const FolderShortcutBar: React.FC<FolderShortcutBarProps> = ({
       </div>
       
       {loading && (
-        <div className="text-muted-foreground py-8 text-center">
-          <div className="border-primary mx-auto mb-2 size-8 animate-spin rounded-full border-b-2" />
+        <div className="py-8 text-center text-muted-foreground">
+          <div className="mx-auto mb-2 size-8 animate-spin rounded-full border-b-2 border-primary" />
           <p>{t('common.loading')}</p>
         </div>
       )}
       
       {error && !loading && (
         <div className="py-8 text-center">
-          <p className="text-danger font-medium">{t('home.error.loadShortcuts')}</p>
-          <p className="text-muted-foreground mt-1 text-sm">{error}</p>
+          <p className="font-medium text-danger">{t('home.error.loadShortcuts')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{error}</p>
           <Button
             variant="outline"
             size="sm"
@@ -169,7 +169,7 @@ export const FolderShortcutBar: React.FC<FolderShortcutBarProps> = ({
       )}
       
       {!loading && !error && shortcuts.length === 0 && (
-        <div className="text-muted-foreground py-8 text-center">
+        <div className="py-8 text-center text-muted-foreground">
           <p>{t('home.folder.pathNotSet')}</p>
           <Button
             variant="outline"

@@ -245,7 +245,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
               {isUser ? '你' : 'AI 助手'}
             </span>
             {message.model && !isUser && (
-              <span className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 rounded px-1.5 py-0.5 text-[10px]">
+              <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
                 {message.model}
               </span>
             )}
@@ -319,9 +319,9 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
                         'flex items-center justify-center'
                       )}>
                         {file.type === 'image' ? (
-                          <span className="text-white text-xs">{t("ai.clickToViewLarge")}</span>
+                          <span className="text-xs text-white">{t("ai.clickToViewLarge")}</span>
                         ) : (
-                          <Download className="text-white size-5" />
+                          <Download className="size-5 text-white" />
                         )}
                       </div>
                     </div>
@@ -346,11 +346,11 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
                   <div className="select-text space-y-2">
                     {/* 搜索结果（如果有） */}
                     {parsedContent.hasSearch && (
-                      <div className="border-blue-400 bg-blue-50/30 dark:border-blue-600 dark:bg-blue-900/10 select-text rounded-r border-l-2 py-1 pl-3">
+                      <div className="select-text rounded-r border-l-2 border-blue-400 bg-blue-50/30 py-1 pl-3 dark:border-blue-600 dark:bg-blue-900/10">
                         <Button
                           onClick={() => setIsSearchExpanded(!isSearchExpanded)}
                           variant="ghost"
-                          className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 mb-2 h-auto select-none items-center gap-2 p-0 text-xs font-medium transition-colors"
+                          className="mb-2 h-auto select-none items-center gap-2 p-0 text-xs font-medium text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
                         >
                           <Globe className="size-3.5" />
                           <span>{t('ai.searchResultsCount', { count: parsedContent.searchResults.split('---').filter((s: string) => s.trim()).length })}</span>
@@ -380,11 +380,11 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
                     
                     {/* 思考过程（如果有） */}
                     {parsedContent.hasThinking && (
-                      <div className="border-purple-400 dark:border-purple-600 select-text border-l-2 py-1 pl-3">
+                      <div className="select-text border-l-2 border-purple-400 py-1 pl-3 dark:border-purple-600">
                         <Button
                           onClick={() => setIsThinkingExpanded(!isThinkingExpanded)}
                           variant="ghost"
-                          className="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 mb-2 h-auto select-none items-center gap-2 p-0 text-xs font-medium transition-colors"
+                          className="mb-2 h-auto select-none items-center gap-2 p-0 text-xs font-medium text-purple-600 transition-colors hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300"
                         >
                           <Brain className="size-3.5" />
                           <span>{t("ai.thinkingProcess")}</span>

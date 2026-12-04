@@ -67,7 +67,7 @@ export function GitPermissionFixButton({
           onClick={handleOpenFixDialog}
           variant="outline"
           size="sm"
-          className="bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 hover:border-red-300 dark:hover:border-red-500/40"
+          className="border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400 dark:hover:border-red-500/40 dark:hover:bg-red-500/20"
         >
           <Wrench className="size-4" />
           <span>{t("plugin.gitPermission.fixButton")}</span>
@@ -77,7 +77,7 @@ export function GitPermissionFixButton({
           onClick={handleOpenHelpDialog}
           variant="ghost"
           size="icon"
-          className="text-gray-400 dark:text-zinc-500 hover:bg-gray-100 dark:hover:bg-white/10 hover:text-gray-600 dark:hover:text-zinc-300 size-6"
+          className="size-6 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-zinc-500 dark:hover:bg-white/10 dark:hover:text-zinc-300"
           title={t("common.title.gitPermissionHelp")}
         >
           <HelpCircle className="size-4" />

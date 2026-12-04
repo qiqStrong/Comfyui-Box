@@ -82,7 +82,7 @@ export const PluginUpdateProgress: React.FC<PluginUpdateProgressProps> = ({
 
   return (
     <Card 
-      className={`border-blue-500 bg-blue-50 dark:bg-blue-950 transition-all duration-300 ${className}`}
+      className={`border-blue-500 bg-blue-50 transition-all duration-300 dark:bg-blue-950 ${className}`}
       data-testid="plugin-update-progress"
     >
       <CardContent className="py-4">
@@ -91,15 +91,15 @@ export const PluginUpdateProgress: React.FC<PluginUpdateProgressProps> = ({
           <div className="flex items-center gap-3">
             <Loading size="sm" />
             <div className="flex-1">
-              <p className="text-blue-900 dark:text-blue-100 text-sm font-medium">
+              <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
                 正在后台更新插件信息
               </p>
-              <p className="text-blue-700 dark:text-blue-300 mt-1 text-xs">
+              <p className="mt-1 text-xs text-blue-700 dark:text-blue-300">
                 {getStageDisplay()}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="text-blue-700 dark:text-blue-300 text-lg font-semibold">
+              <div className="text-lg font-semibold text-blue-700 dark:text-blue-300">
                 {percentage}%
               </div>
               {/* 停止按钮 */}

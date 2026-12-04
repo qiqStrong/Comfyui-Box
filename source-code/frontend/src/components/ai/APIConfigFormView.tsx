@@ -931,7 +931,7 @@ export const APIConfigFormView: React.FC<APIConfigFormViewProps> = ({
                   setUseSystemProxy(e.target.checked)
                   console.log('[APIConfigFormView] useSystemProxy 状态将设置为:', e.target.checked)
                 }}
-                className="border-gray-300 size-4 rounded text-primary focus:ring-primary"
+                className="size-4 rounded border-gray-300 text-primary focus:ring-primary"
               />
               <Label htmlFor="useSystemProxy" className="cursor-pointer font-normal">
                 使用系统代理

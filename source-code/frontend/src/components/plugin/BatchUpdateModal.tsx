@@ -345,9 +345,9 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
       case 'waiting':
         return <Clock className="size-4 text-muted-foreground" />;
       case 'updating':
-        return <RefreshCw className="text-info size-4 animate-spin" />;
+        return <RefreshCw className="size-4 animate-spin text-info" />;
       case 'success':
-        return <CheckCircle2 className="text-success size-4" />;
+        return <CheckCircle2 className="size-4 text-success" />;
       case 'failed':
         return <XCircle className="size-4 text-destructive" />;
       default:
@@ -431,7 +431,7 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
               </div>
 
               <div className="text-center">
-                <div className="text-success text-xl font-bold">
+                <div className="text-xl font-bold text-success">
                   {summary.success}
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -449,7 +449,7 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
               </div>
 
               <div className="text-center">
-                <div className="text-info text-xl font-bold">
+                <div className="text-xl font-bold text-info">
                   {Array.from(updateProgress.values()).filter(p => 
                     p.status === 'success' && p.message.includes(t('plugin.batchUpdate.newDeps'))
                   ).length}
@@ -513,10 +513,10 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
                 
                 {/* 失败时显示错误提示 */}
                 {progress.status === 'failed' && (
-                  <div className="border-danger bg-danger/10 mt-2 rounded border p-2">
+                  <div className="mt-2 rounded border border-danger bg-danger/10 p-2">
                     <div className="flex items-start gap-2">
-                      <AlertCircle className="text-danger mt-0.5 size-3 shrink-0" />
-                      <div className="text-danger text-xs">
+                      <AlertCircle className="mt-0.5 size-3 shrink-0 text-danger" />
+                      <div className="text-xs text-danger">
                         {progress.message || t('plugin.batchUpdate.unknownError')}
                       </div>
                     </div>

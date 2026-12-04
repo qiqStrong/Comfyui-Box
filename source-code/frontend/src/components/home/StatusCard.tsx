@@ -90,7 +90,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({ className }) => {
         text: t('home.status.starting'),
         color: 'text-warning',
         bgColor: 'bg-warning',
-        icon: <Loader2 className="text-warning size-4 animate-spin" />
+        icon: <Loader2 className="size-4 animate-spin text-warning" />
       }
     }
     if (isRunning && isExternal) {
@@ -98,7 +98,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({ className }) => {
         text: t('home.status.running'),
         color: 'text-primary',
         bgColor: 'bg-primary',
-        icon: <Activity className="text-primary size-4 animate-pulse" />
+        icon: <Activity className="size-4 animate-pulse text-primary" />
       }
     }
     if (isRunning) {
@@ -106,7 +106,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({ className }) => {
         text: t('home.status.running'),
         color: 'text-success',
         bgColor: 'bg-success',
-        icon: <Activity className="text-success size-4 animate-pulse" />
+        icon: <Activity className="size-4 animate-pulse text-success" />
       }
     }
     return {
@@ -131,8 +131,8 @@ export const StatusCard: React.FC<StatusCardProps> = ({ className }) => {
       )}
     >
       <div className="mb-5 flex items-center gap-2">
-        <Cpu className="text-muted-foreground size-4" />
-        <span className="text-muted-foreground text-sm font-semibold">{t('home.runtimeStatus')}</span>
+        <Cpu className="size-4 text-muted-foreground" />
+        <span className="text-sm font-semibold text-muted-foreground">{t('home.runtimeStatus')}</span>
       </div>
 
       <div className={cn(
@@ -149,49 +149,49 @@ export const StatusCard: React.FC<StatusCardProps> = ({ className }) => {
           </div>
           <span className={cn('text-sm font-medium', statusInfo.color)}>{statusInfo.text}</span>
         </div>
-        <span className="bg-surface-hover text-muted-foreground rounded-md px-2 py-1 text-xs">
+        <span className="rounded-md bg-surface-hover px-2 py-1 text-xs text-muted-foreground">
           {isExternal ? t('home.status.externalProcess') : (currentEnv?.alias || currentEnv?.name || '--')}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <span className="text-muted-foreground text-xs font-medium uppercase tracking-wider">{t('home.pythonEnvironment')}</span>
+          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t('home.pythonEnvironment')}</span>
           <div className={cn(
             'flex items-center gap-2.5 px-3 py-2.5 rounded-lg',
             'bg-surface-hover',
             'border border-border-subtle'
           )}>
-            <Cpu className="text-primary size-4" />
-            <span className="text-foreground font-mono text-sm">
+            <Cpu className="size-4 text-primary" />
+            <span className="font-mono text-sm text-foreground">
               {isExternal ? '--' : (currentEnv?.dependencies?.pythonVersion || '--')}
             </span>
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-muted-foreground text-xs font-medium uppercase tracking-wider">{t('home.pytorchVersion')}</span>
+          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t('home.pytorchVersion')}</span>
           <div className={cn(
             'flex items-center gap-2.5 px-3 py-2.5 rounded-lg',
             'bg-surface-hover',
             'border border-border-subtle'
           )}>
-            <Zap className="text-warning size-4" />
-            <span className="text-foreground font-mono text-sm">
+            <Zap className="size-4 text-warning" />
+            <span className="font-mono text-sm text-foreground">
               {isExternal ? '--' : (currentEnv?.dependencies?.pytorchVersion || '--')}
             </span>
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-muted-foreground text-xs font-medium uppercase tracking-wider">{t('home.uptime')}</span>
+          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t('home.uptime')}</span>
           <div className={cn(
             'flex items-center gap-2.5 px-3 py-2.5 rounded-lg',
             'bg-surface-hover',
             'border border-border-subtle'
           )}>
-            <Clock className="text-muted-foreground size-4" />
-            <span className="text-muted-foreground font-mono text-sm">
+            <Clock className="size-4 text-muted-foreground" />
+            <span className="font-mono text-sm text-muted-foreground">
               {isExternal ? '-- : -- : --' : formatUptime(localUptime, isRunning)}
             </span>
           </div>

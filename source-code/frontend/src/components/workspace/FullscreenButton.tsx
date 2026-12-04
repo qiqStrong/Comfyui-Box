@@ -133,7 +133,7 @@ export function FullscreenButton({ isFullscreen, onToggle }: FullscreenButtonPro
       size="icon"
       onClick={handleClick}
       onMouseDown={handleMouseDown}
-      className="bg-black/50 text-white hover:bg-black/70 absolute z-[9999] opacity-60 transition-opacity duration-300 hover:opacity-100"
+      className="absolute z-[9999] bg-black/50 text-white opacity-60 transition-opacity duration-300 hover:bg-black/70 hover:opacity-100"
       style={{
         left: `${position.x}px`,
         top: `${position.y}px`,

@@ -63,43 +63,43 @@ export function AdvancedEnvTab({
 
   return (
     <div className="space-y-12">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-6 items-start">
-        <div className="lg:col-span-4 lg:sticky lg:top-36 space-y-6">
+      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:sticky lg:top-36 lg:col-span-4">
           <div>
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold text-foreground">
               <Terminal className="size-4 text-muted-foreground" />
               {t('env.acceleration.advanced.envVarConfig')}
             </h3>
-            <p className="text-[13px] text-muted-foreground mt-2.5 leading-relaxed">
+            <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
               {t('env.acceleration.advanced.configFormatNote')}
             </p>
           </div>
 
-          <div className="bg-primary/5 border-l-4 border-l-primary/60 p-5 rounded-r-lg">
-            <h4 className="text-[13px] font-semibold text-primary mb-2">
+          <div className="rounded-r-lg border-l-4 border-l-primary/60 bg-primary/5 p-5">
+            <h4 className="mb-2 text-[13px] font-semibold text-primary">
               {t('env.acceleration.advanced.example')}
             </h4>
-            <ul className="list-disc list-inside space-y-1.5 text-[13px] text-primary/80">
+            <ul className="list-inside list-disc space-y-1.5 text-[13px] text-primary/80">
               <li>{t('env.acceleration.advanced.oneVarPerLine')}</li>
               <li>{t('env.acceleration.advanced.supportComment')}</li>
               <li>{t('env.acceleration.advanced.spaceInValue')}</li>
             </ul>
-            <div className="mt-4 bg-background/60 p-3 rounded-lg border border-primary/20 font-mono text-[12px] text-foreground">
+            <div className="mt-4 rounded-lg border border-primary/20 bg-background/60 p-3 font-mono text-[12px] text-foreground">
               # {t('env.acceleration.advanced.tip1')}<br />
               {t('env.cudaVisibleDevicesExample')}
             </div>
           </div>
 
-          <div className="text-[12px] text-muted-foreground bg-surface p-4 rounded-xl border border-border-subtle">
-            <p className="font-bold text-foreground mb-1 flex items-center gap-1.5">
+          <div className="rounded-xl border border-border-subtle bg-surface p-4 text-[12px] text-muted-foreground">
+            <p className="mb-1 flex items-center gap-1.5 font-bold text-foreground">
               <AlertTriangle className="size-3.5 text-warning" />
               {t('env.acceleration.advanced.tip')}
             </p>
             {t('env.acceleration.advanced.tip4')}
           </div>
 
-          <div className="rounded-xl border border-border-subtle bg-surface p-4 space-y-3">
-            <p className="text-[13px] font-bold text-foreground flex items-center gap-1.5">
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-surface p-4">
+            <p className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
               <Info className="size-3.5 text-primary" />
               这一页管什么
             </p>
@@ -137,19 +137,19 @@ export function AdvancedEnvTab({
         </div>
 
         <div className="lg:col-span-8">
-          {/* eslint-disable-next-line no-restricted-syntax */}
-          <div className="bg-[hsl(var(--bg-base))] rounded-xl overflow-hidden border border-border-subtle shadow-soft-lg min-h-[500px] flex flex-col">
-            <div className="bg-surface-active border-b border-border-subtle px-4 py-3 flex items-center">
+          { }
+          <div className="flex min-h-[500px] flex-col overflow-hidden rounded-xl border border-border-subtle bg-[hsl(var(--bg-base))] shadow-soft-lg">
+            <div className="flex items-center border-b border-border-subtle bg-surface-active px-4 py-3">
               <div className="flex gap-2">
                 {/* eslint-disable-next-line no-restricted-syntax */}
-                <div className="w-3 h-3 rounded-full bg-[#ff5f56]" />
+                <div className="size-3 rounded-full bg-[#ff5f56]" />
                 {/* eslint-disable-next-line no-restricted-syntax */}
-                <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
+                <div className="size-3 rounded-full bg-[#ffbd2e]" />
                 {/* eslint-disable-next-line no-restricted-syntax */}
-                <div className="w-3 h-3 rounded-full bg-[#27c93f]" />
+                <div className="size-3 rounded-full bg-[#27c93f]" />
               </div>
               <div className="flex-1 text-center">
-                <span className="text-xs font-mono text-content-muted">
+                <span className="font-mono text-xs text-content-muted">
                   {t('env.terminalTitle')}
                 </span>
               </div>
@@ -158,7 +158,7 @@ export function AdvancedEnvTab({
             <div className="flex flex-1 font-mono text-[13px] leading-relaxed">
               <div
                 ref={lineNumbersRef}
-                className="py-4 pl-4 pr-3 text-right select-none border-r border-border-subtle bg-surface-active/50 overflow-hidden"
+                className="select-none overflow-hidden border-r border-border-subtle bg-surface-active/50 py-4 pl-4 pr-3 text-right"
                 style={{ minWidth: '3rem' }}
               >
                 {Array.from({ length: lineCount }, (_, i) => i + 1).map(lineNum => (
@@ -178,7 +178,7 @@ export function AdvancedEnvTab({
                 onChange={(e) => onChange(e.target.value)}
                 onScroll={handleScroll}
                 placeholder={t('common.placeholder.envVarsExample')}
-                className="flex-1 p-4 bg-transparent text-content-primary resize-none focus:outline-none placeholder:text-content-muted"
+                className="flex-1 resize-none bg-transparent p-4 text-content-primary placeholder:text-content-muted focus:outline-none"
                 style={{
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
                   lineHeight: '1.5rem'

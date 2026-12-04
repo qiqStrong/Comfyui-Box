@@ -190,7 +190,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(({
                   </span>
                 </div>
                 {config.isDefault && (
-                  <span className="bg-plugin-primary/10 text-plugin-primary rounded px-1.5 py-0.5 text-xs">
+                  <span className="rounded bg-plugin-primary/10 px-1.5 py-0.5 text-xs text-plugin-primary">
                     默认
                   </span>
                 )}

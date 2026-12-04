@@ -48,7 +48,7 @@ export function WorkflowBatchToolbar({
           onClick={onBatchFavorite}
           className="gap-1.5 text-muted-foreground hover:text-warning"
         >
-          <Star className="h-4 w-4" />
+          <Star className="size-4" />
           {t('workflow.batch.favorite')}
         </Button>
 
@@ -58,7 +58,7 @@ export function WorkflowBatchToolbar({
           onClick={onBatchDelete}
           className="gap-1.5 text-muted-foreground hover:text-danger"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="size-4" />
           {t('workflow.batch.delete')}
         </Button>
       </div>
@@ -71,7 +71,7 @@ export function WorkflowBatchToolbar({
         onClick={onClearSelection}
         className="gap-1.5 text-muted-foreground"
       >
-        <X className="h-4 w-4" />
+        <X className="size-4" />
         {t('common.cancel')}
       </Button>
     </div>

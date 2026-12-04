@@ -218,7 +218,7 @@ export function GitPermissionFixDialog({
             {/* 标题 */}
             <div className="mb-6 flex items-center gap-2">
               <Wrench className="size-5 text-primary" />
-              <h2 className="text-foreground text-lg font-semibold">{t("plugin.gitPermission.fixTitle")}</h2>
+              <h2 className="text-lg font-semibold text-foreground">{t("plugin.gitPermission.fixTitle")}</h2>
             </div>
 
             <p className="mb-6 text-sm text-muted-foreground">
@@ -226,8 +226,8 @@ export function GitPermissionFixDialog({
             </p>
 
             <div className="space-y-4">
-              <section className="border-info border-l-info bg-info/10 rounded-lg border border-l-4 p-4">
-                <h3 className="text-foreground mb-2 text-sm font-semibold">
+              <section className="rounded-lg border border-l-4 border-info bg-info/10 p-4">
+                <h3 className="mb-2 text-sm font-semibold text-foreground">
                   📋 {t('plugin.gitPermission.operationGuide')}
                 </h3>
                 <div className="space-y-2 text-sm text-muted-foreground">
@@ -242,7 +242,7 @@ export function GitPermissionFixDialog({
               </section>
 
               <section>
-                <h3 className="text-foreground mb-2 text-base font-semibold">
+                <h3 className="mb-2 text-base font-semibold text-foreground">
                   🔧 {t('plugin.gitPermission.fixPrinciple')}
                 </h3>
                 <div className="space-y-2 text-sm text-muted-foreground">
@@ -258,8 +258,8 @@ export function GitPermissionFixDialog({
                 </div>
               </section>
 
-              <section className="border-warning border-l-warning bg-warning/10 rounded-lg border border-l-4 p-4">
-                <h3 className="text-foreground mb-1 text-sm font-semibold">
+              <section className="rounded-lg border border-l-4 border-warning bg-warning/10 p-4">
+                <h3 className="mb-1 text-sm font-semibold text-foreground">
                   ⚠️ {t('plugin.gitPermission.notes')}
                 </h3>
                 <div className="space-y-1 text-sm text-muted-foreground">
@@ -288,7 +288,7 @@ export function GitPermissionFixDialog({
             <div className="mb-6 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Wrench className="size-5 animate-pulse text-primary" />
-                <h2 className="text-foreground text-lg font-semibold">{t("plugin.gitPermission.fixing")}</h2>
+                <h2 className="text-lg font-semibold text-foreground">{t("plugin.gitPermission.fixing")}</h2>
               </div>
             </div>
 
@@ -301,17 +301,17 @@ export function GitPermissionFixDialog({
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">{t("plugin.gitPermission.progress")}</span>
-                  <span className="text-foreground font-semibold">{progress}%</span>
+                  <span className="font-semibold text-foreground">{progress}%</span>
                 </div>
                 <Progress value={progress} className="h-3" />
               </div>
 
               {/* 当前处理的仓库 */}
-              <div className="border-info bg-info/10 flex items-center gap-3 rounded-lg border p-4">
-                <Clock className="text-info size-5 animate-spin" />
+              <div className="flex items-center gap-3 rounded-lg border border-info bg-info/10 p-4">
+                <Clock className="size-5 animate-spin text-info" />
                 <div className="flex-1">
                   <div className="mb-1 text-sm text-muted-foreground">{t("plugin.gitPermission.current")}</div>
-                  <div className="text-foreground font-medium">{currentRepo}</div>
+                  <div className="font-medium text-foreground">{currentRepo}</div>
                 </div>
               </div>
 
@@ -330,12 +330,12 @@ export function GitPermissionFixDialog({
               {error ? (
                 <>
                   <XCircle className="size-5 text-destructive" />
-                  <h2 className="text-foreground text-lg font-semibold">{t("plugin.gitPermission.failed")}</h2>
+                  <h2 className="text-lg font-semibold text-foreground">{t("plugin.gitPermission.failed")}</h2>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="text-success size-5" />
-                  <h2 className="text-foreground text-lg font-semibold">{t("plugin.gitPermission.completed")}</h2>
+                  <CheckCircle2 className="size-5 text-success" />
+                  <h2 className="text-lg font-semibold text-foreground">{t("plugin.gitPermission.completed")}</h2>
                 </>
               )}
             </div>
@@ -359,22 +359,22 @@ export function GitPermissionFixDialog({
               )}
 
               {result && !error && (
-                <div className="border-info bg-info/10 rounded-lg border p-4">
+                <div className="rounded-lg border border-info bg-info/10 p-4">
                   <div className="mb-4 flex items-center gap-2">
                     <TrendingUp className="size-5 text-primary" />
-                    <h3 className="text-foreground font-semibold">{t("plugin.gitPermission.summary")}</h3>
+                    <h3 className="font-semibold text-foreground">{t("plugin.gitPermission.summary")}</h3>
                   </div>
 
                   <div className="grid grid-cols-4 gap-4">
                     <div className="text-center">
-                      <div className="text-foreground text-2xl font-bold">
+                      <div className="text-2xl font-bold text-foreground">
                         {result.total || 0}
                       </div>
                       <div className="text-sm text-muted-foreground">{t("plugin.gitPermission.totalRepos")}</div>
                     </div>
 
                     <div className="text-center">
-                      <div className="text-success text-2xl font-bold">
+                      <div className="text-2xl font-bold text-success">
                         {result.fixed || 0}
                       </div>
                       <div className="text-sm text-muted-foreground">{t("plugin.gitPermission.successCount")}</div>
@@ -388,7 +388,7 @@ export function GitPermissionFixDialog({
                     </div>
 
                     <div className="text-center">
-                      <div className="text-info text-2xl font-bold">
+                      <div className="text-2xl font-bold text-info">
                         {formatDuration(result.duration)}
                       </div>
                       <div className="text-sm text-muted-foreground">{t("plugin.gitPermission.totalTime")}</div>
@@ -398,15 +398,15 @@ export function GitPermissionFixDialog({
               )}
 
               {result && result.failed_repos && result.failed_repos.length > 0 && (
-                <div className="border-danger bg-danger/10 rounded-lg border">
+                <div className="rounded-lg border border-danger bg-danger/10">
                   <Button
                     onClick={toggleFailedDetails}
                     variant="ghost"
-                    className="hover:bg-danger/20 w-full justify-between rounded-lg p-4"
+                    className="w-full justify-between rounded-lg p-4 hover:bg-danger/20"
                   >
                     <div className="flex items-center gap-2">
                       <XCircle className="size-5 text-destructive" />
-                      <span className="text-foreground font-semibold">
+                      <span className="font-semibold text-foreground">
                         {t('plugin.gitPermission.failedDetails')} ({result.failed_repos.length})
                       </span>
                     </div>
@@ -418,17 +418,17 @@ export function GitPermissionFixDialog({
                   </Button>
 
                   {showFailedDetails && (
-                    <div className="border-danger border-t">
+                    <div className="border-t border-danger">
                       <div className="max-h-60 overflow-y-auto">
                         {result.failed_repos.map((repo: ProblemRepository, index: number) => (
                           <div
                             key={index}
-                            className="border-danger border-b p-4 last:border-b-0"
+                            className="border-b border-danger p-4 last:border-b-0"
                           >
                             <div className="flex items-start gap-3">
                               <XCircle className="mt-1 size-4 shrink-0 text-destructive" />
                               <div className="min-w-0 flex-1">
-                                <div className="text-foreground mb-1 font-medium">
+                                <div className="mb-1 font-medium text-foreground">
                                   {repo.name}
                                 </div>
                                 <div className="mb-2 break-all text-sm text-muted-foreground">
@@ -448,11 +448,11 @@ export function GitPermissionFixDialog({
               )}
 
               {result && !error && result.failed === 0 && (
-                <div className="border-success border-l-success bg-success/10 rounded-lg border border-l-4 p-4">
+                <div className="rounded-lg border border-l-4 border-success bg-success/10 p-4">
                   <div className="flex items-start gap-3">
-                    <CheckCircle2 className="text-success mt-0.5 size-5" />
+                    <CheckCircle2 className="mt-0.5 size-5 text-success" />
                     <div className="flex-1">
-                      <h4 className="text-foreground mb-1 font-semibold">
+                      <h4 className="mb-1 font-semibold text-foreground">
                         {t('plugin.gitPermission.allFixed')}
                       </h4>
                       <p className="text-sm text-muted-foreground">
@@ -464,11 +464,11 @@ export function GitPermissionFixDialog({
               )}
 
               {result && !error && result.failed! > 0 && result.fixed! > 0 && (
-                <div className="border-warning border-l-warning bg-warning/10 rounded-lg border border-l-4 p-4">
+                <div className="rounded-lg border border-l-4 border-warning bg-warning/10 p-4">
                   <div className="flex items-start gap-3">
-                    <AlertCircle className="text-warning mt-0.5 size-5" />
+                    <AlertCircle className="mt-0.5 size-5 text-warning" />
                     <div className="flex-1">
-                      <h4 className="text-foreground mb-1 font-semibold">
+                      <h4 className="mb-1 font-semibold text-foreground">
                         {t('plugin.gitPermission.partialFixed')}
                       </h4>
                       <p className="text-sm text-muted-foreground">

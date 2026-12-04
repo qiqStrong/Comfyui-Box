@@ -651,7 +651,7 @@ function PresetCapsule({
         )}
       >
         {preset.type === 'builtin' && (
-          <Star className="text-yellow-500 size-3.5 fill-current" />
+          <Star className="size-3.5 fill-current text-yellow-500" />
         )}
         {isUserPreset && (
           <Settings className="size-3.5" />
@@ -662,7 +662,7 @@ function PresetCapsule({
       {contextMenu && (
         <div
           ref={contextMenuRef}
-          className="dark:bg-dark-secondary dark:border-dark-border animate-in fade-in-0 zoom-in-95 fixed z-50 min-w-[140px] rounded-lg border border-border bg-card py-1 shadow-lg"
+          className="animate-in fade-in-0 zoom-in-95 fixed z-50 min-w-[140px] rounded-lg border border-border bg-card py-1 shadow-lg dark:border-dark-border dark:bg-dark-secondary"
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >

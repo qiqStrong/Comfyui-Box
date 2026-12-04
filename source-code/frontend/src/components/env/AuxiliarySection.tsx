@@ -47,7 +47,7 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               variant="ghost"
               size="icon"
               onClick={() => setShowPreviewMethodHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.previewModeHelp')}
             >
               <HelpCircle className="size-4" />
@@ -82,7 +82,7 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               variant="ghost"
               size="icon"
               onClick={() => setShowPreviewSizeHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.previewSizeHelp')}
             >
               <HelpCircle className="size-4" />
@@ -111,7 +111,7 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               variant="ghost"
               size="icon"
               onClick={() => setShowSafeModeHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.safeModeHelp')}
             >
               <HelpCircle className="size-4" />
@@ -133,7 +133,7 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               variant="ghost"
               size="icon"
               onClick={() => setShowEnableManagerHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.managerHelp')}
             >
               <HelpCircle className="size-4" />
@@ -155,7 +155,7 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               variant="ghost"
               size="icon"
               onClick={() => setShowDisableMetadataHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.metadataHelp')}
             >
               <HelpCircle className="size-4" />
@@ -177,7 +177,7 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               variant="ghost"
               size="icon"
               onClick={() => setShowLogLevelHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.logLevelHelp')}
             >
               <HelpCircle className="size-4" />
@@ -293,8 +293,8 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
                 <span className="font-medium">{t("env.acceleration.auxiliary.performanceImpact")}:</span>{t('env.acceleration.auxiliary.previewSizePerformance')}
               </p>
             </div>
-            <div className="border-primary bg-primary/10 rounded border-l-4 p-3">
-              <p className="text-primary text-sm">
+            <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
+              <p className="text-sm text-primary">
                 <span className="font-medium">{t("env.aux.tip")}:</span>{t('env.acceleration.auxiliary.previewSizeTip')}
               </p>
             </div>
@@ -328,8 +328,8 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
                 <span className="font-medium">{t("env.acceleration.auxiliary.note")}:</span>{t('env.acceleration.auxiliary.safeModeNote')}
               </p>
             </div>
-            <div className="border-warning bg-warning/10 rounded border-l-4 p-3">
-              <p className="text-warning text-sm">
+            <div className="rounded border-l-4 border-warning bg-warning/10 p-3">
+              <p className="text-sm text-warning">
                 <span className="font-medium">{t("env.aux.tip")}:</span>{t('env.acceleration.auxiliary.safeModeTip')}
               </p>
             </div>
@@ -366,8 +366,8 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
                 <span className="font-medium">{t("env.aux.suggestion")}:</span>{t('env.acceleration.auxiliary.managerSuggestion')}
               </p>
             </div>
-            <div className="border-primary bg-primary/10 rounded border-l-4 p-3">
-              <p className="text-primary text-sm">
+            <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
+              <p className="text-sm text-primary">
                 <span className="font-medium">{t("env.aux.tip")}:</span>{t('env.acceleration.auxiliary.managerTip')}
               </p>
             </div>
@@ -407,8 +407,8 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
                 <li>{t('env.acceleration.auxiliary.avoidMetadataLeak')}</li>
               </ul>
             </div>
-            <div className="border-warning bg-warning/10 rounded border-l-4 p-3">
-              <p className="text-warning text-sm">
+            <div className="rounded border-l-4 border-warning bg-warning/10 p-3">
+              <p className="text-sm text-warning">
                 <span className="font-medium">{t("env.aux.note")}:</span>{t('env.acceleration.auxiliary.metadataNote')}
               </p>
             </div>
@@ -461,8 +461,8 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               </p>
             </div>
           </div>
-          <div className="border-primary bg-primary/10 mt-4 rounded border-l-4 p-3">
-            <p className="text-primary text-sm">
+          <div className="mt-4 rounded border-l-4 border-primary bg-primary/10 p-3">
+            <p className="text-sm text-primary">
               <span className="font-medium">{t("env.aux.tip")}:</span>{t('env.acceleration.auxiliary.logLevelTip')}
             </p>
           </div>

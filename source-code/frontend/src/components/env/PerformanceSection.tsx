@@ -53,7 +53,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
               variant="ghost"
               size="icon"
               onClick={() => setShowAttentionHelp(true)}
-              className="text-muted-foreground size-6 p-0 hover:text-foreground"
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
               aria-label={t('common.aria.attentionHelp')}
             >
               <HelpCircle className="size-4" />
@@ -88,7 +88,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowXformersHelp(true)}
-                className="text-muted-foreground size-6 p-0 hover:text-foreground"
+                className="size-6 p-0 text-muted-foreground hover:text-foreground"
                 aria-label={t('common.aria.xformersHelp')}
               >
                 <HelpCircle className="size-4" />
@@ -109,7 +109,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowSmartMemoryHelp(true)}
-                className="text-muted-foreground size-6 p-0 hover:text-foreground"
+                className="size-6 p-0 text-muted-foreground hover:text-foreground"
                 aria-label={t('common.aria.smartMemoryHelp')}
               >
                 <HelpCircle className="size-4" />
@@ -130,7 +130,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowChannelsLastHelp(true)}
-                className="text-muted-foreground size-6 p-0 hover:text-foreground"
+                className="size-6 p-0 text-muted-foreground hover:text-foreground"
                 aria-label={t('common.aria.channelsLastHelp')}
               >
                 <HelpCircle className="size-4" />
@@ -151,7 +151,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowCacheLruHelp(true)}
-                className="text-muted-foreground size-6 p-0 hover:text-foreground"
+                className="size-6 p-0 text-muted-foreground hover:text-foreground"
                 aria-label={t('common.aria.cacheLruHelp')}
               >
                 <HelpCircle className="size-4" />
@@ -177,7 +177,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowDeterministicHelp(true)}
-                className="text-muted-foreground size-6 p-0 hover:text-foreground"
+                className="size-6 p-0 text-muted-foreground hover:text-foreground"
                 aria-label={t('common.aria.deterministicHelp')}
               >
                 <HelpCircle className="size-4" />
@@ -198,7 +198,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowFastModeHelp(true)}
-                className="text-muted-foreground size-6 p-0 hover:text-foreground"
+                className="size-6 p-0 text-muted-foreground hover:text-foreground"
                 aria-label={t('common.aria.fastModeHelp')}
               >
                 <HelpCircle className="size-4" />
@@ -219,7 +219,7 @@ export function PerformanceSection({ config, onConfigChange }: PerformanceSectio
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowCudaMallocHelp(true)}
-                className="text-muted-foreground size-6 p-0 hover:text-foreground"
+                className="size-6 p-0 text-muted-foreground hover:text-foreground"
                 aria-label={t('common.aria.cudaMallocHelp')}
               >
                 <HelpCircle className="size-4" />

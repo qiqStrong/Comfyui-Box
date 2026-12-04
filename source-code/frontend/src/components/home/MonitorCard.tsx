@@ -98,7 +98,7 @@ export const MonitorCard: React.FC<MonitorCardProps> = ({
       <div className="relative">
         <div className="mb-2 flex items-center gap-2">
           <Icon className={cn('w-4 h-4', colors.icon)} />
-          <span className="text-muted-foreground text-xs font-medium">
+          <span className="text-xs font-medium text-muted-foreground">
             {label}
           </span>
         </div>
@@ -115,7 +115,7 @@ export const MonitorCard: React.FC<MonitorCardProps> = ({
         </div>
 
         {showProgressBar && value !== null && (
-          <div className="bg-border-subtle mt-2 h-1.5 overflow-hidden rounded-full">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border-subtle">
             <div
               className={cn(
                 'h-full transition-all duration-500 ease-out',

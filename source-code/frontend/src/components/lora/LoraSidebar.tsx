@@ -129,7 +129,7 @@ export function LoraSidebar({ selectedFolder, onSelectFolder, refreshKey, dropTa
   }
 
   return (
-    <aside className="flex w-56 flex-col flex-shrink-0 border-r border-border-subtle bg-surface">
+    <aside className="flex w-56 shrink-0 flex-col border-r border-border-subtle bg-surface">
       <ScrollArea className="flex-1 p-3">
         <div className="flex flex-col gap-0.5">
           <div
@@ -142,8 +142,8 @@ export function LoraSidebar({ selectedFolder, onSelectFolder, refreshKey, dropTa
             )}
             onClick={() => onSelectFolder(null)}
           >
-            <Layers className="size-4 flex-shrink-0" />
-            <span className="truncate flex-1">{t('lora.allModels')}</span>
+            <Layers className="size-4 shrink-0" />
+            <span className="flex-1 truncate">{t('lora.allModels')}</span>
           </div>
 
           <div
@@ -158,11 +158,11 @@ export function LoraSidebar({ selectedFolder, onSelectFolder, refreshKey, dropTa
             )}
             onClick={() => onSelectFolder('uncategorized')}
           >
-            <Package className="size-4 flex-shrink-0" />
-            <span className="truncate flex-1">{t('lora.others')}</span>
+            <Package className="size-4 shrink-0" />
+            <span className="flex-1 truncate">{t('lora.others')}</span>
           </div>
 
-          <div className="my-2 mx-3 h-px bg-border/50" />
+          <div className="mx-3 my-2 h-px bg-border/50" />
 
           {loading ? (
             <div className="flex items-center justify-center py-4">
@@ -188,7 +188,7 @@ export function LoraSidebar({ selectedFolder, onSelectFolder, refreshKey, dropTa
         </div>
       </ScrollArea>
 
-      <div className="flex-shrink-0 border-t border-border-subtle p-3">
+      <div className="shrink-0 border-t border-border-subtle p-3">
         <Button
           variant="ghost"
           className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"

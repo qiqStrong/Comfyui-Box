@@ -22,7 +22,7 @@ export function SponsorSection({ className }: SponsorSectionProps) {
           alt="Sponsor QR Code"
           className="mb-4 size-32 rounded-md object-cover"
         />
-        <div className="text-center text-sm text-muted-foreground leading-relaxed space-y-1">
+        <div className="space-y-1 text-center text-sm leading-relaxed text-muted-foreground">
           <p>{t('about.sponsor.line1')}</p>
           <p>{t('about.sponsor.line2')}</p>
         </div>

@@ -54,7 +54,7 @@ export default function AIAssistantPage() {
             <Bot className="size-5 text-primary-foreground" />
           </div>
           <div>
-            <h1 className="from-plugin-primary to-plugin-primary-dark bg-gradient-to-r bg-clip-text text-xl font-bold leading-tight text-transparent">
+            <h1 className="bg-gradient-to-r from-plugin-primary to-plugin-primary-dark bg-clip-text text-xl font-bold leading-tight text-transparent">
               {t("aiAssistant.title")}
             </h1>
             <p className="text-xs leading-tight text-muted-foreground">{t("aiAssistant.subtitle")}</p>
@@ -70,14 +70,14 @@ export default function AIAssistantPage() {
             <TabsList className="h-10 justify-start rounded-none bg-transparent p-0">
               <TabsTrigger
                 value="chat"
-                className="data-[state=active]:border-plugin-primary data-[state=active]:text-plugin-primary rounded-none border-b-2 border-transparent px-5 text-sm text-muted-foreground transition-colors duration-200 data-[state=active]:bg-transparent"
+                className="rounded-none border-b-2 border-transparent px-5 text-sm text-muted-foreground transition-colors duration-200 data-[state=active]:border-plugin-primary data-[state=active]:bg-transparent data-[state=active]:text-plugin-primary"
               >
                 <MessageSquare className="mr-1.5 size-3.5" />
                 {t("aiAssistant.tabs.chat")}
               </TabsTrigger>
               <TabsTrigger
                 value="settings"
-                className="data-[state=active]:border-plugin-primary data-[state=active]:text-plugin-primary rounded-none border-b-2 border-transparent px-5 text-sm text-muted-foreground transition-colors duration-200 data-[state=active]:bg-transparent"
+                className="rounded-none border-b-2 border-transparent px-5 text-sm text-muted-foreground transition-colors duration-200 data-[state=active]:border-plugin-primary data-[state=active]:bg-transparent data-[state=active]:text-plugin-primary"
               >
                 <Settings className="mr-1.5 size-3.5" />
                 {t("aiAssistant.tabs.apiSettings")}

@@ -171,7 +171,7 @@ export const DependencyCard: React.FC<DependencyCardProps> = ({
             )}>
               <div className="flex items-start gap-3">
                 {installResult.success ? (
-                  <CheckCircle className="text-success mt-0.5 size-5" />
+                  <CheckCircle className="mt-0.5 size-5 text-success" />
                 ) : (
                   <AlertCircle className="mt-0.5 size-5 text-destructive" />
                 )}
@@ -239,7 +239,7 @@ export const DependencyCard: React.FC<DependencyCardProps> = ({
                         {dep.installed && dep.version_match && (
                           <Badge 
                             variant="outline" 
-                            className="border-success/30 bg-success/10 text-success h-5 px-1.5 py-0 text-xs"
+                            className="h-5 border-success/30 bg-success/10 px-1.5 py-0 text-xs text-success"
                           >
                             ✓ {t('plugin.installed')}
                           </Badge>
@@ -248,7 +248,7 @@ export const DependencyCard: React.FC<DependencyCardProps> = ({
                         {dep.installed && !dep.version_match && (
                           <Badge 
                             variant="outline" 
-                            className="border-warning/30 bg-warning/10 text-warning h-5 px-1.5 py-0 text-xs"
+                            className="h-5 border-warning/30 bg-warning/10 px-1.5 py-0 text-xs text-warning"
                           >
                             ⚠ {t('plugin.versionMismatch')}
                           </Badge>

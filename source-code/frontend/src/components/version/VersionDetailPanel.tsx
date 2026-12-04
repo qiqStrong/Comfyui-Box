@@ -197,11 +197,11 @@ export function VersionDetailPanel({
                 )}
                 
                 <div
-                  className="prose prose-sm dark:prose-invert prose-headings:mt-4 
-                    prose-headings:mb-2 prose-p:my-2 prose-li:my-0.5 
+                  className="prose prose-sm max-w-none dark:prose-invert 
+                    prose-headings:mb-2 prose-headings:mt-4 prose-p:my-2 
                     prose-a:text-primary prose-a:no-underline hover:prose-a:underline
-                    prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded
-                    prose-pre:bg-muted prose-pre:p-4 max-w-none"
+                    prose-code:rounded prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5
+                    prose-pre:bg-muted prose-pre:p-4 prose-li:my-0.5"
                   dangerouslySetInnerHTML={{ 
                     __html: formatGithubLinks(
                       (translatedContent && !showOriginal) 

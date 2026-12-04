@@ -135,7 +135,7 @@ export function PromptListRow({
       onClick={handleClick}
       onMouseDown={handleMouseDown}
     >
-      <div className="relative size-14 flex-shrink-0 overflow-hidden rounded-md border border-border-subtle bg-muted">
+      <div className="relative size-14 shrink-0 overflow-hidden rounded-md border border-border-subtle bg-muted">
         {prompt.previewImage ? (
           <img
             src={prompt.previewImage}
@@ -169,7 +169,7 @@ export function PromptListRow({
           </span>
           <button
             type="button"
-            className="ml-auto flex-shrink-0 p-0.5"
+            className="ml-auto shrink-0 p-0.5"
             onClick={handleFavorite}
             title="收藏"
           >

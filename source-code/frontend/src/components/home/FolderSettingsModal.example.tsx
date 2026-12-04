@@ -77,7 +77,7 @@ export const BasicExample = () => {
             {shortcuts.map(shortcut => (
               <li key={shortcut.id} className="text-sm">
                 {shortcut.name} - {shortcut.path}
-                {shortcut.isDefault && <span className="text-blue-500 ml-2">(默认)</span>}
+                {shortcut.isDefault && <span className="ml-2 text-blue-500">(默认)</span>}
               </li>
             ))}
           </ul>

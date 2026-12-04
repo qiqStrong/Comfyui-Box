@@ -103,9 +103,9 @@ export default function ModelManagePage() {
                     <td className="font-medium">{download.name}</td>
                     <td>
                       <div className="flex items-center gap-2">
-                        <div className="bg-gray-200 h-2 flex-1 overflow-hidden rounded-full">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-200">
                           <div 
-                            className="bg-blue-600 h-full transition-all"
+                            className="h-full bg-blue-600 transition-all"
                             style={{ width: `${download.progress}%` }}
                           />
                         </div>
@@ -182,7 +182,7 @@ export default function ModelManagePage() {
                     <td className="font-medium">{model.name}</td>
                     <td>{model.type}</td>
                     <td>
-                      <span className="bg-blue-100 text-blue-700 rounded px-2 py-1 text-sm">
+                      <span className="rounded bg-blue-100 px-2 py-1 text-sm text-blue-700">
                         {model.category}
                       </span>
                     </td>
