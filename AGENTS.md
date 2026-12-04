@@ -171,8 +171,8 @@ source-code/
 │   │   └── utils/            # 工具（paths / logger / http_server …）
 │   ├── tests/                # unit / integration / manual / properties
 │   ├── updater/              # 独立更新器包
-│   ├── lib/                  # 随包依赖（webview2_netcore/*.dll，刻意入库）
-│   └── MinGit-<版本>/        # 内置 Git 目录（见 8.3）
+│   └── lib/                  # 随包依赖（webview2_netcore/*.dll，刻意入库）
+│                             # （内置 MinGit 已于 2026-12 移除，见 8.3；首次启动可按需下载或走系统 Git）
 │
 ├── resource/                  # ★ 随包静态资源（唯一合法位置）
 │   ├── img/                  # 前端 /img/* 的映射源
@@ -305,7 +305,7 @@ logger.info(f"完整配置: {config}")
 
 ### 5.4 Git 来源
 
-首次启动由 Bootstrap 引导获取，三种来源：内置 MinGit / 系统 Git / 用户自定义。解析顺序与内置目录名见 `utils/paths.py` 与 `utils/git_manager.py`。
+首次启动由 Bootstrap 引导获取，来源：系统 Git / 用户自定义；内置 MinGit 已于 2026-12 从仓库移除（可按需下载）。解析顺序与目录名见 `utils/paths.py` 与 `utils/git_manager.py`。
 
 ---
 
@@ -451,7 +451,7 @@ cd source-code
 
 **应用提示"Git 不可用"**
 原因一：Bootstrap 引导未完成。
-原因二：仓库内置的 `MinGit-<版本>/` 因 `.gitignore` 的 `*.exe` 规则，克隆版**缺少 `git.exe`**，是空壳。
+原因二：仓库内置的 `MinGit-<版本>/` 已于 2026-12 移除（原因是 `.gitignore` 的 `*.exe` 规则使克隆版缺少 `git.exe`，空壳）。
 解决：按引导下载 MinGit，或在 `config/settings.json` 把 `git.mode` 改为 `system` 走系统 Git。
 
 **Git 操作权限错误**
@@ -507,7 +507,7 @@ cd source-code
 3. **前端质量基线未清零**：ESLint 与单元测试均有存量失败，CI 处于报告模式（数值见 6.1 命令）
 4. **脱敏覆盖率低**：`sanitize_for_log()` 全仓非测试调用点仅个位数；`settings_manager.py` 多个分支仍直接打印 `updates` / `settings`（自查：`grep -nE "logger\.(info|debug).*\{(updates|settings)\}" source-code/backend/src/core/settings_manager.py`）
 5. **联网搜索密钥未加密**：Tavily 等搜索配置以明文 JSON 落盘（`core/ai/search/search_config.py`），待整改
-6. **内置 MinGit 缺可执行文件**：`.gitignore` 的 `*.exe` 规则使克隆版只有脚本没有 `git.exe`
+6. **内置 MinGit 已移除**：`.gitignore` 的 `*.exe` 规则使克隆版缺少 `git.exe`，2026-12 起仓库不再携带 MinGit；首次启动可按引导下载或走系统 Git
 
 ### 获取帮助
 

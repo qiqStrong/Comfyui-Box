@@ -10,7 +10,7 @@
 
 | 层级 | 判据 | 典型内容 | 存放位置 |
 | --- | --- | --- | --- |
-| **系统级** | 随安装包分发，删除项目目录即消失，可由安装包/构建重建 | `dist/`、`backend/`、MinGit、`default_config.json`、`version.json`、`tools/` | 安装目录（源码版 `source-code/`） |
+| **系统级** | 随安装包分发，删除项目目录即消失，可由安装包/构建重建 | `dist/`、`backend/`、`default_config.json`、`version.json`、`tools/` | 安装目录（源码版 `source-code/`） |
 | **用户级** | 用户创作或不可逆（业务数据、配置、密钥、备份） | 资产库、提示词、工作流、AI 对话、`settings.json`、`environments.json`、`ai_fernet.key`、`backup/`、`lora_data/` | **机器级用户数据根**（默认 `%LOCALAPPDATA%\Comfyui-Box\userdata`） |
 | **运行级** | 可重新生成、可安全清理的运行产物 | `logs/`、`cache/`、WebView2 用户数据 | **项目相对路径**（发布版安装根 / 源码版 `source-code/`） |
 
@@ -87,7 +87,8 @@ resource\
                    lora_config.json · folder_shortcuts.json · core_nodes.json · presets\
 ```
 
-`dist/`、`backend/`、内置 MinGit、`version.json` 随安装包分发；
+`dist/`、`backend/`、`version.json` 随安装包分发；
+（内置 MinGit 已于 2026-12 移除，首次启动可按需下载或走系统 Git）
 `version.json` 在打包时放入 `_internal/`，离线也能展示当前构建的更新说明。
 
 `core_nodes.json`（312 个内置节点定义）是系统资源而非用户数据：优先读
@@ -135,7 +136,7 @@ resource\
 | `default_config.json` | 系统 | 是 | 否 | 否 | 随包默认值 |
 | `dist/`、`_internal/` | 系统 | 是（构建） | 否 | 是（需重建） | 前端构建与运行时 |
 | `.venv`、`node_modules` | 系统 | 是（安装依赖） | 否 | 是 | 开发依赖 |
-| `tools/`、MinGit、`models/*.onnx` | 系统 | 是 | 否 | 否 | 随安装包 |
+| `tools/`、`models/*.onnx` | 系统 | 是 | 否 | 否 | 随安装包 |
 | `version.json` | 系统 | 是 | 否 | 否 | 随包分发的发布元数据 |
 
 ---

@@ -116,7 +116,7 @@ Comfyui-Box 是 ComfyUI 的 Windows 管理平台，采用「单 Python 进程 + 
 | 前提 | 检查方式 |
 |---|---|
 | 后端依赖已装（含 setuptools，GPUtil 需要 distutils） | `pip show setuptools` |
-| `settings.json` 的 `git.mode=system` | 内置 MinGit 缺少可用 `git.exe` |
+| `settings.json` 的 `git.mode=system` | 仓库不再内置 MinGit（2026-12 起移除），首次启动可按需下载或走系统 Git |
 | 前端构建产物存在 | `source-code/dist/` 存在且含 `index.html` |
 | 端口空闲 | 5000 起无占用；8188 由 ComfyUI 使用 |
 

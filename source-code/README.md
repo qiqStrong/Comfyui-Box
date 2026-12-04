@@ -26,7 +26,6 @@ source-code/
 │   ├── src/utils/       # logger、paths、git_config、mingit_downloader 等
 │   ├── tests/           # pytest 套件（配置见 backend/pyproject.toml）
 │   ├── requirements.txt / requirements-test.txt / tox.ini
-│   ├── MinGit-2.53.0-64-bit/   # 仅配置骨架，无 git.exe
 │   └── updater/         # 独立更新器（updater.spec）
 ├── dist/                # 前端构建产物（开发模式下由后端托管；不入库）
 ├── build/               # PyInstaller 中间产物（不入库）
@@ -70,7 +69,7 @@ python -m pytest -o addopts="" -q tests --ignore=tests/test_model_list_debug_log
 python -m pytest -o addopts="" -q tests/unit     # 仅单元测试
 ```
 
-首次启动会进入 Git 引导窗口：自动下载便携版 MinGit 2.53.0.2，或指定你已有的系统 Git（仓库内的 `MinGit-2.53.0-64-bit/` 不含可执行文件）。
+首次启动会进入 Git 引导窗口：自动下载便携版 MinGit 2.53.0.2，或指定你已有的系统 Git（仓库不再内置 MinGit，2026-12 起移除）。
 
 ## 需要知道的现状
 
