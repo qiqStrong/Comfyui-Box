@@ -280,6 +280,24 @@ logger.info(f"完整配置: {config}")
 - 掩码只用于展示，任何业务逻辑不得从掩码反推明文
 - 新增日志前先自查是否包含配置对象；脱敏覆盖率目前有限（见附录技术债）
 
+### 4.7 前端 UI 复用
+
+**同一类界面元素只允许一处实现，页面里不得重复拼装。**
+判断"统一"的标准不是"用了同一个外壳"，而是**同类交互只有一处实现**。
+
+| 元素 | 唯一实现 | 页面职责 |
+|---|---|---|
+| 侧栏（目录树 / 分类树 / 列表） | `components/common/SidebarShell.tsx` | 只渲染自己的列表项 |
+| 树内联输入（新建 / 重命名） | `components/common/InlineEditInput.tsx` | 传入初值与回调 |
+| 检索命中高亮 | `components/common/HighlightedText.tsx` | 传入命中下标 |
+
+`SidebarShell` 负责调宽、检索、滚动（`min-h-0`）、无匹配提示，通过 render prop
+把 `isVisible(id)` / `matchIndices(id)` / `clearSearch()` 交给页面。
+**不要再在页面里拼 `ResizableSidebar` + 搜索框 + `ScrollArea`** —— 同一个缺陷
+（宽度写死、缺 `min-h-0`、没有检索）曾因此在四个页面各出现一次。
+
+新增侧栏时的接入方式参考 `components/workflow/WorkflowSidebar.tsx`。
+
 ---
 
 ## 5. 安全设计
