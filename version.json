@@ -1,8 +1,8 @@
 {
   "version": "v1.0.6",
   "published_at": "2026-12-06T07:56:36Z",
-  "download_url": "",
-  "file_size": 0,
-  "file_hash": "",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.6/Comfyui-Box-v1.0.6-win64.zip",
+  "file_size": 155641758,
+  "file_hash": "7a81d5d122a60d6678c86a48703f77ad84edfce5e18bb91a32e588f0283e5660",
   "release_notes": "## V1.0.6\n\n### 主要变更\n- **侧栏统一为公共控件**：工作流库 / 提示词库 / AI 助手 / LoRA 管理 / 资产库 / 依赖管理的左侧栏统一走 `SidebarShell`，都支持拖拽调宽、滚动、模糊检索与命中高亮\n- **LoRA 文件夹改为内联管理**：顶部新建、树上重命名、右键删除，不再依赖「管理分类目录」弹窗\n- **插件市场**：内置社区索引、新增 GitHub 拓展检索、搜索按相关性排序\n- **资产库**：视频宽高/时长改用纯 Python 解析（中文路径与 HEVC/AV1 更可靠），卡片悬停自动播放\n- **工作流库**：列表接口不再返回全量原始 JSON，详情按需加载\n- **修复**：重建 dist 后旧窗口拉不到 chunk 导致整页报错（自动刷新一次 + index.html 禁止缓存）\n\n### 构建信息\n- exe: Comfyui-Box.exe (14.41 MB)\n- 发布包: Comfyui-Box-v1.0.6-win64.zip (148.43 MB)\n- SHA256: `7a81d5d122a60d6678c86a48703f77ad84edfce5e18bb91a32e588f0283e5660`\n"
 }

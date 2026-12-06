@@ -382,6 +382,19 @@ cd source-code
 3. 产物 exe 带 `uac_admin`，非提权会话启动会报 `WinError 740`，无法用脚本直接验证启动
 4. 顺序不能错：先改版本号再打包。`_internal/version.json` 是构建时复制的，打包后再改无效
 
+**GitHub 发布顺序（决定 `version.json` 能否正确回填）**：
+
+```bash
+gh release create <tag> --draft --title "..." --notes-file <说明文件>
+gh release upload <tag> <zip> --clobber
+gh release edit <tag> --draft=false --latest
+```
+
+必须 **先建草稿 → 传完资产 → 再发布**。`release: published` 事件在「发布」那一刻触发，
+CI 用它回写 `version.json` 的 `download_url` / `file_size` / `file_hash`；
+如果先发布后上传，事件载荷里没有资产，这三个字段会被写成空值，应用内更新提示拿不到下载地址。
+漏了就手动跑一次 `workflow_dispatch`（输入 tag）重跑，CI 会按 tag 调 API 取真实资产。
+
 ### 6.4 版本号管理
 
 **唯一真源**：`source-code/comfyui_box_version.py`

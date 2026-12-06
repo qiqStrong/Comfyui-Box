@@ -1,8 +1,19 @@
 name: Update Version Info
 
+# 触发时机与资产上传顺序强相关：
+# 发布事件在「创建 Release」时触发，此时资产往往还没传完（148MB 直传会超时，
+# 只能先建 Release 再 upload）。事件载荷里 assets 为空，回写的 download_url /
+# file_size / file_hash 就是空值，应用内更新提示会拿不到下载地址。
+# 因此脚本不再信任事件载荷，改为按 tag 调 API 取真实资产；
+# 上传完成后也可以手动 workflow_dispatch 重跑一次。
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag，例如 v1.0.6'
+        required: true
 
 permissions:
   contents: write
@@ -22,57 +33,79 @@ jobs:
         id: release
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
           RELEASE_BODY: ${{ github.event.release.body }}
           RELEASE_PUBLISHED_AT: ${{ github.event.release.published_at }}
-          RELEASE_ASSETS: ${{ toJson(github.event.release.assets) }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 << 'EOF'
           import json
           import os
+          import urllib.request
 
-          release_tag = os.environ.get('RELEASE_TAG', '')
-          release_body = os.environ.get('RELEASE_BODY', '')
-          published_at = os.environ.get('RELEASE_PUBLISHED_AT', '')
+          tag = (os.environ.get('INPUT_TAG') or os.environ.get('RELEASE_TAG') or '').strip()
+          if not tag:
+              raise SystemExit('缺少 release tag')
 
+          repo = os.environ['REPO']
+          token = os.environ.get('GH_TOKEN', '')
+
+          # 以 API 为准：事件载荷在「先发布后上传」的流程里资产是空的
+          release = {}
           try:
-              assets = json.loads(os.environ.get('RELEASE_ASSETS', '[]'))
-          except json.JSONDecodeError:
-              assets = []
+              request = urllib.request.Request(
+                  f'https://api.github.com/repos/{repo}/releases/tags/{tag}',
+                  headers={
+                      'Accept': 'application/vnd.github+json',
+                      'Authorization': f'Bearer {token}',
+                      'User-Agent': 'comfyui-box-ci',
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  release = json.load(response)
+          except Exception as exc:
+              print(f'警告: 查询 Release API 失败，回退到事件载荷: {exc}')
+              release = {
+                  'body': os.environ.get('RELEASE_BODY', ''),
+                  'published_at': os.environ.get('RELEASE_PUBLISHED_AT', ''),
+                  'assets': [],
+              }
 
-          download_url = ""
+          download_url = ''
           file_size = 0
-          file_hash = ""
+          file_hash = ''
 
-          for asset in assets:
-              name = asset.get('name', '')
-              if name.endswith('-win64.zip'):
-                  download_url = asset.get('browser_download_url', '')
-                  file_size = asset.get('size', 0)
-                  digest = asset.get('digest', '')
-                  if digest and digest.startswith('sha256:'):
-                      file_hash = digest[7:]
-                  break
+          for asset in release.get('assets') or []:
+              if not asset.get('name', '').endswith('-win64.zip'):
+                  continue
+              download_url = asset.get('browser_download_url', '')
+              file_size = asset.get('size', 0)
+              digest = asset.get('digest', '') or ''
+              if digest.startswith('sha256:'):
+                  file_hash = digest[7:]
+              break
 
           version_info = {
-              "version": release_tag,
-              "published_at": published_at,
-              "download_url": download_url,
-              "file_size": file_size,
-              "file_hash": file_hash,
-              "release_notes": release_body
+              'version': tag,
+              'published_at': release.get('published_at', '') or os.environ.get('RELEASE_PUBLISHED_AT', ''),
+              'download_url': download_url,
+              'file_size': file_size,
+              'file_hash': file_hash,
+              'release_notes': release.get('body', '') or os.environ.get('RELEASE_BODY', ''),
           }
+
+          if not download_url:
+              # 资产还没传完时不要写半成品，直接失败提醒重跑
+              raise SystemExit('未找到 -win64.zip 资产，等上传完成后再 workflow_dispatch 重跑')
 
           with open('version.json', 'w', encoding='utf-8') as f:
               json.dump(version_info, f, ensure_ascii=False, indent=2)
 
-          print(f"Generated version.json for {release_tag}")
-          if download_url:
-              print(f"Download URL: {download_url}")
-              print(f"File size: {file_size} bytes")
-              if file_hash:
-                  print(f"SHA256: {file_hash[:16]}...")
-          else:
-              print("Warning: No win64.zip asset found")
+          print(f'Generated version.json for {tag}')
+          print(f'Download URL: {download_url}')
+          print(f'File size: {file_size} bytes')
+          print(f'SHA256: {file_hash[:16]}...')
           EOF
 
       - name: Commit version.json
@@ -80,5 +113,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add version.json
-          git diff --quiet && git diff --staged --quiet || git commit -m "chore: update version.json for release ${{ github.event.release.tag_name }}"
+          git diff --quiet && git diff --staged --quiet || git commit -m "chore: update version.json for release ${{ inputs.tag || github.event.release.tag_name }}"
           git push
