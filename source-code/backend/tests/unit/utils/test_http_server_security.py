@@ -162,6 +162,20 @@ def test_缺失的js文件返回404不回退首页(dist_client):
     assert b"does-not-exist.js" not in resp.data
 
 
+@pytest.mark.parametrize("target", ["/", "/settings/api-config"])
+def test_index_html禁止缓存(dist_client, target):
+    """
+    重新构建 dist 后 chunk 哈希会变，旧的 index.html 会指向已不存在的文件。
+    HTML 壳必须 no-store，否则窗口会一直去拉旧哈希的 chunk。
+    """
+    client, _, _ = dist_client
+
+    resp = client.get(target)
+
+    assert resp.status_code == 200
+    assert resp.headers["Cache-Control"] == "no-store"
+
+
 @pytest.mark.parametrize(
     "target",
     [

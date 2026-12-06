@@ -234,6 +234,24 @@ class StaticFileServer:
         logger.warning(f"[HTTP Server] 端口 {port} 已被占用，改为自动探测")
         return find_available_port(port)
 
+    def _send_index_html(self):
+        """
+        返回 index.html，并强制不缓存。
+
+        重新构建 `dist/` 后 chunk 哈希会变，而旧的 index.html 仍指向旧哈希。
+        缓存住 HTML 就会让窗口一直去拉已经不存在的 chunk（前端报
+        "Failed to fetch dynamically imported module"）。这里禁止缓存 HTML 壳，
+        assets 仍可正常走浏览器缓存。
+        """
+        index_path = self.static_dir / 'index.html'
+        if not index_path.is_file():
+            logger.error(f"index.html not found at {index_path}")
+            return Response(NOT_FOUND_BODY, status=404, mimetype='text/plain')
+
+        response = send_file(str(index_path))
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
     def _setup_routes(self):
         """设置路由"""
         
@@ -367,16 +385,7 @@ class StaticFileServer:
         @self.app.route('/')
         def index():
             """首页路由"""
-            try:
-                index_path = self.static_dir / 'index.html'
-                if not index_path.is_file():
-                    logger.error(f"index.html not found at {index_path}")
-                    return NOT_FOUND_BODY, 404
-                
-                return send_file(str(index_path))
-            except Exception as e:
-                logger.error(f"Error serving index.html: {e}")
-                return INTERNAL_ERROR_BODY, 500
+            return self._send_index_html()
         
         @self.app.route('/<path:path>')
         def static_files(path):
@@ -401,11 +410,7 @@ class StaticFileServer:
                 
                 # 如果文件不存在,返回index.html(支持前端路由)
                 # 这对于React Router等前端路由框架很重要
-                index_path = _resolve_within(self.static_dir, 'index.html')
-                if index_path is not None and index_path.is_file():
-                    return send_file(str(index_path))
-                
-                return NOT_FOUND_BODY, 404
+                return self._send_index_html()
                 
             except Exception as e:
                 logger.error(f"Error serving {path}: {e}")
@@ -415,10 +420,7 @@ class StaticFileServer:
         def not_found(e):
             """404错误处理 - 返回index.html支持前端路由"""
             try:
-                index_path = self.static_dir / 'index.html'
-                if index_path.exists():
-                    return send_file(str(index_path))
-                return "404 Not Found", 404
+                return self._send_index_html()
             except Exception as ex:
                 logger.error(f"Error in 404 handler: {ex}")
                 return "404 Not Found", 404

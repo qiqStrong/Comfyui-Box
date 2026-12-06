@@ -24,7 +24,11 @@ import { SystemProxyDetectedDialog } from './components/common/SystemProxyDetect
 import { OnboardingDialog } from './components/common/OnboardingDialog'
 import { waitForAPI, validateAPIMethods, REQUIRED_API_METHODS, isDevelopment } from './utils/pywebview'
 import { loadLoggerConfigFromSettings } from './utils/logger'
+import { installChunkReloadGuard } from './utils/chunkReloadGuard'
 import { Button } from '@/components/ui/Button'
+
+// 重新构建 dist 后，已打开的窗口会拿旧哈希的 chunk 去请求（404）。先装自愈，再渲染。
+installChunkReloadGuard()
 
 // 全局日志缓存
 interface LogEntry {
