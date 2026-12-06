@@ -381,6 +381,9 @@ cd source-code
 2. 进程环境同时存在 `HTTPS_PROXY` / `https_proxy` 时，PowerShell 5.1 的 `env:` provider 会报重复键，需先清掉进程级变量
 3. 产物 exe 带 `uac_admin`，非提权会话启动会报 `WinError 740`，无法用脚本直接验证启动
 4. 顺序不能错：先改版本号再打包。`_internal/version.json` 是构建时复制的，打包后再改无效
+5. 包内 `version.json` 的 `file_size` / `file_hash` 必然是**上一版**的值——压缩包无法包含自己的哈希。
+   这两个字段只随 `get_local_release_info()` 用于离线展示更新日志，不影响更新检查（后者读远端），
+   不要拿包内的哈希去校验下载包
 
 **GitHub 发布顺序（决定 `version.json` 能否正确回填）**：
 
