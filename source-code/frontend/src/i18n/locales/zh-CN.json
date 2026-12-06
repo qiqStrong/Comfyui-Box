@@ -214,6 +214,7 @@
       "managePromptPresets": "管理系统提示词预设",
       "exportConversation": "导出对话",
       "deleteTopic": "删除话题",
+      "renameTopic": "重命名话题",
       "createGeekPreset": "创建极客模式预设",
       "editGeekPreset": "编辑极客模式预设",
       "confirmOverride": "确认覆盖预设",
@@ -2376,7 +2377,10 @@
       "newPrompt": "在此新建提示词",
       "rename": "重命名",
       "delete": "删除分类",
-      "namePlaceholder": "输入分类名称，回车确认"
+      "namePlaceholder": "输入分类名称，回车确认",
+      "searchPlaceholder": "模糊搜索分类...",
+      "clearSearch": "清空搜索",
+      "noMatch": "没有匹配「{{query}}」的分类"
     },
     "toast": {
       "createSuccess": "配方已添加",
@@ -4496,6 +4500,9 @@
     "noTopics": "暂无话题",
     "clickToCreateTopic": "点击上方按钮创建新话题",
     "createTopic": "新建话题",
+    "searchTopics": "模糊搜索话题...",
+    "clearTopicSearch": "清空话题搜索",
+    "noTopicMatch": "没有匹配「{{query}}」的话题",
     "messageCount": "{count} 条消息",
     "doubleClickToRename": "双击话题名称可重命名",
     "loadingConfig": "加载配置中...",

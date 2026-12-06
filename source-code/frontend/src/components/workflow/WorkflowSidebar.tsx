@@ -22,17 +22,17 @@ import {
   MoreVertical,
   Pencil,
   Plus,
-  Search,
   Trash2,
-  X,
   type LucideIcon
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { fuzzyMatch, toRanges } from '@/lib/fuzzyMatch'
+import { filterTreeByFuzzy } from '@/lib/treeFilter'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { HighlightedText } from '@/components/common/HighlightedText'
+import { SidebarSearchInput } from '@/components/common/SidebarSearchInput'
 import { useWorkflowStore } from '@/stores/useWorkflowStore'
 import type { WorkflowFolder } from '@/types/workflow'
 
@@ -143,29 +143,6 @@ function MenuAction({
   )
 }
 
-/** 把模糊匹配命中的字符下标渲染成高亮片段，未命中位置保持原样 */
-function HighlightedName({ text, indices }: { text: string; indices: number[] }) {
-  if (indices.length === 0) return <>{text}</>
-
-  const parts: React.ReactNode[] = []
-  let cursor = 0
-  toRanges(indices).forEach(([start, end], rangeIndex) => {
-    if (start > cursor) parts.push(text.slice(cursor, start))
-    parts.push(
-      <mark
-        key={`mark-${rangeIndex}`}
-        className="rounded-sm bg-primary/25 px-px text-primary"
-      >
-        {text.slice(start, end + 1)}
-      </mark>
-    )
-    cursor = end + 1
-  })
-  if (cursor < text.length) parts.push(text.slice(cursor))
-
-  return <>{parts}</>
-}
-
 export function WorkflowSidebar({
   className,
   dropTargetId,
@@ -221,31 +198,17 @@ export function WorkflowSidebar({
   const trimmedQuery = searchQuery.trim()
   const isSearching = trimmedQuery.length > 0
 
-  /**
-   * 检索结果：命中项 → 高亮下标，以及"允许渲染"的目录集合。
-   * 命中项的所有祖先都要放进集合，否则父级被过滤后子级根本渲染不出来。
-   */
-  const searchResult = useMemo(() => {
-    const matches = new Map<string, number[]>()
-    if (!isSearching) return { matches, visibleIds: null as Set<string> | null }
-
-    const visibleIds = new Set<string>()
-    for (const folder of folders) {
-      const result = fuzzyMatch(trimmedQuery, folder.name)
-      if (!result.matched) continue
-
-      matches.set(folder.id, result.indices)
-      visibleIds.add(folder.id)
-
-      let ancestorId = folder.parentId ?? null
-      while (ancestorId && !visibleIds.has(ancestorId)) {
-        visibleIds.add(ancestorId)
-        ancestorId = folderById.get(ancestorId)?.parentId ?? null
-      }
-    }
-
-    return { matches, visibleIds }
-  }, [folderById, folders, isSearching, trimmedQuery])
+  const searchResult = useMemo(
+    () => filterTreeByFuzzy(
+      folders.map((folder) => ({
+        id: folder.id,
+        name: folder.name,
+        parentId: folder.parentId ?? null
+      })),
+      trimmedQuery
+    ),
+    [folders, trimmedQuery]
+  )
 
   const isFolderVisible = useCallback(
     (id: string): boolean => !searchResult.visibleIds || searchResult.visibleIds.has(id),
@@ -472,7 +435,7 @@ export function WorkflowSidebar({
             />
           ) : (
             <span className="flex-1 truncate">
-              <HighlightedName text={folder.name} indices={matchIndices} />
+              <HighlightedText text={folder.name} indices={matchIndices} />
             </span>
           )}
           {!isRenaming && workflowCount > 0 && (
@@ -516,37 +479,12 @@ export function WorkflowSidebar({
   return (
     <div className={cn('flex h-full w-full min-h-0 flex-col bg-surface', className)}>
       <div className="shrink-0 space-y-1 px-3 pb-1 pt-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && searchQuery) {
-                e.stopPropagation()
-                setSearchQuery('')
-              }
-            }}
-            placeholder={t('workflow.sidebar.searchPlaceholder')}
-            aria-label={t('workflow.sidebar.searchPlaceholder')}
-            className="h-7 rounded-md px-7 text-xs shadow-none"
-          />
-          {searchQuery && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('workflow.sidebar.clearSearch')}
-              onClick={() => setSearchQuery('')}
-              className={cn(
-                'absolute right-1 top-1/2 size-5 -translate-y-1/2 rounded-sm',
-                'text-muted-foreground hover:bg-surface-hover hover:text-foreground'
-              )}
-            >
-              <X className="size-3" />
-            </Button>
-          )}
-        </div>
+        <SidebarSearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder={t('workflow.sidebar.searchPlaceholder')}
+          clearLabel={t('workflow.sidebar.clearSearch')}
+        />
 
         {isCreatingRoot ? (
           renderCreateInput(0)

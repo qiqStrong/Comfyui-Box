@@ -214,6 +214,7 @@
       "managePromptPresets": "Manage prompt presets",
       "exportConversation": "Export conversation",
       "deleteTopic": "Delete topic",
+      "renameTopic": "Rename topic",
       "createGeekPreset": "Create geek mode preset",
       "editGeekPreset": "Edit geek mode preset",
       "confirmOverride": "Confirm override preset",
@@ -2274,7 +2275,10 @@
       "newPrompt": "New Prompt Here",
       "rename": "Rename",
       "delete": "Delete Category",
-      "namePlaceholder": "Enter name, press Enter to confirm"
+      "namePlaceholder": "Enter name, press Enter to confirm",
+      "searchPlaceholder": "Fuzzy search categories...",
+      "clearSearch": "Clear search",
+      "noMatch": "No category matches \"{{query}}\""
     },
     "toast": {
       "createSuccess": "Recipe added",
@@ -3938,6 +3942,9 @@
     "noTopics": "No Topics",
     "clickToCreateTopic": "Click button above to create new topic",
     "createTopic": "New Topic",
+    "searchTopics": "Fuzzy search topics...",
+    "clearTopicSearch": "Clear topic search",
+    "noTopicMatch": "No topic matches \"{{query}}\"",
     "messageCount": "{count} messages",
     "doubleClickToRename": "Double-click topic name to rename",
     "loadingConfig": "Loading config...",

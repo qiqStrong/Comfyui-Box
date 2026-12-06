@@ -21,6 +21,7 @@ import {
 } from '@/components/prompt'
 import type { PromptPanelMode } from '@/components/prompt/PromptDetailPanel'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { ResizableSidebar } from '@/components/common/ResizableSidebar'
 import { Button } from '@/components/ui/Button'
 import type { PromptGridRef } from '@/components/prompt/PromptGrid'
 import { cn } from '@/lib/utils'
@@ -479,7 +480,12 @@ export default function PromptManagePage() {
         </header>
 
         <main className="flex min-h-0 flex-1 overflow-hidden">
-          <aside className="w-52 shrink-0 border-r border-border-subtle bg-surface">
+          <ResizableSidebar
+            storageKey="prompt-category-tree"
+            defaultWidth={208}
+            minWidth={180}
+            maxWidth={520}
+          >
             <PromptCategoryTree
               categories={categories}
               selectedCategoryId={selectedCategoryId}
@@ -490,7 +496,7 @@ export default function PromptManagePage() {
               onCreatePromptInCategory={handleCreatePromptInCategory}
               onMoveCategory={handleMoveCategory}
             />
-          </aside>
+          </ResizableSidebar>
 
           <section
             className={cn(

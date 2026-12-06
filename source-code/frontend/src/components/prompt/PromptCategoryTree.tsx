@@ -5,7 +5,7 @@
  * 拖拽移动分类（嵌套 / 同级排序 / 提升为顶级）。所有操作即时生效，不再走批量保存弹窗。
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Layers,
@@ -26,9 +26,12 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { filterTreeByFuzzy, flattenTree } from '@/lib/treeFilter'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { HighlightedText } from '@/components/common/HighlightedText'
+import { SidebarSearchInput } from '@/components/common/SidebarSearchInput'
 import { useDragContext } from './PromptDragContext'
 import { useTranslation } from 'react-i18next'
 import type { PromptCategory } from '@/stores/usePromptStore'
@@ -192,6 +195,32 @@ export function PromptCategoryTree({
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [drop, setDrop] = useState<DropState>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const trimmedQuery = searchQuery.trim()
+  const isSearching = trimmedQuery.length > 0
+
+  const searchResult = useMemo(
+    () => filterTreeByFuzzy(flattenTree(categories), trimmedQuery),
+    [categories, trimmedQuery]
+  )
+
+  /** 检索时只保留可见子级；命中项的祖先链已在 searchResult 里补齐 */
+  const getVisibleChildren = useCallback(
+    (category: PromptCategory): PromptCategory[] | undefined => {
+      if (!searchResult.visibleIds) return category.children
+      return category.children?.filter((child) => searchResult.visibleIds?.has(child.id))
+    },
+    [searchResult]
+  )
+
+  /** 除虚拟项（全部/收藏）外是否还有命中，用于空态判断 */
+  const hasRealMatch = useMemo(() => {
+    if (!searchResult.visibleIds) return true
+    return categories.some(
+      (category) => !isVirtual(category) && searchResult.visibleIds?.has(category.id)
+    )
+  }, [categories, searchResult])
 
   useEffect(() => {
     if (!menu) return
@@ -215,6 +244,8 @@ export function PromptCategoryTree({
 
   const startCreate = useCallback((parentId: string | null) => {
     setMenu(null)
+    // 新建输入框可能落在被检索过滤掉的层级里，先清空检索保证可见
+    setSearchQuery('')
     setEditing({ kind: 'create', parentId })
   }, [])
 
@@ -329,13 +360,15 @@ export function PromptCategoryTree({
 
   const renderCategory = (category: PromptCategory, level: number, parentId: string | null) => {
     const virtual = isVirtual(category)
-    const hasChildren = !!category.children?.length
+    const visibleChildren = getVisibleChildren(category)
+    const hasChildren = !!visibleChildren?.length
     const isSelected = selectedCategoryId === category.id
     const isPromptDropTarget = dropTargetId === category.id
     const renameEditing = editing?.kind === 'rename' && editing.id === category.id ? editing : null
     const isRenaming = !!renameEditing
     const isCreatingHere = editing?.kind === 'create' && editing.parentId === category.id
     const dropZoneHere = drag && drop?.kind === 'item' && drop.targetId === category.id ? drop.zone : null
+    const matchIndices = searchResult.matches.get(category.id) ?? []
 
     const SystemIcon = iconMap[category.icon] ?? Folder
     const FolderIcon = isSelected ? FolderOpen : Folder
@@ -401,7 +434,9 @@ export function PromptCategoryTree({
               className="bg-surface"
             />
           ) : (
-            <span className="truncate">{category.name}</span>
+            <span className="truncate">
+              <HighlightedText text={category.name} indices={matchIndices} />
+            </span>
           )}
           {!virtual && !isRenaming && (
             <Button
@@ -426,7 +461,7 @@ export function PromptCategoryTree({
 
         {(hasChildren || isCreatingHere) && (
           <div className="ml-3 border-l border-border-subtle pl-0.5">
-            {hasChildren && category.children!.map((child) =>
+            {hasChildren && visibleChildren!.map((child) =>
               renderCategory(child, level + 1, category.id)
             )}
             {isCreatingHere && renderCreateInput(level + 1)}
@@ -439,8 +474,14 @@ export function PromptCategoryTree({
   const isCreatingRoot = editing?.kind === 'create' && editing.parentId === null
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="shrink-0 px-3 pb-1 pt-3">
+    <div className="flex size-full min-h-0 flex-col">
+      <div className="shrink-0 space-y-1 px-3 pb-1 pt-3">
+        <SidebarSearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder={t('prompt.category.searchPlaceholder')}
+          clearLabel={t('prompt.category.clearSearch')}
+        />
         {isCreatingRoot ? (
           renderCreateInput(0)
         ) : (
@@ -456,9 +497,20 @@ export function PromptCategoryTree({
         )}
       </div>
 
-      <ScrollArea className="flex-1 px-3 pb-3">
+      <ScrollArea className="min-h-0 flex-1 px-3 pb-3">
         <div className="flex flex-col gap-0.5">
-          {categories.map((category) => renderCategory(category, 0, null))}
+          {categories.map((category) =>
+            // 虚拟项（全部/收藏）是导航入口，不参与过滤
+            isVirtual(category) || !searchResult.visibleIds || searchResult.visibleIds.has(category.id)
+              ? renderCategory(category, 0, null)
+              : null
+          )}
+
+          {isSearching && !hasRealMatch && (
+            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+              {t('prompt.category.noMatch', { query: trimmedQuery })}
+            </p>
+          )}
         </div>
       </ScrollArea>
 

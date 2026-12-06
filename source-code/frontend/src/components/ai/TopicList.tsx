@@ -11,13 +11,16 @@
  * 验证需求：2.1, 2.2, 2.3, 2.4
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTopicStore } from '@/stores/useTopicStore'
 import { useAIStore } from '@/stores/useAIStore'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { HighlightedText } from '@/components/common/HighlightedText'
+import { SidebarSearchInput } from '@/components/common/SidebarSearchInput'
+import { filterTreeByFuzzy } from '@/lib/treeFilter'
 import { Plus, Trash2, MessageSquare, Upload, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ExportDialog } from './ExportDialog'
@@ -44,6 +47,27 @@ export const TopicList: React.FC = () => {
   // 编辑状态
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
+
+  // 话题检索
+  const [searchQuery, setSearchQuery] = useState('')
+  const trimmedQuery = searchQuery.trim()
+
+  const searchResult = useMemo(
+    () =>
+      filterTreeByFuzzy(
+        topics.map((topic) => ({ id: topic.id, name: topic.name, parentId: null })),
+        trimmedQuery
+      ),
+    [topics, trimmedQuery]
+  )
+
+  const visibleTopics = useMemo(
+    () =>
+      searchResult.visibleIds
+        ? topics.filter((topic) => searchResult.visibleIds?.has(topic.id))
+        : topics,
+    [topics, searchResult]
+  )
   
   // 导出对话框状态
   const [exportingTopicId, setExportingTopicId] = useState<string | null>(null)
@@ -211,9 +235,9 @@ export const TopicList: React.FC = () => {
   }
   
   return (
-    <div className="flex h-full flex-col">
-      {/* 头部：新建话题按钮 */}
-      <div className="border-b border-border p-4">
+    <div className="flex size-full min-h-0 flex-col">
+      {/* 头部：新建话题按钮 + 话题检索 */}
+      <div className="space-y-1.5 border-b border-border p-3">
         <Button
           onClick={handleCreateTopic}
           disabled={isLoading}
@@ -223,10 +247,16 @@ export const TopicList: React.FC = () => {
           <Plus className="mr-2 size-4" />
           {t("ai.createTopic")}
         </Button>
+        <SidebarSearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder={t("ai.searchTopics")}
+          clearLabel={t("ai.clearTopicSearch")}
+        />
       </div>
       
       {/* 话题列表 */}
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-1 p-2">
           {topics.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground">
@@ -234,10 +264,15 @@ export const TopicList: React.FC = () => {
               <p className="text-sm">{t("ai.noTopics")}</p>
               <p className="mt-1 text-xs">{t("ai.clickToCreateTopic")}</p>
             </div>
+          ) : visibleTopics.length === 0 ? (
+            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+              {t("ai.noTopicMatch", { query: trimmedQuery })}
+            </p>
           ) : (
-            topics.map((topic) => (
+            visibleTopics.map((topic) => (
               <div
                 key={topic.id}
+                data-topic-id={topic.id}
                 className={cn(
                   'group relative flex items-start gap-2 px-3 py-2.5 rounded-lg cursor-pointer transition-all duration-200',
                   'hover:bg-muted',
@@ -269,7 +304,10 @@ export const TopicList: React.FC = () => {
                       "text-sm font-medium line-clamp-2 leading-relaxed",
                       currentTopicId === topic.id ? "text-plugin-primary" : "text-foreground"
                     )}>
-                      {topic.name}
+                      <HighlightedText
+                        text={topic.name}
+                        indices={searchResult.matches.get(topic.id) ?? []}
+                      />
                     </p>
                     {topic.message_count !== undefined && (
                       <p className="mt-0.5 text-xs text-muted-foreground">
@@ -291,7 +329,7 @@ export const TopicList: React.FC = () => {
                         e.stopPropagation()
                         handleDoubleClick(topic.id, topic.name)
                       }}
-                      title="重命名"
+                      title={t("common.title.renameTopic")}
                     >
                       <Pencil className="size-3 text-muted-foreground" />
                     </Button>
