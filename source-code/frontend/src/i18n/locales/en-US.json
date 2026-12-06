@@ -3471,6 +3471,19 @@
       "clearSearch": "Clear search",
       "noMatch": "No folder matches \"{{query}}\""
     },
+    "folder": {
+      "namePlaceholder": "Folder name",
+      "actions": "Folder actions",
+      "newRoot": "New folder",
+      "newChild": "New subfolder",
+      "rename": "Rename",
+      "delete": "Delete folder",
+      "deleteTitle": "Delete folder",
+      "deleteConfirm": "Delete folder \"{{name}}\"? This also removes the directory on disk.",
+      "chooseScanPath": "Create under which model directory:",
+      "noScanPath": "No model directory configured yet, add one in settings first",
+      "updateFailed": "Rename failed"
+    },
     "settings": {
       "loraPath": "LoRA Model Folder Path",
       "civitaiApiKey": "Civitai API Key",

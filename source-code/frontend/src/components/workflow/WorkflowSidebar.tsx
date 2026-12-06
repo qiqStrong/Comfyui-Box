@@ -27,8 +27,8 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { InlineEditInput } from '@/components/common/InlineEditInput'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
 import { HighlightedText } from '@/components/common/HighlightedText'
 import { SidebarShell, type SidebarFilter, type SidebarShellHandle } from '@/components/common/SidebarShell'
 import { useWorkflowStore } from '@/stores/useWorkflowStore'
@@ -58,59 +58,6 @@ interface DragState {
   id: string
 }
 
-function InlineEditInput({
-  initial,
-  placeholder,
-  onCommit,
-  onCancel,
-  className
-}: {
-  initial: string
-  placeholder: string
-  onCommit: (name: string) => void
-  onCancel: () => void
-  className?: string
-}) {
-  const [value, setValue] = useState(initial)
-  const doneRef = useRef(false)
-
-  const commit = () => {
-    if (doneRef.current) return
-    doneRef.current = true
-    onCommit(value.trim())
-  }
-
-  const cancel = () => {
-    if (doneRef.current) return
-    doneRef.current = true
-    onCancel()
-  }
-
-  return (
-    <Input
-      autoFocus
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => setValue(e.target.value)}
-      onClick={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          commit()
-        } else if (e.key === 'Escape') {
-          e.preventDefault()
-          cancel()
-        }
-      }}
-      className={cn(
-        'h-7 min-w-0 flex-1 rounded-sm border-primary/60 bg-transparent px-1.5 text-sm',
-        className
-      )}
-    />
-  )
-}
 
 function MenuAction({
   icon: Icon,
