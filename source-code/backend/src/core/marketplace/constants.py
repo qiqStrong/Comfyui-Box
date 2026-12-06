@@ -112,11 +112,57 @@ def get_logs_dir() -> Path:
 def get_recommended_plugins_file() -> Path:
     """
     获取推荐插件配置文件路径
-    
+
     Returns:
         推荐插件配置文件路径
     """
     return get_config_dir() / "recommended_plugins.txt"
+
+
+def get_community_plugins_file() -> Path:
+    """
+    获取社区插件索引文件路径（本地维护的中文/第三方社区精选插件）
+
+    说明：
+        随包默认模板位于 ``resource/config/community_plugins.json``（只读，不写回）；
+        用户可在 ``<用户数据根>/config/community_plugins.json`` 中覆盖。
+        随包文件存在时优先使用随包版本，否则返回用户配置目录下的同名路径
+        （调用方按"不存在"处理）。
+
+    Returns:
+        社区插件索引文件路径
+    """
+    from backend.src.utils.paths import get_resource_config_dir, get_config_dir as _get_user_config_dir
+    shipped = get_resource_config_dir() / "community_plugins.json"
+    if shipped.exists():
+        return shipped
+    return _get_user_config_dir() / "community_plugins.json"
+
+
+def get_shipped_community_plugins_file() -> Path:
+    """
+    获取随包只读社区插件索引文件路径（不写回）。
+
+    Returns:
+        随包 community_plugins.json 路径（可能不存在，调用方按"不存在"处理）
+    """
+    from backend.src.utils.paths import get_resource_config_dir
+    return get_resource_config_dir() / "community_plugins.json"
+
+
+def get_user_community_plugins_file() -> Path:
+    """
+    获取用户可写社区插件索引文件路径（自动加入的条目写在这里）。
+
+    说明：
+        随包版本只读，不写回；安装时自动发现并加入市场的插件统一追加到该文件。
+        加载时会与随包版本合并（去重后展示）。
+
+    Returns:
+        <用户数据根>/config/community_plugins.json 路径
+    """
+    from backend.src.utils.paths import get_config_dir as _get_user_config_dir
+    return _get_user_config_dir() / "community_plugins.json"
 
 
 def get_settings_file() -> Path:

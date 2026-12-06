@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, forwardRef, useImperativeHandle } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Search, AlertCircle, ChevronLeft, ChevronRight, ExternalLink, Download, Check, Ban, Clock } from 'lucide-react'
+import { Loader2, Search, AlertCircle, ChevronLeft, ChevronRight, ExternalLink, Download, Check, Ban, Clock, ArrowLeft, Sparkles, X } from 'lucide-react'
 import { VirtualPluginGrid } from './VirtualPluginGrid'
 import { pluginMarketplaceService } from '@/services/pluginMarketplaceService'
 import { Plugin, PluginLibraryTabProps, InstallStatusType } from '@/types/plugin-marketplace'
@@ -25,6 +25,43 @@ interface PluginLibraryTabState {
   isLoading: boolean
   error: string | null
   selectedPlugin: Plugin | null
+}
+
+/**
+ * 多字段匹配 + 相关性评分：名称、仓库地址、作者、标签或简介包含关键词（不区分大小写）。
+ * 返回分数，0 表示不匹配；分数越高越相关。
+ * 排序规则：name 精确 > name 前缀 > repository > name 子串 > author > tags > description
+ */
+function getRelevanceScore(plugin: Plugin, keyword: string): number {
+  const kw = String(keyword || '').trim().toLowerCase()
+  if (!kw) return 1 // 空关键词：所有插件都算匹配，统一分数
+  const name = String(plugin.name || '').toLowerCase()
+  const description = String(plugin.description || '').toLowerCase()
+  const repository = String(plugin.repository || '').toLowerCase()
+  const author = String(plugin.author || '').toLowerCase()
+  const tags = Array.isArray(plugin.tags) ? plugin.tags : []
+  const tagText = tags.map(t => String(t || '').toLowerCase()).join(' ')
+
+  // name 精确匹配（最高优先级）
+  if (name === kw) return 100
+  // name 前缀匹配
+  if (name.startsWith(kw)) return 80
+  // repository URL 包含关键词
+  if (repository.includes(kw)) return 60
+  // name 子串匹配
+  if (name.includes(kw)) return 50
+  // author 包含关键词
+  if (author.includes(kw)) return 40
+  // tags 包含关键词
+  if (tagText.includes(kw)) return 30
+  // description 子串匹配（最低优先级）
+  if (description.includes(kw)) return 10
+  return 0
+}
+
+/** 兼容旧调用：返回是否匹配 */
+function matchesKeyword(plugin: Plugin, keyword: string): boolean {
+  return getRelevanceScore(plugin, keyword) > 0
 }
 
 /** 缓存状态：用于顶部提示条 */
@@ -89,19 +126,23 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
   })
 
   /**
+   * 两阶段搜索状态：
+   * - searchPhase 'initial'：仅基于已加载列表做初步检索（快、省资源）
+   * - searchPhase 'extended'：用户点击「拓展检索」后，通过 GitHub Search API 获取市场未收录的插件
+   */
+  const [searchPhase, setSearchPhase] = useState<'initial' | 'extended'>('initial')
+  const [isExtendedSearching, setIsExtendedSearching] = useState(false)
+  /** 拓展检索返回的市场未收录插件（source='extended'） */
+  const [extendedResults, setExtendedResults] = useState<Plugin[]>([])
+
+  /**
    * 用新数据替换列表，但保留用户当前的搜索词和页码
    * （后台刷新完成时不应该把用户从第 5 页弹回第 1 页）
    */
   const applyPluginsPreservingView = useCallback((plugins: Plugin[]) => {
     setState(prev => {
       const keyword = String(prev.searchKeyword || '').trim().toLowerCase()
-      const filtered = keyword
-        ? plugins.filter(plugin => {
-            const name = String(plugin.name || '').toLowerCase()
-            const description = String(plugin.description || '').toLowerCase()
-            return name.includes(keyword) || description.includes(keyword)
-          })
-        : plugins
+      const filtered = keyword ? plugins.filter(plugin => matchesKeyword(plugin, keyword)) : plugins
       return { ...prev, plugins, filteredPlugins: filtered, isLoading: false }
     })
   }, [])
@@ -246,20 +287,60 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
     const keywordStr = String(state.searchKeyword || '').trim().toLowerCase()
 
     if (!keywordStr) {
+      setSearchPhase('initial')
+      setExtendedResults([])
       setState(prev => ({ ...prev, filteredPlugins: prev.plugins, currentPage: 1 }))
       return
     }
 
-    const filtered = state.plugins.filter(plugin => {
-      const name = String(plugin.name || '').toLowerCase()
-      const description = String(plugin.description || '').toLowerCase()
-      return name.includes(keywordStr) || description.includes(keywordStr)
-    })
+    const filtered = state.plugins.filter(plugin => matchesKeyword(plugin, keywordStr))
 
     setState(prev => ({ ...prev, filteredPlugins: filtered, currentPage: 1 }))
+    // 新的初步检索：重置拓展阶段，让用户可以再次触发拓展检索；同时清空旧的拓展结果
+    setSearchPhase('initial')
+    setExtendedResults([])
   }, [state.searchKeyword, state.plugins])
 
+  /**
+   * 拓展检索：通过 GitHub Search API 获取市场未收录的插件。
+   * 无论初步检索有没有结果，用户都可以触发；已在市场中的仓库会被后端过滤掉，
+   * 只展示市场没有的，让用户看看、需要的直接安装。
+   */
+  const handleExtendedSearch = useCallback(async () => {
+    const keywordStr = String(state.searchKeyword || '').trim().toLowerCase()
+    if (!keywordStr || isExtendedSearching) return
+
+    setIsExtendedSearching(true)
+    try {
+      const response = await pluginMarketplaceService.extendedSearchPlugins(keywordStr)
+      if (response.success && response.plugins) {
+        setExtendedResults(response.plugins || [])
+      } else {
+        // 失败或无结果：仍进入拓展阶段，让用户看到空状态 + banner（避免重复点击）
+        setExtendedResults([])
+      }
+      setSearchPhase('extended')
+      setState(prev => ({ ...prev, currentPage: 1 }))
+    } catch (error) {
+      console.error('[PluginLibraryTab] 拓展检索失败:', error)
+      setExtendedResults([])
+      setSearchPhase('extended')
+      setState(prev => ({ ...prev, currentPage: 1 }))
+    } finally {
+      setIsExtendedSearching(false)
+    }
+  }, [state.searchKeyword, isExtendedSearching])
+
+  /** 从拓展检索阶段返回初步检索结果 */
+  const handleBackToInitial = useCallback(() => {
+    setSearchPhase('initial')
+    setState(prev => ({ ...prev, currentPage: 1 }))
+  }, [])
+
   const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // 输入变化时重置拓展阶段，让用户可以重新触发拓展检索；同时清空旧的拓展结果避免残留
+    setSearchPhase('initial')
+    setExtendedResults([])
     setState(prev => ({ ...prev, searchKeyword: e.target.value }))
   }
 
@@ -306,8 +387,18 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
     setState(prev => ({ ...prev, githubUrl: '', error: null }))
   }
 
+  // 拓展检索阶段：展示市场未收录的插件；否则展示初步检索结果
+  const activeList = searchPhase === 'extended' ? extendedResults : state.filteredPlugins
+
   const sortedPlugins = useMemo(() => {
-    const list = [...state.filteredPlugins]
+    const list = [...activeList]
+    // 初步检索阶段 + 有关键词：按相关性评分排序（name > repository > author > tags > description），
+    // 让真正的 name/repository 匹配插件排在前面，而不是被 description 子串误命中淹没。
+    const keyword = String(state.searchKeyword || '').trim()
+    if (searchPhase === 'initial' && keyword) {
+      list.sort((a, b) => getRelevanceScore(b, keyword) - getRelevanceScore(a, keyword))
+      return list
+    }
     switch (sortMode) {
       case 'stars':
         return list.sort((a, b) => b.stars - a.stars)
@@ -316,9 +407,13 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
           new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
         )
       default:
+        // 拓展检索结果默认按 stars 倒序，让用户先看到最热门的未收录插件
+        if (searchPhase === 'extended') {
+          return list.sort((a, b) => b.stars - a.stars)
+        }
         return list
     }
-  }, [state.filteredPlugins, sortMode])
+  }, [activeList, sortMode, searchPhase, state.searchKeyword])
 
   const totalPages = Math.ceil(sortedPlugins.length / state.pageSize)
 
@@ -432,7 +527,7 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
           </div>
         </div>
 
-        {state.searchKeyword.trim() && state.filteredPlugins.length !== state.plugins.length && (
+        {state.searchKeyword.trim() && searchPhase === 'initial' && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Search className="size-4 shrink-0 text-primary" />
@@ -440,13 +535,57 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
               <span className="truncate text-sm font-semibold text-primary">"{state.searchKeyword.trim()}"</span>
               <span className="shrink-0 text-sm text-content-secondary">{t('plugin.foundResults', { count: state.filteredPlugins.length })}</span>
             </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                onClick={handleExtendedSearch}
+                disabled={isExtendedSearching}
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+              >
+                {isExtendedSearching ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {t('plugin.marketplace.extendedSearching')}
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="size-3.5" />
+                    {t('plugin.marketplace.extendedSearch')}
+                  </>
+                )}
+              </Button>
+              <Button
+                onClick={() => {
+                  setSearchPhase('initial')
+                  setExtendedResults([])
+                  setState(prev => ({ ...prev, searchKeyword: '', filteredPlugins: prev.plugins, currentPage: 1 }))
+                }}
+                variant="ghost"
+                size="sm"
+                className="text-content-secondary hover:text-primary"
+              >
+                {t('plugin.cancelSearch')}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {state.searchKeyword.trim() && searchPhase === 'extended' && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Sparkles className="size-4 shrink-0 text-primary" />
+              <span className="text-sm font-medium text-content-primary">{t('plugin.marketplace.extendedBannerTitle')}</span>
+              <span className="shrink-0 text-sm text-content-secondary">{t('plugin.foundResults', { count: extendedResults.length })}</span>
+            </div>
             <Button
-              onClick={() => setState(prev => ({ ...prev, searchKeyword: '', filteredPlugins: prev.plugins, currentPage: 1 }))}
+              onClick={handleBackToInitial}
               variant="ghost"
               size="sm"
-              className="text-content-secondary hover:text-primary"
+              className="shrink-0 gap-1.5 text-content-secondary hover:text-primary"
             >
-              {t('plugin.cancelSearch')}
+              <ArrowLeft className="size-3.5" />
+              {t('plugin.marketplace.backToInitialSearch')}
             </Button>
           </div>
         )}
@@ -486,17 +625,31 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
         </div>
       )}
 
-      {!state.isLoading && state.filteredPlugins.length === 0 && state.plugins.length > 0 && (
+      {!state.isLoading && searchPhase === 'initial' && state.filteredPlugins.length === 0 && state.plugins.length > 0 && (
         <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface py-16">
           <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10">
             <AlertCircle className="size-8 text-primary" />
           </div>
           <p className="text-base font-semibold text-content-primary">{t("plugin.noMatchingPlugins")}</p>
-          <p className="mt-2 text-sm text-content-secondary">{t("plugin.tryOtherKeywords")}</p>
+          {state.searchKeyword.trim() ? (
+            <p className="mt-2 text-sm text-content-secondary">{t('plugin.marketplace.extendedSearchHint')}</p>
+          ) : (
+            <p className="mt-2 text-sm text-content-secondary">{t("plugin.tryOtherKeywords")}</p>
+          )}
         </div>
       )}
 
-      {!state.isLoading && state.plugins.length === 0 && (
+      {!state.isLoading && searchPhase === 'extended' && extendedResults.length === 0 && (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface py-16">
+          <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10">
+            <Sparkles className="size-8 text-primary" />
+          </div>
+          <p className="text-base font-semibold text-content-primary">{t('plugin.marketplace.extendedEmptyTitle')}</p>
+          <p className="mt-2 text-sm text-content-secondary">{t('plugin.marketplace.extendedEmptyDesc')}</p>
+        </div>
+      )}
+
+      {!state.isLoading && state.plugins.length === 0 && searchPhase === 'initial' && (
         <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface py-16">
           <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-muted">
             <AlertCircle className="size-8 text-content-muted" />
@@ -572,95 +725,134 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
       )}
 
       {state.selectedPlugin && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center" onClick={handleCloseDialog}>
-          <div className="fixed inset-0 bg-black/50" onClick={handleCloseDialog} />
-          
-          <div className="relative z-[60] w-full max-w-lg rounded-xl border border-border bg-surface shadow-lg" onClick={e => e.stopPropagation()}>
-            <div className="border-b border-border p-6">
-              <div className="flex items-start justify-between">
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-lg font-bold text-content-primary">{state.selectedPlugin.name}</h2>
-                  <div className="flex items-center gap-2">
-                    {state.selectedPlugin.install_status === 'disabled' ? (
-                      <span className="status-badge border border-warning/30 bg-warning/10 text-warning">
-                        <Ban className="size-3" /> {t('plugin.marketplace.disabled')}
-                      </span>
-                    ) : state.selectedPlugin.is_installed ? (
-                      <span className="status-badge badge-installed">
-                        <Check className="size-3" /> {t('plugin.marketplace.installed')}
-                      </span>
-                    ) : null}
-                    {state.selectedPlugin.repository && (
-                      <a
-                        href={state.selectedPlugin.repository}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="status-badge cursor-pointer border border-border bg-muted text-content-secondary hover:bg-surface-hover hover:text-content-primary"
-                      >
-                        <ExternalLink className="size-3" /> {t('plugin.marketplace.visitGithub')}
-                      </a>
-                    )}
-                  </div>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6" onClick={handleCloseDialog}>
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={handleCloseDialog} />
+
+          <div className="relative z-[60] w-full max-w-2xl rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="relative border-b border-border px-6 py-5 sm:px-8 sm:py-6">
+              <button
+                onClick={handleCloseDialog}
+                className="absolute right-4 top-4 flex size-9 items-center justify-center rounded-full text-content-muted transition-colors hover:bg-muted hover:text-content-primary"
+                aria-label={t('common.close')}
+              >
+                <X className="size-4" />
+              </button>
+              <div className="flex flex-col gap-3 pr-10">
+                <h2 className="text-xl font-bold leading-tight text-content-primary sm:text-2xl">{state.selectedPlugin.name}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  {state.selectedPlugin.install_status === 'disabled' ? (
+                    <span className="status-badge border border-warning/30 bg-warning/10 text-warning">
+                      <Ban className="size-3" /> {t('plugin.marketplace.disabled')}
+                    </span>
+                  ) : state.selectedPlugin.is_installed ? (
+                    <span className="status-badge badge-installed">
+                      <Check className="size-3" /> {t('plugin.marketplace.installed')}
+                    </span>
+                  ) : null}
+                  {state.selectedPlugin.repository && (
+                    <a
+                      href={state.selectedPlugin.repository}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="status-badge cursor-pointer border border-border bg-muted text-content-secondary hover:bg-surface-hover hover:text-content-primary transition-colors"
+                    >
+                      <ExternalLink className="size-3" /> {t('plugin.marketplace.visitGithub')}
+                    </a>
+                  )}
+                  {state.selectedPlugin.category && (
+                    <span className="status-badge border border-primary/30 bg-primary/10 text-primary">
+                      {state.selectedPlugin.category}
+                    </span>
+                  )}
+                  {state.selectedPlugin.source === 'community' && (
+                    <span className="status-badge border border-success/30 bg-success/10 text-success">
+                      {t('plugin.marketplace.communitySource')}
+                    </span>
+                  )}
+                  {state.selectedPlugin.source === 'extended' && (
+                    <span className="status-badge border border-primary/30 bg-primary/10 text-primary">
+                      {t('plugin.marketplace.extendedSource')}
+                    </span>
+                  )}
                 </div>
-                <Button
-                  onClick={handleCloseDialog}
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 rounded-full"
-                >
-                  ✕
-                </Button>
               </div>
             </div>
 
-            <div className="max-h-[50vh] overflow-y-auto p-6 text-sm leading-relaxed text-content-secondary">
-              <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-content-muted">
+            {/* Description */}
+            <div className="max-h-[40vh] overflow-y-auto px-6 py-5 sm:px-8 sm:py-6">
+              <div className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-content-muted">
                 {t('plugin.fullPluginIntro')}
                 <span className="h-px flex-1 bg-border" />
               </div>
-              <p className="whitespace-pre-wrap">{state.selectedPlugin.description || t('plugin.noDescription')}</p>
+              <p className="whitespace-pre-wrap text-sm leading-7 text-content-secondary sm:text-[15px] sm:leading-8">{state.selectedPlugin.description || t('plugin.noDescription')}</p>
             </div>
 
-            <div className="flex items-center justify-between border-t border-border bg-muted/50 p-4">
-              <div className="flex gap-6">
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs text-content-muted">{t("plugin.author")}</span>
-                  <span className="text-sm font-medium text-content-primary">{state.selectedPlugin.author || t('common.unknown')}</span>
+            {/* Stats grid */}
+            <div className="border-t border-border bg-muted/40 px-6 py-5 sm:px-8">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-content-muted">{t('plugin.author')}</span>
+                  <span className="truncate text-sm font-semibold text-content-primary" title={state.selectedPlugin.author || t('common.unknown')}>{state.selectedPlugin.author || t('common.unknown')}</span>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs text-content-muted">{t("plugin.updateTime")}</span>
-                  <span className="font-mono text-sm font-medium text-content-primary">{formatUpdateTime(state.selectedPlugin.updated_at)}</span>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-content-muted">{t('plugin.updateTime')}</span>
+                  <span className="font-mono text-sm font-semibold text-content-primary">{formatUpdateTime(state.selectedPlugin.updated_at)}</span>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs text-content-muted">{t("plugin.nodes")}</span>
-                  <span className="font-mono text-sm font-medium text-content-primary">{state.selectedPlugin.node_count || 0}</span>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-content-muted">{t('plugin.nodes')}</span>
+                  <span className="font-mono text-sm font-semibold text-content-primary">{state.selectedPlugin.node_count || 0}</span>
                 </div>
                 {state.selectedPlugin.stars > 0 && (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs text-content-muted">{t('plugin.stars')}</span>
-                    <span className="font-mono text-sm font-medium text-warning">⭐ {state.selectedPlugin.stars}</span>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-content-muted">{t('plugin.stars')}</span>
+                    <span className="font-mono text-sm font-semibold text-warning">⭐ {state.selectedPlugin.stars}</span>
+                  </div>
+                )}
+                {state.selectedPlugin.license && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-content-muted">{t('plugin.marketplace.license')}</span>
+                    <span className="truncate font-mono text-sm font-semibold text-content-primary" title={state.selectedPlugin.license}>{state.selectedPlugin.license}</span>
+                  </div>
+                )}
+                {state.selectedPlugin.supported_version && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-content-muted">{t('plugin.marketplace.supportedVersion')}</span>
+                    <span className="font-mono text-sm font-semibold text-content-primary">{state.selectedPlugin.supported_version}</span>
                   </div>
                 )}
               </div>
-              
-              <Button disabled variant="outline" size="sm" className="cursor-default text-xs opacity-60">
-                {state.selectedPlugin.install_status === 'disabled' ? (
-                  <span className="flex items-center gap-1">
-                    <Ban className="size-3.5 text-warning" /> 
+            </div>
+
+            {/* Footer with install button */}
+            <div className="flex items-center justify-end gap-3 border-t border-border px-6 py-4 sm:px-8">
+              {state.selectedPlugin.install_status === 'disabled' ? (
+                <Button disabled variant="outline" size="sm" className="cursor-default text-xs opacity-70">
+                  <span className="flex items-center gap-1.5">
+                    <Ban className="size-3.5 text-warning" />
                     <span>{t('plugin.marketplace.disabled')}</span>
                   </span>
-                ) : state.selectedPlugin.is_installed ? (
-                  <span className="flex items-center gap-1">
-                    <Check className="size-3.5 text-success" /> 
+                </Button>
+              ) : state.selectedPlugin.is_installed ? (
+                <Button disabled variant="outline" size="sm" className="cursor-default text-xs opacity-70">
+                  <span className="flex items-center gap-1.5">
+                    <Check className="size-3.5 text-success" />
                     <span>{t('plugin.installed')}</span>
                   </span>
-                ) : (
-                  <span className="flex items-center gap-1">
-                    <Download className="size-3.5" /> 
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => { handlePluginInstall(state.selectedPlugin!); handleCloseDialog() }}
+                  variant="default"
+                  size="sm"
+                  className="text-xs"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Download className="size-3.5" />
                     <span>{t('plugin.installPlugin')}</span>
                   </span>
-                )}
-              </Button>
+                </Button>
+              )}
             </div>
           </div>
         </div>

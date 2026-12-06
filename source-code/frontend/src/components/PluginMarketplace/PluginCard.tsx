@@ -127,6 +127,26 @@ export const PluginCard: React.FC<PluginCardProps> = ({
           )}
         </div>
 
+        {(plugin.category || plugin.source === 'community' || plugin.source === 'extended') && (
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            {plugin.category && (
+              <span className="inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                {plugin.category}
+              </span>
+            )}
+            {plugin.source === 'community' && (
+              <span className="inline-flex items-center rounded-md border border-success/30 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
+                {t('plugin.marketplace.communitySource')}
+              </span>
+            )}
+            {plugin.source === 'extended' && (
+              <span className="inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                {t('plugin.marketplace.extendedSource')}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="flex shrink-0 flex-col gap-1">
           <p className="line-clamp-2 min-h-8 text-xs leading-relaxed text-content-secondary">
             {plugin.description || t('plugin.noDescription')}

@@ -26,7 +26,9 @@ from .constants import (
     ERROR_NETWORK_FAILED,
     ERROR_DATA_PARSE_FAILED,
     NODE_TYPE_MAP_CACHE_FILE,
-    get_cache_dir
+    get_cache_dir,
+    get_shipped_community_plugins_file,
+    get_user_community_plugins_file,
 )
 
 
@@ -525,6 +527,150 @@ class PluginDataFetcher:
 
         return normalized
 
+    def _parse_license_field(self, license_raw) -> str:
+        """
+        解析许可证字段（可能为 JSON 字符串、字典或纯文本）
+
+        Comfy Registry API 的 license 字段格式不统一：
+        - {"text": "MIT"}           → 取 text
+        - {"file": "LICENSE"}       → 取 file（表示许可证文件名）
+        - "MIT" / "Apache-2.0"      → 直接使用
+        - '{"text": "MIT"}'         → JSON 字符串，解析后取 text
+
+        Args:
+            license_raw: 原始许可证字段值
+
+        Returns:
+            标准化的许可证文本（空字符串表示未知）
+        """
+        if not license_raw:
+            return ''
+
+        # 字典形式：取 text 或 file
+        if isinstance(license_raw, dict):
+            return str(license_raw.get('text') or license_raw.get('file') or '')
+
+        # 字符串形式：尝试解析为 JSON（API 有时把对象序列化成字符串）
+        if isinstance(license_raw, str):
+            stripped = license_raw.strip()
+            if not stripped:
+                return ''
+            # 如果是 JSON 字符串，解析后取 text/file
+            if stripped.startswith('{'):
+                try:
+                    parsed = json.loads(stripped)
+                    if isinstance(parsed, dict):
+                        return str(parsed.get('text') or parsed.get('file') or '')
+                except (json.JSONDecodeError, ValueError):
+                    pass
+            # 否则直接作为许可证文本使用
+            return stripped
+
+        return str(license_raw)
+
+    def _load_community_plugins(self) -> List[Dict]:
+        """
+        加载本地维护的社区插件索引（随包只读 + 用户可写两层合并）
+
+        该文件用于收录未在 Comfy Registry / Manager custom-node-list 中注册的中文/第三方社区插件，
+        例如 Goohaitools-comfyui。每项格式：
+        {
+            "name": "...",
+            "description": "...",
+            "repository": "https://github.com/user/repo",
+            "author": "...",
+            "category": "...",
+            "license": "...",
+            "tags": ["..."],
+            "stars": 0,
+            "downloads": 0,
+            "supported_version": "..."
+        }
+
+        两层来源：
+        - 随包只读模板 ``resource/config/community_plugins.json``（不写回）
+        - 用户可写文件 ``<用户数据根>/config/community_plugins.json``（安装时自动加入的条目写在这里）
+
+        合并规则：先加载用户层再加载随包层，按标准化仓库 URL 去重（用户层优先）。
+
+        Returns:
+            标准格式的插件字典列表（source='community'），文件不存在或解析失败时返回空列表
+        """
+        # 用户层优先：自动加入/手动编辑的条目覆盖随包默认值
+        raw_items: List[Dict] = []
+        for config_file in (get_user_community_plugins_file(), get_shipped_community_plugins_file()):
+            if not config_file.exists():
+                continue
+            try:
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                # 支持两种格式：顶层为列表，或 {"plugins": [...]}
+                if isinstance(data, list):
+                    items = data
+                elif isinstance(data, dict):
+                    items = data.get('plugins') or []
+                else:
+                    marketplace_logger.warning(f"社区插件索引格式错误：期望列表或字典，实际为 {type(data).__name__}（来源: {config_file}）")
+                    continue
+                if isinstance(items, list):
+                    raw_items.extend(item for item in items if isinstance(item, dict))
+            except Exception as e:
+                marketplace_logger.warning(f"加载社区插件索引失败（来源: {config_file}）: {e}")
+                continue
+
+        if not raw_items:
+            return []
+
+        community_plugins = []
+        seen_repos = set()
+        for item in raw_items:
+            repository = str(item.get('repository') or '').strip()
+            name = str(item.get('name') or '').strip()
+            if not repository and not name:
+                continue
+
+            # 标准化仓库 URL（去 .git、补 https），用于跨层去重
+            repo_key = self._normalize_repository_url(repository) if repository else ''
+            if repo_key and repo_key in seen_repos:
+                continue  # 用户层已收录同一仓库，跳过随包层重复项
+            if repo_key:
+                seen_repos.add(repo_key)
+
+            tags = item.get('tags') or []
+            if not isinstance(tags, list):
+                tags = []
+
+            try:
+                stars = int(item.get('stars') or 0)
+            except (ValueError, TypeError):
+                stars = 0
+
+            try:
+                downloads = int(item.get('downloads') or 0)
+            except (ValueError, TypeError):
+                downloads = 0
+
+            community_plugins.append({
+                'name': name or repo_key.rstrip('/').split('/')[-1] if repo_key else (name or '未知插件'),
+                'description': str(item.get('description') or ''),
+                'repository': repository,
+                'version_tag': str(item.get('version_tag') or '未知版本'),
+                'updated_at': str(item.get('updated_at') or ''),
+                'node_count': int(item.get('node_count') or 0) if isinstance(item.get('node_count'), (int, float)) else 0,
+                'author': str(item.get('author') or ''),
+                'stars': stars,
+                'downloads': downloads,
+                'tags': tags,
+                'license': self._parse_license_field(item.get('license') or ''),
+                'category': str(item.get('category') or ''),
+                'supported_version': str(item.get('supported_version') or ''),
+                'is_installed': False,
+                'source': 'community'
+            })
+
+        marketplace_logger.info(f"加载社区插件索引: {len(community_plugins)} 个插件（用户层 + 随包层合并）")
+        return community_plugins
+
     def _map_api_data_to_standard_format(self, api_item: Dict) -> Optional[Dict]:
         """
         将 ComfyUI API 数据映射到标准格式
@@ -596,11 +742,29 @@ class PluginDataFetcher:
                 updated_at = str(latest_version.get('createdAt', '') or api_item.get('created_at', '') or github_stats.get('last_update', '') or '')
             else:
                 updated_at = str(api_item.get('created_at', '') or github_stats.get('last_update', '') or '')
-            
+
             # 确保 tags 是列表
             tags = api_item.get('tags') or []
             if not isinstance(tags, list):
                 tags = []
+
+            # 提取分类（可能为字符串或字典）
+            category_raw = api_item.get('category') or ''
+            if isinstance(category_raw, dict):
+                category = str(category_raw.get('name') or category_raw.get('en') or category_raw.get('zh') or '')
+            else:
+                category = str(category_raw) if category_raw else ''
+
+            # 提取许可证（可能为 JSON 字符串、字典或纯文本）
+            license_raw = api_item.get('license') or ''
+            license_str = self._parse_license_field(license_raw)
+
+            # 提取支持的 ComfyUI 版本要求（优先 latest_version，其次顶层字段）
+            supported_version = ''
+            if isinstance(latest_version, dict):
+                supported_version = str(latest_version.get('supported_comfyui_version') or '')
+            if not supported_version:
+                supported_version = str(api_item.get('supported_comfyui_version') or '')
 
             return {
                 'name': name,
@@ -613,6 +777,9 @@ class PluginDataFetcher:
                 'stars': stars,
                 'downloads': downloads,
                 'tags': tags,
+                'license': license_str,
+                'category': category,
+                'supported_version': supported_version,
                 'is_installed': False,
                 'source': 'api'  # 标记数据来源
             }
@@ -968,6 +1135,37 @@ class PluginDataFetcher:
             return []
 
         merged_plugins = self._merge_two_data_sources(local_plugins, api_plugins)
+
+        # 4. 注入本地社区插件索引（未在主数据源中出现的中文/第三方社区插件）
+        marketplace_logger.debug("步骤4: 注入社区插件索引")
+        community_plugins = self._load_community_plugins()
+        if community_plugins:
+            existing_repos = set()
+            for p in merged_plugins:
+                repo_key = self._normalize_repository_url(p.get('repository', ''))
+                if repo_key:
+                    existing_repos.add(repo_key)
+
+            added = 0
+            for cp in community_plugins:
+                repo_key = self._normalize_repository_url(cp.get('repository', ''))
+                if not repo_key or repo_key not in existing_repos:
+                    # 社区插件不在主数据源中，直接加入（保留其 source='community'）
+                    merged_plugins.append(cp)
+                    added += 1
+
+            if added > 0:
+                marketplace_logger.info(f"已注入 {added} 个社区插件（未在主数据源中出现）")
+                # 重新排序：保留 Prompt Assistant 置顶，其余按星标数倒序
+                prompt_assistant = None
+                rest = []
+                for p in merged_plugins:
+                    if str(p.get('name', '')).lower().strip() == 'prompt assistant':
+                        prompt_assistant = p
+                    else:
+                        rest.append(p)
+                rest.sort(key=lambda x: x.get('stars', 0), reverse=True)
+                merged_plugins = ([prompt_assistant] if prompt_assistant else []) + rest
 
         marketplace_logger.debug(
             f"插件列表获取完成，最终返回 {len(merged_plugins)} 个插件"

@@ -64,6 +64,10 @@ export interface Plugin {
   stars: number                   // GitHub stars
   downloads: number               // 下载次数
   tags: string[]                  // 标签
+  license?: string                // 许可证（如 MIT / Apache-2.0）
+  category?: string               // 分类（如图像处理 / 视频生成）
+  supported_version?: string      // 支持的 ComfyUI 版本要求
+  source?: 'local' | 'api' | 'community' | 'extended'  // 数据来源标记：本地 / API / 社区索引 / 拓展检索
 }
 
 export type InstallStatusType = 'not_installed' | 'installed' | 'disabled'

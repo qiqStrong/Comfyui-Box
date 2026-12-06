@@ -142,6 +142,37 @@ class MarketplaceControllerBridge:
                 'error': str(e)
             }
     
+    def extended_search(self, keyword: str) -> Dict:
+        """
+        拓展检索：通过 GitHub Search API 搜索匹配仓库，过滤掉已在市场中的插件。
+
+        Args:
+            keyword: 搜索关键词（如 "goohai"）
+
+        Returns:
+            dict: {
+                'success': bool,
+                'plugins': [Plugin.to_dict(), ...],   # source='extended'，未在市场中的插件
+                'total': int,
+                'keyword': str,
+                'error': str (如果失败)
+            }
+        """
+        try:
+            logger.info(f"[Bridge] 拓展检索，关键词: {keyword}")
+            result = self.controller.extended_search(keyword=keyword)
+            return result
+        except Exception as e:
+            logger.error(f"[Bridge] 拓展检索失败: {e}")
+            logger.exception("详细错误信息")
+            return {
+                'success': False,
+                'plugins': [],
+                'total': 0,
+                'keyword': keyword,
+                'error': str(e)
+            }
+
     def refresh_plugins(self) -> Dict:
         """
         刷新插件列表（拉取最新数据，失败时保留本地缓存）

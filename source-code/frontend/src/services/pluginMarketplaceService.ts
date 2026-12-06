@@ -41,6 +41,7 @@ interface PluginMarketplaceAPI {
   marketplace_get_plugins: (use_cache: boolean) => Promise<any>
   marketplace_get_recommended_plugins: (use_cache: boolean) => Promise<any>
   marketplace_search_plugins: (keyword: string) => Promise<any>
+  marketplace_extended_search: (keyword: string) => Promise<any>
   marketplace_refresh_plugins: () => Promise<any>
   marketplace_install_plugin: (github_url: string, auto_install_deps: boolean) => Promise<any>
   marketplace_check_dependencies: (github_url: string) => Promise<any>
@@ -176,6 +177,35 @@ function getMockSearchResults(keyword: string): SearchPluginsResponse {
   return {
     success: true,
     plugins: filtered
+  }
+}
+
+/**
+ * 获取 mock 拓展检索结果（市场未收录的插件）
+ */
+function getMockExtendedResults(keyword: string): SearchPluginsResponse {
+  const kw = keyword.toLowerCase()
+  // mock：返回一条与关键词匹配、且不在主列表中的假想插件，模拟 GitHub Search API 结果
+  return {
+    success: true,
+    plugins: [{
+      name: `${keyword}-extended`,
+      description: '拓展检索发现的未收录插件（mock）',
+      repository: `https://github.com/example/${keyword}-extended`,
+      version_tag: '未知版本',
+      updated_at: new Date().toISOString().slice(0, 10),
+      node_count: 0,
+      is_installed: false,
+      install_status: 'not_installed' as const,
+      author: 'example',
+      stars: 42,
+      downloads: 0,
+      tags: [kw],
+      license: '',
+      category: '',
+      supported_version: '',
+      source: 'extended' as const
+    }].filter(p => p.name.toLowerCase().includes(kw) || p.description.toLowerCase().includes(kw))
   }
 }
 
@@ -340,6 +370,59 @@ class PluginMarketplaceService {
     }
   }
   
+  /**
+   * 拓展检索：通过 GitHub Search API 搜索匹配仓库，过滤掉已在市场中的插件。
+   * 用于发现未收录的插件（如刚发布、或社区索引中没有的）。
+   */
+  async extendedSearchPlugins(keyword: string): Promise<SearchPluginsResponse> {
+    try {
+      console.log(`[PluginMarketplaceService] 拓展检索，关键词: ${keyword}`)
+
+      if (!keyword || keyword.trim().length === 0) {
+        return {
+          success: false,
+          error_message: '搜索关键词不能为空',
+          error_code: ErrorCode.UNKNOWN_ERROR
+        }
+      }
+
+      const api = getAPI()
+
+      if (!api) {
+        if (isDevelopment()) {
+          await mockDelay(300)
+          return getMockExtendedResults(keyword.trim())
+        }
+        return {
+          success: false,
+          error_message: 'API 不可用',
+          error_code: ErrorCode.API_UNAVAILABLE
+        }
+      }
+
+      const response = await api.marketplace_extended_search(keyword.trim())
+
+      if (!isValidResponse(response)) {
+        throw new Error('无效的响应格式')
+      }
+
+      if (!response.success) {
+        return {
+          success: false,
+          error_message: response.error || '拓展检索失败',
+          error_code: ErrorCode.UNKNOWN_ERROR
+        }
+      }
+
+      return {
+        success: true,
+        plugins: response.plugins || []
+      }
+    } catch (error) {
+      return handleError(error, '拓展检索')
+    }
+  }
+
   /**
    * 刷新插件列表
    */

@@ -1,0 +1,19 @@
+{
+  "comment": "本地维护的中文/第三方社区精选插件索引。用于收录未在 Comfy Registry / Manager custom-node-list 中注册的插件（如 Goohaitools-comfyui）。每项字段：name, description, repository, author, category, license, tags[], stars, downloads, supported_version, node_count, updated_at。用户可在 <用户数据根>/config/community_plugins.json 中覆盖本文件（随包版本只读）。",
+  "plugins": [
+    {
+      "name": "Goohaitools-comfyui",
+      "description": "孤海工具箱：70+ 实用节点，覆盖文件夹批处理快速读图、指定 DPI 自动保存、多功能遮罩分析与运算、人脸自动矫正/对齐、证件照 & 身份证自动扶正拼版、图像自动排版、取色器等。适合证件照/写真/批处理生产场景。",
+      "repository": "https://github.com/goohai/Goohaitools-comfyui",
+      "author": "goohai",
+      "category": "图像处理 / 证件照生产流",
+      "license": "GPL-3.0",
+      "tags": ["批处理", "遮罩", "人脸检测", "证件照", "图像排版", "取色器"],
+      "stars": 0,
+      "downloads": 0,
+      "supported_version": "",
+      "node_count": 70,
+      "updated_at": "2026-12-04"
+    }
+  ]
+}

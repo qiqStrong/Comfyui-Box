@@ -14,6 +14,8 @@ import os
 import platform
 import re
 import subprocess
+import threading
+import json
 from pathlib import Path
 from typing import Dict, List, Optional, Callable
 
@@ -27,6 +29,7 @@ from .constants import (
     get_cache_dir,
     get_config_dir,
     get_recommended_plugins_file,
+    get_user_community_plugins_file,
     ERROR_ENV_NOT_CONFIGURED,
     ERROR_INVALID_GITHUB_URL,
     ERROR_NETWORK_FAILED,
@@ -320,6 +323,9 @@ class MarketplaceController:
                 meta = self.cache_manager.get_plugins_cache_meta()
                 cached_at = float(meta.get('timestamp') or 0.0)
             
+            # 2.5 确保社区插件索引已注入（缓存路径也要保证，幂等去重）
+            plugins_data = self._ensure_community_plugins(plugins_data)
+
             # 3. 注入安装状态
             self._attach_install_status(plugins_data)
             
@@ -392,6 +398,217 @@ class MarketplaceController:
                 plugin_dict['is_installed'] = False
                 plugin_dict['install_status'] = 'not_installed'
     
+    def _ensure_community_plugins(self, plugins_data: List[Dict]) -> List[Dict]:
+        """
+        确保社区插件索引中的插件已注入到列表中（幂等去重）
+
+        无论数据来自缓存还是网络，都会调用本方法：
+        - 加载 config/community_plugins.json
+        - 对未在现有列表中出现的社区插件直接追加（保留 source='community'）
+        - 重新排序：Prompt Assistant 置顶，其余按 stars 倒序
+
+        Args:
+            plugins_data: 当前插件字典列表（会被原地修改并返回）
+
+        Returns:
+            注入社区插件后的插件列表
+        """
+        try:
+            community = self.data_fetcher._load_community_plugins()
+        except Exception as e:
+            logger.warning(f"加载社区插件索引失败，跳过注入: {e}")
+            return plugins_data
+
+        if not community:
+            return plugins_data
+
+        existing_repos = set()
+        for p in plugins_data:
+            repo_key = self.data_fetcher._normalize_repository_url(p.get('repository', ''))
+            if repo_key:
+                existing_repos.add(repo_key)
+
+        added = 0
+        for cp in community:
+            repo_key = self.data_fetcher._normalize_repository_url(cp.get('repository', ''))
+            if not repo_key or repo_key not in existing_repos:
+                plugins_data.append(cp)
+                added += 1
+
+        if added == 0:
+            return plugins_data
+
+        logger.info(f"已注入 {added} 个社区插件（未在主数据源中出现）")
+
+        # 重新排序：保留 Prompt Assistant 置顶，其余按 stars 倒序
+        prompt_assistant = None
+        rest = []
+        for p in plugins_data:
+            if str(p.get('name', '')).lower().strip() == 'prompt assistant':
+                prompt_assistant = p
+            else:
+                rest.append(p)
+        rest.sort(key=lambda x: x.get('stars', 0), reverse=True)
+        return ([prompt_assistant] if prompt_assistant else []) + rest
+
+    def _fetch_github_repo_metadata(self, github_url: str) -> Optional[Dict]:
+        """
+        通过 GitHub API 获取仓库元数据（stars / description / author / license / updated_at）。
+
+        用于安装时自动加入社区索引：拿到真实的 stars/description，而不是手填占位值。
+        网络失败或解析失败时返回 None（调用方按"无元数据"处理，仍可写入最小条目）。
+
+        Args:
+            github_url: GitHub 仓库地址
+
+        Returns:
+            {name, description, author, stars, license, updated_at} 或 None
+        """
+        import requests
+
+        try:
+            owner, repo = self._parse_github_url(github_url)
+        except Exception as e:
+            logger.debug(f"[MarketplaceController] 解析 GitHub URL 失败，跳过元数据获取: {e}")
+            return None
+
+        api_url = f"https://api.github.com/repos/{owner}/{repo}"
+        api_headers = {'User-Agent': 'Comfyui-Box/1.0', 'Accept': 'application/vnd.github+json'}
+        verify_ssl = True
+
+        try:
+            from backend.src.utils.github_mirror import github_mirror_manager
+            if github_mirror_manager.is_enabled():
+                mirror_url, mirror_headers = github_mirror_manager.transform_url(api_url, "api")
+                api_url = mirror_url
+                api_headers.update(mirror_headers)
+                settings = github_mirror_manager._load_settings()
+                verify_ssl = settings.get("verifySSL", True)
+        except Exception:
+            pass
+
+        try:
+            proxies = self._get_requests_proxies()
+            response = requests.get(api_url, timeout=10, headers=api_headers, verify=verify_ssl, proxies=proxies)
+            if response.status_code != 200:
+                logger.debug(f"[MarketplaceController] GitHub API 返回 {response.status_code}，跳过元数据获取")
+                return None
+            data = response.json()
+        except Exception as e:
+            logger.debug(f"[MarketplaceController] 获取仓库元数据失败: {e}")
+            return None
+
+        # license：优先 spdx_id，其次 name
+        license_info = data.get('license') or {}
+        license_str = ''
+        if isinstance(license_info, dict):
+            license_str = str(license_info.get('spdx_id') or license_info.get('name') or '')
+
+        # author：owner login（优先），其次 full_name
+        owner_login = ''
+        owner_obj = data.get('owner') or {}
+        if isinstance(owner_obj, dict):
+            owner_login = str(owner_obj.get('login') or '')
+
+        return {
+            'name': str(data.get('full_name') or f"{owner}/{repo}"),
+            'description': str(data.get('description') or ''),
+            'author': owner_login or str(owner),
+            'stars': int(data.get('stargazers_count') or 0),
+            'license': license_str,
+            'updated_at': str(data.get('pushed_at') or '')[:10] if data.get('pushed_at') else '',
+        }
+
+    def _auto_add_to_community_index(self, github_url: str) -> None:
+        """
+        安装时自动判断该插件是否已在市场中；不在则追加到用户可写社区索引文件。
+
+        设计意图：让用户越用越顺——每次安装一个未收录的插件，它就会被记住并出现在市场里，
+        无需手动维护 community_plugins.json。随包只读模板不写回；自动加入的条目统一追加到
+        <用户数据根>/config/community_plugins.json（加载时与随包层合并去重）。
+
+        幂等：若该仓库已在市场列表中出现，或已存在于社区索引文件中，则跳过。
+
+        Args:
+            github_url: GitHub 仓库地址（安装时传入）
+        """
+        try:
+            if not self._validate_github_url(github_url):
+                logger.debug(f"[MarketplaceController] URL 无效，跳过自动加入社区索引: {github_url}")
+                return
+
+            repo_key = self.data_fetcher._normalize_repository_url(github_url)
+            if not repo_key:
+                logger.debug(f"[MarketplaceController] 无法标准化 URL，跳过自动加入社区索引: {github_url}")
+                return
+
+            # 1. 检查是否已在市场列表中（缓存优先，快）
+            try:
+                existing = self.get_plugins(use_cache=True)
+                if existing.get('success'):
+                    for p in (existing.get('plugins') or []):
+                        if self.data_fetcher._normalize_repository_url(p.get('repository', '')) == repo_key:
+                            logger.info(f"[MarketplaceController] 插件已在市场中，跳过自动加入社区索引: {repo_key}")
+                            return
+            except Exception as e:
+                logger.debug(f"[MarketplaceController] 检查市场列表失败（继续尝试写入）: {e}")
+
+            # 2. 读取用户可写社区索引文件，避免重复追加同一仓库
+            user_file = get_user_community_plugins_file()
+            existing_items: List[Dict] = []
+            if user_file.exists():
+                try:
+                    with open(user_file, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    if isinstance(data, list):
+                        existing_items = [i for i in data if isinstance(i, dict)]
+                    elif isinstance(data, dict):
+                        items = data.get('plugins') or []
+                        if isinstance(items, list):
+                            existing_items = [i for i in items if isinstance(i, dict)]
+                except Exception as e:
+                    logger.warning(f"[MarketplaceController] 读取用户社区索引失败，将重建文件: {e}")
+                    existing_items = []
+
+            for item in existing_items:
+                if self.data_fetcher._normalize_repository_url(item.get('repository', '')) == repo_key:
+                    logger.info(f"[MarketplaceController] 插件已在用户社区索引中，跳过自动加入: {repo_key}")
+                    return
+
+            # 3. 获取元数据（失败则用最小条目）
+            meta = self._fetch_github_repo_metadata(github_url) or {}
+
+            plugin_name = github_url.rstrip('/').split('/')[-1]
+            if plugin_name.endswith('.git'):
+                plugin_name = plugin_name[:-4]
+
+            new_item = {
+                'name': meta.get('name') or plugin_name,
+                'description': meta.get('description') or '',
+                'repository': github_url,
+                'author': meta.get('author') or '',
+                'category': '',
+                'license': meta.get('license') or '',
+                'tags': [],
+                'stars': int(meta.get('stars') or 0),
+                'downloads': 0,
+                'supported_version': '',
+                'node_count': 0,
+                'updated_at': meta.get('updated_at') or '',
+            }
+
+            # 4. 追加并写回用户可写文件（保留顶层 comment）
+            existing_items.append(new_item)
+            user_file.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                with open(user_file, 'w', encoding='utf-8') as f:
+                    json.dump({'comment': '用户安装时自动加入的社区插件索引（随包版本只读，不写回）。加载时与随包层合并去重。', 'plugins': existing_items}, f, ensure_ascii=False, indent=2)
+                logger.info(f"[MarketplaceController] 已自动加入社区索引: {new_item['name']} ({repo_key})")
+            except Exception as e:
+                logger.warning(f"[MarketplaceController] 写入用户社区索引失败: {e}")
+        except Exception as e:
+            logger.debug(f"[MarketplaceController] 自动加入社区索引异常（不影响安装）: {e}")
+
     def _parse_recommended_config(self) -> List[Dict]:
         """
         解析推荐插件配置文件
@@ -650,7 +867,7 @@ class MarketplaceController:
         """
         搜索插件
         
-        在插件列表中搜索名称或简介包含关键词的插件（不区分大小写）
+        在插件列表中搜索名称、简介、仓库地址、作者或标签包含关键词的插件（不区分大小写）
         
         Args:
             keyword: 搜索关键词
@@ -692,19 +909,45 @@ class MarketplaceController:
                     'keyword': keyword
                 }
             
-            # 过滤插件（不区分大小写）
+            # 过滤插件（不区分大小写）+ 相关性评分
             keyword_lower = keyword.strip().lower()
-            filtered_plugins = []
-            
+            scored_plugins = []
+
             for plugin in all_plugins:
-                name = plugin.get('name', '').lower()
-                description = plugin.get('description', '').lower()
-                
-                # 检查名称或简介是否包含关键词
-                if keyword_lower in name or keyword_lower in description:
-                    filtered_plugins.append(plugin)
-            
-            logger.info(f"搜索完成，找到 {len(filtered_plugins)} 个匹配的插件")
+                name = str(plugin.get('name', '') or '').lower()
+                description = str(plugin.get('description', '') or '').lower()
+                repository = str(plugin.get('repository', '') or '').lower()
+                author = str(plugin.get('author', '') or '').lower()
+                tags = plugin.get('tags', []) or []
+                if not isinstance(tags, list):
+                    tags = [str(tags)]
+                tag_text = ' '.join(str(t).lower() for t in tags)
+
+                # 相关性评分：name 精确 > name 前缀 > repository > name 子串 > author > tags > description
+                score = 0
+                if name == keyword_lower:
+                    score = 100
+                elif name.startswith(keyword_lower):
+                    score = 80
+                elif keyword_lower in repository:
+                    score = 60
+                elif keyword_lower in name:
+                    score = 50
+                elif keyword_lower in author:
+                    score = 40
+                elif keyword_lower in tag_text:
+                    score = 30
+                elif keyword_lower in description:
+                    score = 10
+
+                if score > 0:
+                    scored_plugins.append((score, plugin))
+
+            # 按相关性评分降序排列（高分在前）
+            scored_plugins.sort(key=lambda x: x[0], reverse=True)
+            filtered_plugins = [p for _, p in scored_plugins]
+
+            logger.info(f"搜索完成，找到 {len(filtered_plugins)} 个匹配的插件（按相关性排序）")
             
             return {
                 'success': True,
@@ -721,6 +964,163 @@ class MarketplaceController:
                 'plugins': [],
                 'total': 0,
                 'keyword': keyword,
+                'error': str(e)
+            }
+
+    def extended_search(self, keyword: str) -> Dict:
+        """
+        拓展检索：通过 GitHub Search API 搜索匹配仓库，过滤掉已在市场中的插件。
+
+        设计意图：当初步检索（基于本地列表）返回结果时——无论有还是无——用户都可以点击"拓展检索"按钮，
+        去 GitHub 上找到更多未收录的插件。已在市场中的仓库会被过滤掉，只展示市场没有的，让用户看看、需要的直接安装。
+
+        Args:
+            keyword: 搜索关键词（如 "goohai"）
+
+        Returns:
+            结果字典：
+            {
+                'success': bool,
+                'plugins': [Plugin.to_dict(), ...],   # source='extended'，未在市场中的插件
+                'total': int,
+                'keyword': str,
+                'error': str (如果失败)
+            }
+        """
+        import requests
+
+        try:
+            keyword_clean = (keyword or '').strip()
+            if not keyword_clean:
+                return {
+                    'success': True,
+                    'plugins': [],
+                    'total': 0,
+                    'keyword': keyword or ''
+                }
+
+            logger.info(f"拓展检索，关键词: {keyword_clean}")
+
+            # 1. 获取当前市场列表（缓存优先），收集已收录的标准化仓库 URL
+            existing_repos = set()
+            try:
+                market = self.get_plugins(use_cache=True)
+                if market.get('success'):
+                    for p in (market.get('plugins') or []):
+                        repo_key = self.data_fetcher._normalize_repository_url(p.get('repository', ''))
+                        if repo_key:
+                            existing_repos.add(repo_key)
+            except Exception as e:
+                logger.debug(f"[MarketplaceController] 获取市场列表失败（继续拓展检索）: {e}")
+
+            # 2. 调用 GitHub Search API
+            api_url = "https://api.github.com/search/repositories"
+            params = {'q': keyword_clean, 'sort': 'stars', 'order': 'desc', 'per_page': 20}
+            api_headers = {'User-Agent': 'Comfyui-Box/1.0', 'Accept': 'application/vnd.github+json'}
+            verify_ssl = True
+
+            try:
+                from backend.src.utils.github_mirror import github_mirror_manager
+                if github_mirror_manager.is_enabled():
+                    mirror_url, mirror_headers = github_mirror_manager.transform_url(api_url, "api")
+                    api_url = mirror_url
+                    api_headers.update(mirror_headers)
+                    settings = github_mirror_manager._load_settings()
+                    verify_ssl = settings.get("verifySSL", True)
+            except Exception:
+                pass
+
+            try:
+                proxies = self._get_requests_proxies()
+                response = requests.get(api_url, params=params, timeout=15, headers=api_headers, verify=verify_ssl, proxies=proxies)
+                if response.status_code != 200:
+                    logger.warning(f"[MarketplaceController] GitHub Search API 返回 {response.status_code}")
+                    return {
+                        'success': False,
+                        'plugins': [],
+                        'total': 0,
+                        'keyword': keyword_clean,
+                        'error': f"GitHub Search API 返回 {response.status_code}"
+                    }
+                data = response.json()
+            except Exception as e:
+                logger.warning(f"[MarketplaceController] GitHub Search API 请求失败: {e}")
+                return {
+                    'success': False,
+                    'plugins': [],
+                    'total': 0,
+                    'keyword': keyword_clean,
+                    'error': str(e)
+                }
+
+            # 3. 过滤掉已在市场中的仓库，映射为标准格式（source='extended'）
+            extended_plugins = []
+            for item in (data.get('items') or []):
+                if not isinstance(item, dict):
+                    continue
+                repository = str(item.get('html_url') or '').strip()
+                repo_key = self.data_fetcher._normalize_repository_url(repository)
+                if not repo_key:
+                    continue
+                # 过滤掉已在市场中的插件（一致地去重）
+                if repo_key in existing_repos:
+                    continue
+
+                owner_obj = item.get('owner') or {}
+                author = str(owner_obj.get('login') or '') if isinstance(owner_obj, dict) else ''
+                license_info = item.get('license') or {}
+                license_str = ''
+                if isinstance(license_info, dict):
+                    license_str = str(license_info.get('spdx_id') or license_info.get('name') or '')
+
+                topics = item.get('topics') or []
+                if not isinstance(topics, list):
+                    topics = []
+
+                try:
+                    stars = int(item.get('stargazers_count') or 0)
+                except (ValueError, TypeError):
+                    stars = 0
+
+                pushed_at = str(item.get('pushed_at') or '')
+                updated_at = pushed_at[:10] if pushed_at else ''
+
+                extended_plugins.append({
+                    'name': str(item.get('full_name') or item.get('name') or ''),
+                    'description': str(item.get('description') or ''),
+                    'repository': repository,
+                    'version_tag': '未知版本',
+                    'updated_at': updated_at,
+                    'node_count': 0,
+                    'is_installed': False,
+                    'install_status': 'not_installed',
+                    'author': author,
+                    'stars': stars,
+                    'downloads': 0,
+                    'tags': [str(t) for t in topics][:10],
+                    'license': license_str,
+                    'category': '',
+                    'supported_version': '',
+                    'source': 'extended'
+                })
+
+            logger.info(f"拓展检索完成，找到 {len(extended_plugins)} 个未在市场中的插件（已过滤掉 {len(existing_repos)} 个已收录仓库）")
+
+            return {
+                'success': True,
+                'plugins': extended_plugins,
+                'total': len(extended_plugins),
+                'keyword': keyword_clean
+            }
+
+        except Exception as e:
+            logger.error(f"拓展检索失败: {e}")
+            logger.exception("详细错误信息")
+            return {
+                'success': False,
+                'plugins': [],
+                'total': 0,
+                'keyword': keyword or '',
                 'error': str(e)
             }
 
@@ -870,10 +1270,28 @@ class MarketplaceController:
                 auto_install_deps=auto_install_deps,
                 progress_callback=progress_callback
             )
-            
+
+            # 6. 安装启动成功后，在后台自动判断该插件是否已在市场中；不在则加入社区索引。
+            #    让用户越用越顺：每次安装一个未收录的插件，它就会被记住并出现在市场里，无需手动维护。
+            #    后台 daemon thread，不阻塞返回；失败仅 debug log，不影响安装主流程。
+            if result.get('success'):
+                try:
+                    plugin_name = github_url.rstrip('/').split('/')[-1]
+                    if plugin_name.endswith('.git'):
+                        plugin_name = plugin_name[:-4]
+                    auto_add_thread = threading.Thread(
+                        target=self._auto_add_to_community_index,
+                        args=(github_url,),
+                        name=f"AutoAddCommunity-{plugin_name}",
+                        daemon=True
+                    )
+                    auto_add_thread.start()
+                except Exception as e:
+                    logger.debug(f"[MarketplaceController] 启动自动加入社区索引线程失败（不影响安装）: {e}")
+
             # 注意：这里不清除缓存，因为安装是异步的
             # 安装完成后，前端会调用 get_installed_plugins_status() 更新安装状态
-            
+
             return result
             
         except Exception as e:

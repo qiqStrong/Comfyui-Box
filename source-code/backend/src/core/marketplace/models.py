@@ -66,11 +66,14 @@ class Plugin:
     stars: int = 0                         # GitHub stars
     downloads: int = 0                     # 下载次数
     tags: List[str] = field(default_factory=list)  # 标签
-    
+    license: str = ""                       # 许可证（如 MIT / Apache-2.0）
+    category: str = ""                      # 分类（如图像处理 / 视频生成）
+    supported_version: str = ""             # 支持的 ComfyUI 版本要求
+
     def to_dict(self) -> dict:
         """
         转换为字典格式
-        
+
         Returns:
             包含所有字段的字典
         """
@@ -86,7 +89,10 @@ class Plugin:
             'author': self.author,
             'stars': self.stars,
             'downloads': self.downloads,
-            'tags': self.tags
+            'tags': self.tags,
+            'license': self.license,
+            'category': self.category,
+            'supported_version': self.supported_version
         }
     
     @classmethod
@@ -153,7 +159,10 @@ class Plugin:
             author=get_str('author'),
             stars=get_int('stars'),
             downloads=get_int('downloads'),
-            tags=get_list('tags')
+            tags=get_list('tags'),
+            license=get_str('license'),
+            category=get_str('category'),
+            supported_version=get_str('supported_version')
         )
 
 

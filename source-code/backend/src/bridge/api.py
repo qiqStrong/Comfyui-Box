@@ -43,6 +43,7 @@ class Api:
         self._window_state = None
         self._stop_listener = False
         self._dependencies_update_started = False
+        self._node_map_init_started = False
         self._dpi_scale = 1.0
         self._frontend_heartbeat_received = False
         # 关闭确认框 / 退出收尾钩子（由 main.py 注册，保证所有路径收敛到 _shutdown_once）
@@ -5054,6 +5055,18 @@ class Api:
         """
         return self._marketplace_controller.search_plugins(keyword)
 
+    def marketplace_extended_search(self, keyword: str):
+        """
+        拓展检索：通过 GitHub Search API 搜索匹配仓库，过滤掉已在市场中的插件。
+
+        Args:
+            keyword: 搜索关键词
+
+        Returns:
+            dict: 拓展检索结果（source='extended'）
+        """
+        return self._marketplace_controller.extended_search(keyword)
+
     def marketplace_refresh_plugins(self):
         """
         刷新插件市场列表（清除缓存）
@@ -7463,14 +7476,19 @@ class Api:
         """
         try:
             import threading
-            
+
+            # 去重：已有后台初始化在跑就直接返回，避免快速连续调用 spawn 多个线程
+            if self._node_map_init_started:
+                return {"success": True, "message": "初始化已在进行中"}
+            self._node_map_init_started = True
+
             def _init_in_background():
                 try:
                     from backend.src.utils.node_mapper import node_mapper
-                    
+
                     if not node_mapper._plugin_info:
                         node_mapper.initialize()
-                    
+
                     # 如果有当前环境，扫描本地插件
                     if self._workflow_controller and self._workflow_controller._environment_manager:
                         current_env = self._workflow_controller._environment_manager.get_current_environment()
@@ -7480,11 +7498,14 @@ class Api:
                             if custom_nodes_path.exists():
                                 node_mapper.scan_local_plugins(str(custom_nodes_path))
                                 logger.info(f"[initialize_node_type_map_async] 扫描本地插件完成: {len(node_mapper._local_plugins)} 个")
-                    
+
                     logger.info("[initialize_node_type_map_async] 后台初始化完成")
-                    
+
                 except Exception as e:
                     logger.error(f"[initialize_node_type_map_async] 后台初始化失败: {e}")
+                finally:
+                    # 线程结束（无论成功/失败）都复位守卫，允许下次调用重试或重新触发
+                    self._node_map_init_started = False
             
             thread = threading.Thread(target=_init_in_background, daemon=True)
             thread.start()
@@ -7520,13 +7541,16 @@ class Api:
         """
         try:
             from backend.src.utils.node_mapper import node_mapper
-            
+
+            # 缓存为空时不在本方法里同步 initialize()（会阻塞前端等待远程数据）。
+            # 改为返回当前缓存（可能是空的），并触发后台初始化；前端拿到空表也能渲染列表，
+            # 节点解析在映射表就绪后自动生效。
             if not node_mapper._plugin_info:
-                node_mapper.initialize()
-            
+                self.initialize_node_type_map_async()
+
             data = node_mapper.get_cache_data()
             return {"success": True, "data": data}
-            
+
         except Exception as e:
             logger.error(f"获取节点类型映射表失败：{e}")
             return {"success": False, "error": str(e)}
