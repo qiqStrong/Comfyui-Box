@@ -3,12 +3,12 @@
  *
  * 常驻在列表右侧，替代原先的"分析"弹窗：预览、信息编辑、统计、节点图、插件清单
  * 都在同一列里纵向排开，宽度由外层 ResizableSidebar 决定（节点图需要看细节时拉宽即可）。
- * 数据全部来自 store 里的 workflow.rawData，工作流被删除或切换筛选时由页面负责重选。
+ * store 列表项不再携带全量 rawData；面板按需懒加载详情接口补齐原始数据后才渲染统计与节点图。
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Download, Network, Star, Trash2 } from 'lucide-react'
+import { Download, Network, Star, Trash2, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { PreviewCarousel } from './PreviewCarousel'
@@ -22,7 +22,8 @@ import type {
   PluginDependency,
   PluginInstallStatus,
   Workflow,
-  WorkflowInfoUpdate
+  WorkflowInfoUpdate,
+  WorkflowJsonData
 } from '@/types/workflow'
 
 interface WorkflowDetailPanelProps {
@@ -57,6 +58,10 @@ export function WorkflowDetailPanel({
   const [pluginStatusMap, setPluginStatusMap] = useState<Record<string, PluginInstallStatus>>({})
   const [statusNonce, setStatusNonce] = useState(0)
   const [isMapLoaded, setIsMapLoaded] = useState(false)
+  // 列表接口不再返回全量 rawData，详情面板按需懒加载（仅在 store 里没有时才请求）。
+  // lazyRawData 记录了它所属的工作流 id，切换工作流后旧数据绝不会被误用。
+  const [lazyRawData, setLazyRawData] = useState<{ id: string; data: WorkflowJsonData } | null>(null)
+  const [isRawDataLoading, setIsRawDataLoading] = useState(false)
 
   // 节点类型映射是解析插件的前提；页面进入时已预热，这里只做兜底并记录就绪态
   useEffect(() => {
@@ -76,10 +81,31 @@ export function WorkflowDetailPanel({
     setSelectedPluginId(null)
   }, [workflow?.id])
 
+  // 懒加载 rawData：store 里已有（如测试替身、导入后的新工作流）则直接用，否则按需请求详情接口。
+  useEffect(() => {
+    if (!workflow || workflow.rawData) return
+    if (typeof workflowApi.getWorkflow !== 'function') return
+    let cancelled = false
+    setIsRawDataLoading(true)
+    workflowApi.getWorkflow(workflow.id)
+      .then((w) => {
+        if (!cancelled && w?.rawData) setLazyRawData({ id: workflow.id, data: w.rawData })
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setIsRawDataLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [workflow?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const effectiveRawData = workflow?.rawData ?? (lazyRawData && lazyRawData.id === workflow?.id ? lazyRawData.data : null)
+
   const stats = useMemo(() => {
-    if (!workflow?.rawData || !isMapLoaded) return null
-    return getWorkflowStats(workflow.rawData)
-  }, [workflow, isMapLoaded])
+    if (!effectiveRawData || !isMapLoaded) return null
+    return getWorkflowStats(effectiveRawData)
+  }, [effectiveRawData, isMapLoaded])
 
   const refreshPluginStatus = useCallback(() => setStatusNonce((n) => n + 1), [])
 
@@ -193,7 +219,7 @@ export function WorkflowDetailPanel({
           </div>
         </div>
 
-        {workflow.rawData ? (
+        {effectiveRawData ? (
           <>
             {stats && (
               <div className="border-b border-border-subtle p-3">
@@ -219,7 +245,7 @@ export function WorkflowDetailPanel({
                   </div>
                 ) : (
                   <WorkflowGraph
-                    data={workflow.rawData}
+                    data={effectiveRawData}
                     selectedPluginId={selectedPluginId}
                     className="size-full"
                   />
@@ -235,6 +261,11 @@ export function WorkflowDetailPanel({
               className="min-h-[220px]"
             />
           </>
+        ) : isRawDataLoading ? (
+          <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            {t('workflow.detail.loadingRawData')}
+          </div>
         ) : (
           <div className="p-3 text-sm text-muted-foreground">{t('workflow.detail.noRawData')}</div>
         )}

@@ -173,7 +173,7 @@ export const WorkflowCard = forwardRef<HTMLDivElement, WorkflowCardProps>(functi
             </div>
 
             <div className="flex gap-2">
-              {!isBatchMode && workflow.rawData && onAnalyze && (
+              {!isBatchMode && onAnalyze && (
                 <Button
                   variant="ghost"
                   size="sm"

@@ -226,34 +226,39 @@ class WorkflowController:
             self._save_metadata()
             logger.info(f"清理了 {len(to_remove)} 个无效的工作流元数据")
 
-    def get_workflows(self) -> List[Dict[str, Any]]:
+    def get_workflows(self, include_raw_data: bool = False) -> List[Dict[str, Any]]:
         """
         获取所有工作流列表
-        
+
+        Args:
+            include_raw_data: 是否在返回的字典里附带完整 rawData。
+                默认 False——列表接口只需要元数据（名称/标签/节点数等），
+                全量 JSON 会让响应体膨胀到几 MB，详情走 get_workflow(filename) 懒加载。
+
         Returns:
             工作流字典列表
         """
         if not self._ensure_initialized():
             return []
-        
+
         if not self._workflows_dir or not self._workflows_dir.exists():
             logger.warning(f"工作流目录不存在: {self._workflows_dir}")
             return []
-        
+
         self._cleanup_metadata()
         self._sync_folders_from_filesystem()
-        
+
         workflows = []
         for file_path in self._workflows_dir.glob("**/*.json"):
             if file_path.is_file():
-                workflow = self._load_workflow_file(file_path)
+                workflow = self._load_workflow_file(file_path, include_raw_data=include_raw_data)
                 if workflow:
                     workflows.append(workflow)
-        
+
         workflows.sort(key=lambda x: x.get("updatedAt", ""), reverse=True)
         return workflows
 
-    def _load_workflow_file(self, file_path: Path) -> Optional[Dict[str, Any]]:
+    def _load_workflow_file(self, file_path: Path, include_raw_data: bool = True) -> Optional[Dict[str, Any]]:
         """
         加载单个工作流文件
         
@@ -304,7 +309,7 @@ class WorkflowController:
                 self._metadata.workflows[filename] = metadata
                 self._save_metadata()
             
-            return {
+            result = {
                 "id": filename,
                 "name": metadata.name,
                 "description": metadata.description or "",
@@ -314,10 +319,12 @@ class WorkflowController:
                 "tags": metadata.tags or [],
                 "isFavorite": metadata.is_favorite,
                 "folderId": metadata.folder_id,
-                "rawData": data,
                 "createdAt": created_at,
                 "updatedAt": updated_at,
             }
+            if include_raw_data:
+                result["rawData"] = data
+            return result
         except Exception as e:
             logger.error(f"加载工作流失败: {file_path}, {e}")
             return None

@@ -119,12 +119,18 @@ export const useWorkflowStore = create<WorkflowStore>((set, get) => ({
   },
 
   refreshWorkflows: async () => {
-    set({ isLoading: true })
-    const [workflows, folders] = await Promise.all([
-      workflowApi.getWorkflows(),
-      workflowApi.getFolders()
-    ])
-    set({ workflows, folders, filterTags: extractFilterTags(workflows), isLoading: false })
+    // 仅首次加载（列表为空）时置 isLoading，后续刷新静默进行——避免每次操作都闪整页 spinner。
+    const isFirstLoad = get().workflows.length === 0
+    if (isFirstLoad) set({ isLoading: true })
+    try {
+      const [workflows, folders] = await Promise.all([
+        workflowApi.getWorkflows(),
+        workflowApi.getFolders()
+      ])
+      set({ workflows, folders, filterTags: extractFilterTags(workflows) })
+    } finally {
+      if (isFirstLoad) set({ isLoading: false })
+    }
   },
 
   toggleFavorite: async (id) => {
