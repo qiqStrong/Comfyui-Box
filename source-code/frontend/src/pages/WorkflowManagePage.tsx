@@ -441,23 +441,32 @@ function WorkflowManagePageInner() {
       </header>
 
       <main className="flex flex-1 overflow-hidden">
-        <WorkflowSidebar
+        <ResizableSidebar
+          storageKey="workflow-folder-tree"
+          defaultWidth={224}
+          minWidth={180}
+          maxWidth={520}
           className="z-10"
-          dropTargetId={dropTargetId}
-          onCreateFolder={handleCreateFolder}
-          onRenameFolder={handleRenameFolder}
-          onDeleteFolderRequest={handleDeleteFolderRequest}
-          onMoveFolder={handleMoveFolder}
-        />
+        >
+          <WorkflowSidebar
+            dropTargetId={dropTargetId}
+            onCreateFolder={handleCreateFolder}
+            onRenameFolder={handleRenameFolder}
+            onDeleteFolderRequest={handleDeleteFolderRequest}
+            onMoveFolder={handleMoveFolder}
+          />
+        </ResizableSidebar>
 
         <div 
           ref={scrollContainerRef}
           className={cn('min-w-0 flex-1 overflow-y-auto', viewMode === 'list' ? 'p-3' : 'p-6')}
           onMouseDown={handleSelectionMouseDown}
         >
-          {isLoading ? (
-            <div className="flex h-64 items-center justify-center">
-              <Loader2 className="size-8 animate-spin text-muted-foreground" />
+          {isLoading && filteredWorkflows.length === 0 ? (
+            <div className={cn('grid gap-4', viewMode === 'list' ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fit,minmax(400px,1fr))]')}>
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-[150px] animate-pulse rounded-xl border border-border-subtle bg-surface-active/60" />
+              ))}
             </div>
           ) : (
             <>

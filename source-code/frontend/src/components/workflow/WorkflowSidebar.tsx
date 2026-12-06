@@ -6,6 +6,8 @@
  *
  * 说明：工作流文件夹是真实的文件系统目录，顺序由磁盘扫描决定、无法自定义重排，
  * 因此拖拽只支持"放入某文件夹内 / 放到根级"来改变父级，不做同级上下排序。
+ *
+ * 宽度不在这里定死：外层由 ResizableSidebar 包裹，拖右缘调宽、双击复位。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -20,11 +22,14 @@ import {
   MoreVertical,
   Pencil,
   Plus,
+  Search,
   Trash2,
+  X,
   type LucideIcon
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { fuzzyMatch, toRanges } from '@/lib/fuzzyMatch'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -138,6 +143,29 @@ function MenuAction({
   )
 }
 
+/** 把模糊匹配命中的字符下标渲染成高亮片段，未命中位置保持原样 */
+function HighlightedName({ text, indices }: { text: string; indices: number[] }) {
+  if (indices.length === 0) return <>{text}</>
+
+  const parts: React.ReactNode[] = []
+  let cursor = 0
+  toRanges(indices).forEach(([start, end], rangeIndex) => {
+    if (start > cursor) parts.push(text.slice(cursor, start))
+    parts.push(
+      <mark
+        key={`mark-${rangeIndex}`}
+        className="rounded-sm bg-primary/25 px-px text-primary"
+      >
+        {text.slice(start, end + 1)}
+      </mark>
+    )
+    cursor = end + 1
+  })
+  if (cursor < text.length) parts.push(text.slice(cursor))
+
+  return <>{parts}</>
+}
+
 export function WorkflowSidebar({
   className,
   dropTargetId,
@@ -161,6 +189,7 @@ export function WorkflowSidebar({
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const totalWorkflows = workflows.length
   const favoriteCount = workflows.filter((w) => w.isFavorite).length
@@ -188,6 +217,47 @@ export function WorkflowSidebar({
   )
 
   const rootFolders = useMemo(() => childrenMap.get('') ?? [], [childrenMap])
+
+  const trimmedQuery = searchQuery.trim()
+  const isSearching = trimmedQuery.length > 0
+
+  /**
+   * 检索结果：命中项 → 高亮下标，以及"允许渲染"的目录集合。
+   * 命中项的所有祖先都要放进集合，否则父级被过滤后子级根本渲染不出来。
+   */
+  const searchResult = useMemo(() => {
+    const matches = new Map<string, number[]>()
+    if (!isSearching) return { matches, visibleIds: null as Set<string> | null }
+
+    const visibleIds = new Set<string>()
+    for (const folder of folders) {
+      const result = fuzzyMatch(trimmedQuery, folder.name)
+      if (!result.matched) continue
+
+      matches.set(folder.id, result.indices)
+      visibleIds.add(folder.id)
+
+      let ancestorId = folder.parentId ?? null
+      while (ancestorId && !visibleIds.has(ancestorId)) {
+        visibleIds.add(ancestorId)
+        ancestorId = folderById.get(ancestorId)?.parentId ?? null
+      }
+    }
+
+    return { matches, visibleIds }
+  }, [folderById, folders, isSearching, trimmedQuery])
+
+  const isFolderVisible = useCallback(
+    (id: string): boolean => !searchResult.visibleIds || searchResult.visibleIds.has(id),
+    [searchResult]
+  )
+
+  const visibleRootFolders = useMemo(
+    () => (searchResult.visibleIds
+      ? rootFolders.filter((f) => searchResult.visibleIds?.has(f.id))
+      : rootFolders),
+    [rootFolders, searchResult]
+  )
 
   const isDescendantOf = useCallback((id: string, ancestorId: string): boolean => {
     let cur = folderById.get(id)?.parentId ?? null
@@ -260,6 +330,8 @@ export function WorkflowSidebar({
 
   const startCreate = useCallback((parentId: string | null) => {
     setMenu(null)
+    // 新建输入框可能落在被检索过滤掉的层级里，先清空检索保证可见
+    setSearchQuery('')
     if (parentId) expandFolder(parentId)
     setEditing({ kind: 'create', parentId })
   }, [expandFolder])
@@ -329,9 +401,14 @@ export function WorkflowSidebar({
   )
 
   const renderFolder = (folder: WorkflowFolder, level: number) => {
-    const children = getChildren(folder.id)
+    const allChildren = getChildren(folder.id)
+    // 检索时只保留可见子级；命中项本身始终可见（祖先链已在 searchResult 里补齐）
+    const children = searchResult.visibleIds
+      ? allChildren.filter((child) => isFolderVisible(child.id))
+      : allChildren
     const hasChildren = children.length > 0
-    const isExpanded = expandedFolders.has(folder.id)
+    // 检索态强制全展开，否则命中项藏在折叠的父级里等于没搜到
+    const isExpanded = isSearching || expandedFolders.has(folder.id)
     const isSelected = selectedFolderId === folder.id && filterType === 'folder'
     const isWorkflowDropTarget = dropTargetId === folder.id
     const isFolderDropTarget = dropTarget === folder.id
@@ -339,6 +416,7 @@ export function WorkflowSidebar({
     const isRenaming = !!renameEditing
     const isCreatingHere = editing?.kind === 'create' && editing.parentId === folder.id
     const workflowCount = countWorkflowsInSubtree(folder.id)
+    const matchIndices = searchResult.matches.get(folder.id) ?? []
     const FolderIcon = isSelected ? FolderOpen : Folder
 
     return (
@@ -376,7 +454,8 @@ export function WorkflowSidebar({
           onClick={() => {
             if (isRenaming) return
             setSelectedFolderId(folder.id)
-            if (hasChildren) toggleFolder(folder.id)
+            // 检索态是全展开的，此时切换展开状态不可见，跳过避免状态与视觉不一致
+            if (hasChildren && !isSearching) toggleFolder(folder.id)
           }}
         >
           <FolderIcon className={cn(
@@ -392,7 +471,9 @@ export function WorkflowSidebar({
               className="bg-surface"
             />
           ) : (
-            <span className="flex-1 truncate">{folder.name}</span>
+            <span className="flex-1 truncate">
+              <HighlightedName text={folder.name} indices={matchIndices} />
+            </span>
           )}
           {!isRenaming && workflowCount > 0 && (
             <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[11px]">
@@ -433,8 +514,40 @@ export function WorkflowSidebar({
   const isCreatingRoot = editing?.kind === 'create' && editing.parentId === null
 
   return (
-    <aside className={cn('flex w-56 flex-col flex-shrink-0 border-r border-border-subtle bg-surface', className)}>
-      <div className="shrink-0 px-3 pb-1 pt-3">
+    <div className={cn('flex h-full w-full min-h-0 flex-col bg-surface', className)}>
+      <div className="shrink-0 space-y-1 px-3 pb-1 pt-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && searchQuery) {
+                e.stopPropagation()
+                setSearchQuery('')
+              }
+            }}
+            placeholder={t('workflow.sidebar.searchPlaceholder')}
+            aria-label={t('workflow.sidebar.searchPlaceholder')}
+            className="h-7 rounded-md px-7 text-xs shadow-none"
+          />
+          {searchQuery && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('workflow.sidebar.clearSearch')}
+              onClick={() => setSearchQuery('')}
+              className={cn(
+                'absolute right-1 top-1/2 size-5 -translate-y-1/2 rounded-sm',
+                'text-muted-foreground hover:bg-surface-hover hover:text-foreground'
+              )}
+            >
+              <X className="size-3" />
+            </Button>
+          )}
+        </div>
+
         {isCreatingRoot ? (
           renderCreateInput(0)
         ) : (
@@ -450,7 +563,7 @@ export function WorkflowSidebar({
         )}
       </div>
 
-      <ScrollArea className="flex-1 px-3 pb-3">
+      <ScrollArea className="min-h-0 flex-1 px-3 pb-3">
         <div className="flex flex-col gap-0.5">
           <div
             data-folder-id="all"
@@ -497,7 +610,13 @@ export function WorkflowSidebar({
 
           <div className="mx-3 my-2 h-px bg-border/50" />
 
-          {rootFolders.map((folder) => renderFolder(folder, 0))}
+          {visibleRootFolders.map((folder) => renderFolder(folder, 0))}
+
+          {isSearching && visibleRootFolders.length === 0 && (
+            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+              {t('workflow.sidebar.noMatch', { query: trimmedQuery })}
+            </p>
+          )}
         </div>
       </ScrollArea>
 
@@ -545,6 +664,6 @@ export function WorkflowSidebar({
         </div>,
         document.body
       )}
-    </aside>
+    </div>
   )
 }
