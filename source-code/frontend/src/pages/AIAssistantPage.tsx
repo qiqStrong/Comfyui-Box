@@ -24,7 +24,6 @@ import { PromptManagementDialog } from '@/components/ai/PromptManagementDialog'
 import { SearchSettings } from '@/components/ai/SearchSettings'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ScopeBadge } from '@/components/common/ScopeBadge'
-import { ResizableSidebar } from '@/components/common/ResizableSidebar'
 import { Button } from '@/components/ui/Button'
 import { MessageSquare, Settings, Globe, Bot } from 'lucide-react'
 import { useTopicStore } from '@/stores/useTopicStore'
@@ -126,10 +125,8 @@ export default function AIAssistantPage() {
         {/* 多轮对话选项卡 */}
         <TabsContent value="chat" className="m-0 flex min-h-0 flex-1 bg-background">
           <div className="flex min-h-0 flex-1">
-            {/* 左侧边栏：话题列表（可拖右缘调宽） */}
-            <ResizableSidebar storageKey="ai-topic-list" defaultWidth={256} minWidth={200} maxWidth={480}>
-              <TopicList />
-            </ResizableSidebar>
+            {/* 左侧边栏：话题列表（宽度/检索/滚动都由 TopicList 内部的 SidebarShell 负责） */}
+            <TopicList />
             
             {/* 右侧主区域：消息列表和输入框 */}
             <div className="flex min-h-0 flex-1 flex-col bg-background">

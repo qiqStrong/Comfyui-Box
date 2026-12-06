@@ -21,7 +21,6 @@ import {
 } from '@/components/prompt'
 import type { PromptPanelMode } from '@/components/prompt/PromptDetailPanel'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { ResizableSidebar } from '@/components/common/ResizableSidebar'
 import { Button } from '@/components/ui/Button'
 import type { PromptGridRef } from '@/components/prompt/PromptGrid'
 import { cn } from '@/lib/utils'
@@ -480,23 +479,16 @@ export default function PromptManagePage() {
         </header>
 
         <main className="flex min-h-0 flex-1 overflow-hidden">
-          <ResizableSidebar
-            storageKey="prompt-category-tree"
-            defaultWidth={208}
-            minWidth={180}
-            maxWidth={520}
-          >
-            <PromptCategoryTree
-              categories={categories}
-              selectedCategoryId={selectedCategoryId}
-              onSelectCategory={setSelectedCategoryId}
-              onCreateCategory={handleCreateCategory}
-              onRenameCategory={handleRenameCategory}
-              onDeleteCategory={handleDeleteCategoryRequest}
-              onCreatePromptInCategory={handleCreatePromptInCategory}
-              onMoveCategory={handleMoveCategory}
-            />
-          </ResizableSidebar>
+          <PromptCategoryTree
+            categories={categories}
+            selectedCategoryId={selectedCategoryId}
+            onSelectCategory={setSelectedCategoryId}
+            onCreateCategory={handleCreateCategory}
+            onRenameCategory={handleRenameCategory}
+            onDeleteCategory={handleDeleteCategoryRequest}
+            onCreatePromptInCategory={handleCreatePromptInCategory}
+            onMoveCategory={handleMoveCategory}
+          />
 
           <section
             className={cn(

@@ -27,8 +27,8 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { ResizableSidebar } from '@/components/common/ResizableSidebar'
+import { SidebarShell, type SidebarFilter, type SidebarShellHandle } from '@/components/common/SidebarShell'
+import { HighlightedText } from '@/components/common/HighlightedText'
 import { useAssetStore } from '@/stores/useAssetStore'
 import { useAssetDragContext } from './AssetDragContext'
 import type { AssetCategory } from '@/mocks/asset'
@@ -192,9 +192,21 @@ export function AssetCategoryTree({
     [childrenMap]
   )
 
+  const shellRef = useRef<SidebarShellHandle>(null)
+
   const rootCategories = useMemo(
     () => (childrenMap.get('') ?? []).filter((c) => c.id !== 'all' && c.id !== 'favorites'),
     [childrenMap]
+  )
+
+  // 资产分类是"扁平列表 + parentId"结构，不是嵌套 children，直接用 parentId 映射
+  const filterNodes = useMemo(
+    () => categories.map((category) => ({
+      id: category.id,
+      name: category.name,
+      parentId: category.parentId ?? null
+    })),
+    [categories]
   )
 
   const isDescendantOf = useCallback((id: string, ancestorId: string): boolean => {
@@ -276,6 +288,8 @@ export function AssetCategoryTree({
 
   const startCreate = useCallback((parentId: string | null) => {
     setMenu(null)
+    // 新建输入框可能落在被检索过滤掉的层级里，先清空检索保证可见
+    shellRef.current?.clearSearch()
     if (parentId) expandFolder(parentId)
     setEditing({ kind: 'create', parentId })
   }, [expandFolder])
@@ -346,10 +360,15 @@ export function AssetCategoryTree({
     </div>
   )
 
-  const renderCategory = (category: AssetCategory, level: number) => {
-    const children = getChildren(category.id)
+  const renderCategory = (category: AssetCategory, level: number, filter: SidebarFilter) => {
+    const allChildren = getChildren(category.id)
+    // 检索时只保留可见子级；命中项的祖先链已在 SidebarShell 里补齐
+    const children = filter.isFiltering
+      ? allChildren.filter((child) => filter.isVisible(child.id))
+      : allChildren
     const hasChildren = children.length > 0
-    const isExpanded = expandedFolders.has(category.id)
+    // 检索态强制全展开，否则命中项藏在折叠的父级里等于没搜到
+    const isExpanded = filter.isFiltering || expandedFolders.has(category.id)
     const isSelected = selectedCategoryId === category.id
     const isAssetDropTarget = assetDropTargetId === category.id
     const isFolderDropTarget = folderDropTarget === category.id
@@ -357,6 +376,7 @@ export function AssetCategoryTree({
     const isRenaming = !!renameEditing
     const isCreatingHere = editing?.kind === 'create' && editing.parentId === category.id
     const assetCount = countAssetsInSubtree(category.id)
+    const matchIndices = filter.matchIndices(category.id)
     const CategoryIcon = isSelected ? FolderOpen : Folder
 
     return (
@@ -411,7 +431,10 @@ export function AssetCategoryTree({
             />
           ) : (
             <span className="flex-1 truncate">
-              {category.isSystem ? t(`asset.category.${category.id}`) : category.name}
+              <HighlightedText
+                text={category.isSystem ? t(`asset.category.${category.id}`) : category.name}
+                indices={matchIndices}
+              />
             </span>
           )}
           {!isRenaming && assetCount > 0 && (
@@ -442,7 +465,7 @@ export function AssetCategoryTree({
 
         {(hasChildren || isCreatingHere) && isExpanded && (
           <div className="ml-3 border-l border-border-subtle pl-0.5">
-            {children.map((child) => renderCategory(child, level + 1))}
+            {children.map((child) => renderCategory(child, level + 1, filter))}
             {isCreatingHere && renderCreateInput(level + 1)}
           </div>
         )}
@@ -453,9 +476,18 @@ export function AssetCategoryTree({
   const isCreatingRoot = editing?.kind === 'create' && editing.parentId === null
 
   return (
-    <ResizableSidebar storageKey="asset-category-tree" className={className}>
-      <div className="shrink-0 px-3 pb-1 pt-3">
-        {isCreatingRoot ? (
+    <SidebarShell
+      storageKey="asset-category-tree"
+      defaultWidth={224}
+      minWidth={180}
+      maxWidth={520}
+      className={className}
+      searchPlaceholder={t('asset.category.searchPlaceholder')}
+      clearSearchLabel={t('asset.category.clearSearch')}
+      noMatchText={(query) => t('asset.category.noMatch', { query })}
+      nodes={filterNodes}
+      header={
+        isCreatingRoot ? (
           renderCreateInput(0)
         ) : (
           <Button
@@ -467,10 +499,11 @@ export function AssetCategoryTree({
             <Plus className="size-3.5" />
             {t('asset.category.newRoot')}
           </Button>
-        )}
-      </div>
-
-      <ScrollArea className="min-h-0 flex-1 px-3 pb-3">
+        )
+      }
+    >
+      {(filter) => (
+        <>
         <div className="flex flex-col gap-0.5">
           <div
             data-category-id="all"
@@ -536,11 +569,12 @@ export function AssetCategoryTree({
 
           <div className="mx-3 my-2 h-px bg-border/50" />
 
-          {rootCategories.map((category) => renderCategory(category, 0))}
+          {rootCategories
+            .filter((category) => filter.isVisible(category.id))
+            .map((category) => renderCategory(category, 0, filter))}
         </div>
-      </ScrollArea>
 
-      {menu && createPortal(
+        {menu && createPortal(
         <div
           data-category-menu
           className="fixed z-[9999] min-w-[150px] rounded-lg border border-border bg-background p-1 shadow-lg"
@@ -590,9 +624,11 @@ export function AssetCategoryTree({
               />
             </>
           )}
-        </div>,
-        document.body
+          </div>,
+          document.body
+        )}
+        </>
       )}
-    </ResizableSidebar>
+    </SidebarShell>
   )
 }

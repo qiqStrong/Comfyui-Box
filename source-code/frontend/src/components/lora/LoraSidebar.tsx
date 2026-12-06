@@ -3,11 +3,13 @@
  */
 
 import { useTranslation } from 'react-i18next'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { cn } from '@/lib/utils'
 import { Folder, FolderOpen, Layers, Package, Loader2, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { HighlightedText } from '@/components/common/HighlightedText'
+import { SidebarShell, type SidebarFilter } from '@/components/common/SidebarShell'
+import { flattenTree } from '@/lib/treeFilter'
 import { bridgeService, type LoraFolderNode } from '@/services/bridge'
 
 interface LoraSidebarProps {
@@ -26,6 +28,7 @@ function FolderItem({
   onToggle,
   onSelect,
   dropTargetFolderId,
+  filter,
 }: {
   node: LoraFolderNode
   level?: number
@@ -34,9 +37,14 @@ function FolderItem({
   onToggle: (id: string) => void
   onSelect: (id: string | null) => void
   dropTargetFolderId?: string | null
+  filter: SidebarFilter
 }) {
-  const hasChildren = node.children && node.children.length > 0
-  const isExpanded = expandedFolders.has(node.id)
+  const children = filter.isFiltering
+    ? (node.children ?? []).filter((child) => filter.isVisible(child.id))
+    : node.children ?? []
+  const hasChildren = children.length > 0
+  // 检索态强制全展开，否则命中项藏在折叠的父级里等于没搜到
+  const isExpanded = filter.isFiltering || expandedFolders.has(node.id)
   const isSelected = selectedFolder === node.id
   const isDropTarget = dropTargetFolderId === node.id
   
@@ -66,12 +74,14 @@ function FolderItem({
           'size-4 flex-shrink-0',
           isSelected ? 'text-primary' : 'text-muted-foreground'
         )} />
-        <span className="truncate">{node.name}</span>
+        <span className="flex-1 truncate">
+          <HighlightedText text={node.name} indices={filter.matchIndices(node.id)} />
+        </span>
       </div>
 
       {hasChildren && isExpanded && (
         <div className="ml-3 border-l border-border-subtle pl-0.5">
-          {node.children!.map((child) => (
+          {children.map((child) => (
             <FolderItem
               key={child.id}
               node={child}
@@ -81,6 +91,7 @@ function FolderItem({
               onToggle={onToggle}
               onSelect={onSelect}
               dropTargetFolderId={dropTargetFolderId}
+              filter={filter}
             />
           ))}
         </div>
@@ -116,6 +127,8 @@ export function LoraSidebar({ selectedFolder, onSelectFolder, refreshKey, dropTa
     }
   }
 
+  const filterNodes = useMemo(() => flattenTree(folders), [folders])
+
   const handleToggle = (id: string) => {
     setExpandedFolders((prev) => {
       const next = new Set(prev)
@@ -129,8 +142,27 @@ export function LoraSidebar({ selectedFolder, onSelectFolder, refreshKey, dropTa
   }
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-border-subtle bg-surface">
-      <ScrollArea className="flex-1 p-3">
+    <SidebarShell
+      storageKey="lora-folder-tree"
+      defaultWidth={224}
+      minWidth={180}
+      maxWidth={480}
+      searchPlaceholder={t('lora.sidebar.searchPlaceholder')}
+      clearSearchLabel={t('lora.sidebar.clearSearch')}
+      noMatchText={(query) => t('lora.sidebar.noMatch', { query })}
+      nodes={filterNodes}
+      footer={
+        <Button
+          variant="ghost"
+          className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
+          onClick={onOpenFolderManage}
+        >
+          <Settings className="size-4" />
+          {t('lora.sidebar.manageFolders')}
+        </Button>
+      }
+    >
+      {(filter) => (
         <div className="flex flex-col gap-0.5">
           <div
             className={cn(
@@ -173,31 +205,23 @@ export function LoraSidebar({ selectedFolder, onSelectFolder, refreshKey, dropTa
               {t('lora.sidebar.noFolders')}
             </div>
           ) : (
-            folders.map((folder) => (
-              <FolderItem
-                key={folder.id}
-                node={folder}
-                selectedFolder={selectedFolder}
-                expandedFolders={expandedFolders}
-                onToggle={handleToggle}
-                onSelect={onSelectFolder}
-                dropTargetFolderId={dropTargetFolderId}
-              />
-            ))
+            folders
+              .filter((folder) => filter.isVisible(folder.id))
+              .map((folder) => (
+                <FolderItem
+                  key={folder.id}
+                  node={folder}
+                  selectedFolder={selectedFolder}
+                  expandedFolders={expandedFolders}
+                  onToggle={handleToggle}
+                  onSelect={onSelectFolder}
+                  dropTargetFolderId={dropTargetFolderId}
+                  filter={filter}
+                />
+              ))
           )}
         </div>
-      </ScrollArea>
-
-      <div className="shrink-0 border-t border-border-subtle p-3">
-        <Button
-          variant="ghost"
-          className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
-          onClick={onOpenFolderManage}
-        >
-          <Settings className="size-4" />
-          {t('lora.sidebar.manageFolders')}
-        </Button>
-      </div>
-    </aside>
+      )}
+    </SidebarShell>
   )
 }

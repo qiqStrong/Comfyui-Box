@@ -3457,7 +3457,10 @@
     "sidebar": {
       "modelDirectory": "Model Directory",
       "noFolders": "No folders",
-      "manageFolders": "Manage Categories"
+      "manageFolders": "Manage Categories",
+      "searchPlaceholder": "Fuzzy search folders...",
+      "clearSearch": "Clear search",
+      "noMatch": "No folder matches \"{{query}}\""
     },
     "settings": {
       "loraPath": "LoRA Model Folder Path",
@@ -4127,6 +4130,9 @@
       "localLibrary": "Local Library",
       "referenceLibrary": "Reference Library",
       "namePlaceholder": "Category name",
+      "searchPlaceholder": "Fuzzy search categories...",
+      "clearSearch": "Clear search",
+      "noMatch": "No category matches \"{{query}}\"",
       "actions": "Category actions",
       "newRoot": "New category",
       "newChild": "New subcategory",

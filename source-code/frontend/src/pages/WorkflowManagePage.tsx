@@ -441,21 +441,14 @@ function WorkflowManagePageInner() {
       </header>
 
       <main className="flex flex-1 overflow-hidden">
-        <ResizableSidebar
-          storageKey="workflow-folder-tree"
-          defaultWidth={224}
-          minWidth={180}
-          maxWidth={520}
+        <WorkflowSidebar
           className="z-10"
-        >
-          <WorkflowSidebar
-            dropTargetId={dropTargetId}
-            onCreateFolder={handleCreateFolder}
-            onRenameFolder={handleRenameFolder}
-            onDeleteFolderRequest={handleDeleteFolderRequest}
-            onMoveFolder={handleMoveFolder}
-          />
-        </ResizableSidebar>
+          dropTargetId={dropTargetId}
+          onCreateFolder={handleCreateFolder}
+          onRenameFolder={handleRenameFolder}
+          onDeleteFolderRequest={handleDeleteFolderRequest}
+          onMoveFolder={handleMoveFolder}
+        />
 
         <div 
           ref={scrollContainerRef}

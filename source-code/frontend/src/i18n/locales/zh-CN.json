@@ -3995,7 +3995,10 @@
     "sidebar": {
       "modelDirectory": "模型目录",
       "noFolders": "暂无文件夹",
-      "manageFolders": "管理分类目录"
+      "manageFolders": "管理分类目录",
+      "searchPlaceholder": "模糊搜索文件夹...",
+      "clearSearch": "清空搜索",
+      "noMatch": "没有匹配「{{query}}」的文件夹"
     },
     "folderManage": {
       "title": "管理文件夹",
@@ -4718,6 +4721,9 @@
       "localLibrary": "本地生成库",
       "referenceLibrary": "参考资产库",
       "namePlaceholder": "输入分类名称",
+      "searchPlaceholder": "模糊搜索分类...",
+      "clearSearch": "清空搜索",
+      "noMatch": "没有匹配「{{query}}」的分类",
       "actions": "分类操作",
       "newRoot": "新建分类",
       "newChild": "新建子分类",

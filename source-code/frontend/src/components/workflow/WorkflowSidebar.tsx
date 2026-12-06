@@ -27,12 +27,10 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { filterTreeByFuzzy } from '@/lib/treeFilter'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { HighlightedText } from '@/components/common/HighlightedText'
-import { SidebarSearchInput } from '@/components/common/SidebarSearchInput'
+import { SidebarShell, type SidebarFilter, type SidebarShellHandle } from '@/components/common/SidebarShell'
 import { useWorkflowStore } from '@/stores/useWorkflowStore'
 import type { WorkflowFolder } from '@/types/workflow'
 
@@ -166,7 +164,7 @@ export function WorkflowSidebar({
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
+  const shellRef = useRef<SidebarShellHandle>(null)
 
   const totalWorkflows = workflows.length
   const favoriteCount = workflows.filter((w) => w.isFavorite).length
@@ -195,31 +193,14 @@ export function WorkflowSidebar({
 
   const rootFolders = useMemo(() => childrenMap.get('') ?? [], [childrenMap])
 
-  const trimmedQuery = searchQuery.trim()
-  const isSearching = trimmedQuery.length > 0
-
-  const searchResult = useMemo(
-    () => filterTreeByFuzzy(
+  const filterNodes = useMemo(
+    () =>
       folders.map((folder) => ({
         id: folder.id,
         name: folder.name,
         parentId: folder.parentId ?? null
       })),
-      trimmedQuery
-    ),
-    [folders, trimmedQuery]
-  )
-
-  const isFolderVisible = useCallback(
-    (id: string): boolean => !searchResult.visibleIds || searchResult.visibleIds.has(id),
-    [searchResult]
-  )
-
-  const visibleRootFolders = useMemo(
-    () => (searchResult.visibleIds
-      ? rootFolders.filter((f) => searchResult.visibleIds?.has(f.id))
-      : rootFolders),
-    [rootFolders, searchResult]
+    [folders]
   )
 
   const isDescendantOf = useCallback((id: string, ancestorId: string): boolean => {
@@ -294,7 +275,7 @@ export function WorkflowSidebar({
   const startCreate = useCallback((parentId: string | null) => {
     setMenu(null)
     // 新建输入框可能落在被检索过滤掉的层级里，先清空检索保证可见
-    setSearchQuery('')
+    shellRef.current?.clearSearch()
     if (parentId) expandFolder(parentId)
     setEditing({ kind: 'create', parentId })
   }, [expandFolder])
@@ -363,15 +344,15 @@ export function WorkflowSidebar({
     </div>
   )
 
-  const renderFolder = (folder: WorkflowFolder, level: number) => {
+  const renderFolder = (folder: WorkflowFolder, level: number, filter: SidebarFilter) => {
     const allChildren = getChildren(folder.id)
-    // 检索时只保留可见子级；命中项本身始终可见（祖先链已在 searchResult 里补齐）
-    const children = searchResult.visibleIds
-      ? allChildren.filter((child) => isFolderVisible(child.id))
+    // 检索时只保留可见子级；命中项本身始终可见（祖先链已在 SidebarShell 里补齐）
+    const children = filter.isFiltering
+      ? allChildren.filter((child) => filter.isVisible(child.id))
       : allChildren
     const hasChildren = children.length > 0
     // 检索态强制全展开，否则命中项藏在折叠的父级里等于没搜到
-    const isExpanded = isSearching || expandedFolders.has(folder.id)
+    const isExpanded = filter.isFiltering || expandedFolders.has(folder.id)
     const isSelected = selectedFolderId === folder.id && filterType === 'folder'
     const isWorkflowDropTarget = dropTargetId === folder.id
     const isFolderDropTarget = dropTarget === folder.id
@@ -379,7 +360,7 @@ export function WorkflowSidebar({
     const isRenaming = !!renameEditing
     const isCreatingHere = editing?.kind === 'create' && editing.parentId === folder.id
     const workflowCount = countWorkflowsInSubtree(folder.id)
-    const matchIndices = searchResult.matches.get(folder.id) ?? []
+    const matchIndices = filter.matchIndices(folder.id)
     const FolderIcon = isSelected ? FolderOpen : Folder
 
     return (
@@ -418,7 +399,7 @@ export function WorkflowSidebar({
             if (isRenaming) return
             setSelectedFolderId(folder.id)
             // 检索态是全展开的，此时切换展开状态不可见，跳过避免状态与视觉不一致
-            if (hasChildren && !isSearching) toggleFolder(folder.id)
+            if (hasChildren && !filter.isFiltering) toggleFolder(folder.id)
           }}
         >
           <FolderIcon className={cn(
@@ -466,7 +447,7 @@ export function WorkflowSidebar({
 
         {(hasChildren || isCreatingHere) && isExpanded && (
           <div className="ml-3 border-l border-border-subtle pl-0.5">
-            {children.map((child) => renderFolder(child, level + 1))}
+            {children.map((child) => renderFolder(child, level + 1, filter))}
             {isCreatingHere && renderCreateInput(level + 1)}
           </div>
         )}
@@ -477,16 +458,19 @@ export function WorkflowSidebar({
   const isCreatingRoot = editing?.kind === 'create' && editing.parentId === null
 
   return (
-    <div className={cn('flex h-full w-full min-h-0 flex-col bg-surface', className)}>
-      <div className="shrink-0 space-y-1 px-3 pb-1 pt-3">
-        <SidebarSearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder={t('workflow.sidebar.searchPlaceholder')}
-          clearLabel={t('workflow.sidebar.clearSearch')}
-        />
-
-        {isCreatingRoot ? (
+    <SidebarShell
+      ref={shellRef}
+      storageKey="workflow-folder-tree"
+      defaultWidth={224}
+      minWidth={180}
+      maxWidth={520}
+      className={className}
+      searchPlaceholder={t('workflow.sidebar.searchPlaceholder')}
+      clearSearchLabel={t('workflow.sidebar.clearSearch')}
+      noMatchText={(query) => t('workflow.sidebar.noMatch', { query })}
+      nodes={filterNodes}
+      header={
+        isCreatingRoot ? (
           renderCreateInput(0)
         ) : (
           <Button
@@ -498,10 +482,11 @@ export function WorkflowSidebar({
             <Plus className="size-3.5" />
             {t('workflow.folder.newRoot')}
           </Button>
-        )}
-      </div>
-
-      <ScrollArea className="min-h-0 flex-1 px-3 pb-3">
+        )
+      }
+    >
+      {(filter) => (
+        <>
         <div className="flex flex-col gap-0.5">
           <div
             data-folder-id="all"
@@ -548,60 +533,57 @@ export function WorkflowSidebar({
 
           <div className="mx-3 my-2 h-px bg-border/50" />
 
-          {visibleRootFolders.map((folder) => renderFolder(folder, 0))}
-
-          {isSearching && visibleRootFolders.length === 0 && (
-            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-              {t('workflow.sidebar.noMatch', { query: trimmedQuery })}
-            </p>
-          )}
+          {rootFolders
+            .filter((folder) => filter.isVisible(folder.id))
+            .map((folder) => renderFolder(folder, 0, filter))}
         </div>
-      </ScrollArea>
 
-      {menu && createPortal(
-        <div
-          data-folder-menu
-          className="fixed z-[9999] min-w-[150px] rounded-lg border border-border bg-background p-1 shadow-lg"
-          style={{
-            left: Math.min(menu.x, window.innerWidth - 180),
-            top: Math.min(menu.y, window.innerHeight - 200)
-          }}
-        >
-          <MenuAction
-            icon={FolderPlus}
-            label={t('workflow.folder.newChild')}
-            onClick={() => startCreate(menu.folder.id)}
-          />
-          <MenuAction
-            icon={Pencil}
-            label={t('workflow.folder.rename')}
-            onClick={() => startRename(menu.folder.id, menu.folder.name)}
-          />
-          {menu.folder.parentId && (
+        {menu && createPortal(
+          <div
+            data-folder-menu
+            className="fixed z-[9999] min-w-[150px] rounded-lg border border-border bg-background p-1 shadow-lg"
+            style={{
+              left: Math.min(menu.x, window.innerWidth - 180),
+              top: Math.min(menu.y, window.innerHeight - 200)
+            }}
+          >
             <MenuAction
-              icon={CornerUpLeft}
-              label={t('workflow.folder.moveToRoot')}
+              icon={FolderPlus}
+              label={t('workflow.folder.newChild')}
+              onClick={() => startCreate(menu.folder.id)}
+            />
+            <MenuAction
+              icon={Pencil}
+              label={t('workflow.folder.rename')}
+              onClick={() => startRename(menu.folder.id, menu.folder.name)}
+            />
+            {menu.folder.parentId && (
+              <MenuAction
+                icon={CornerUpLeft}
+                label={t('workflow.folder.moveToRoot')}
+                onClick={() => {
+                  const id = menu.folder.id
+                  setMenu(null)
+                  onMoveFolder(id, null)
+                }}
+              />
+            )}
+            <div className="my-1 h-px bg-border/50" />
+            <MenuAction
+              icon={Trash2}
+              label={t('workflow.folder.delete')}
+              destructive
               onClick={() => {
-                const id = menu.folder.id
+                const { id, name } = menu.folder
                 setMenu(null)
-                onMoveFolder(id, null)
+                onDeleteFolderRequest(id, name, countWorkflowsInSubtree(id) > 0)
               }}
             />
-          )}
-          <div className="my-1 h-px bg-border/50" />
-          <MenuAction
-            icon={Trash2}
-            label={t('workflow.folder.delete')}
-            destructive
-            onClick={() => {
-              const { id, name } = menu.folder
-              setMenu(null)
-              onDeleteFolderRequest(id, name, countWorkflowsInSubtree(id) > 0)
-            }}
-          />
-        </div>,
-        document.body
+          </div>,
+          document.body
+        )}
+        </>
       )}
-    </div>
+    </SidebarShell>
   )
 }

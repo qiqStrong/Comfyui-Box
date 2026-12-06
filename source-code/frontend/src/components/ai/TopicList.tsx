@@ -17,10 +17,8 @@ import { useTopicStore } from '@/stores/useTopicStore'
 import { useAIStore } from '@/stores/useAIStore'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { HighlightedText } from '@/components/common/HighlightedText'
-import { SidebarSearchInput } from '@/components/common/SidebarSearchInput'
-import { filterTreeByFuzzy } from '@/lib/treeFilter'
+import { SidebarShell } from '@/components/common/SidebarShell'
 import { Plus, Trash2, MessageSquare, Upload, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ExportDialog } from './ExportDialog'
@@ -48,25 +46,10 @@ export const TopicList: React.FC = () => {
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
 
-  // 话题检索
-  const [searchQuery, setSearchQuery] = useState('')
-  const trimmedQuery = searchQuery.trim()
-
-  const searchResult = useMemo(
-    () =>
-      filterTreeByFuzzy(
-        topics.map((topic) => ({ id: topic.id, name: topic.name, parentId: null })),
-        trimmedQuery
-      ),
-    [topics, trimmedQuery]
-  )
-
-  const visibleTopics = useMemo(
-    () =>
-      searchResult.visibleIds
-        ? topics.filter((topic) => searchResult.visibleIds?.has(topic.id))
-        : topics,
-    [topics, searchResult]
+  // 检索交给 SidebarShell，这里只需要把话题摊平成过滤节点
+  const filterNodes = useMemo(
+    () => topics.map((topic) => ({ id: topic.id, name: topic.name, parentId: null })),
+    [topics]
   )
   
   // 导出对话框状态
@@ -235,9 +218,22 @@ export const TopicList: React.FC = () => {
   }
   
   return (
-    <div className="flex size-full min-h-0 flex-col">
-      {/* 头部：新建话题按钮 + 话题检索 */}
-      <div className="space-y-1.5 border-b border-border p-3">
+    <>
+    <SidebarShell
+      storageKey="ai-topic-list"
+      defaultWidth={256}
+      minWidth={200}
+      maxWidth={480}
+      searchPlaceholder={t("ai.searchTopics")}
+      clearSearchLabel={t("ai.clearTopicSearch")}
+      noMatchText={(query) => t("ai.noTopicMatch", { query })}
+      footer={
+        <p className="text-center text-xs text-muted-foreground">
+          {t("ai.doubleClickToRename")}
+        </p>
+      }
+      nodes={filterNodes}
+      header={
         <Button
           onClick={handleCreateTopic}
           disabled={isLoading}
@@ -247,16 +243,9 @@ export const TopicList: React.FC = () => {
           <Plus className="mr-2 size-4" />
           {t("ai.createTopic")}
         </Button>
-        <SidebarSearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder={t("ai.searchTopics")}
-          clearLabel={t("ai.clearTopicSearch")}
-        />
-      </div>
-      
-      {/* 话题列表 */}
-      <ScrollArea className="min-h-0 flex-1">
+      }
+    >
+      {(filter) => (
         <div className="space-y-1 p-2">
           {topics.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground">
@@ -264,12 +253,10 @@ export const TopicList: React.FC = () => {
               <p className="text-sm">{t("ai.noTopics")}</p>
               <p className="mt-1 text-xs">{t("ai.clickToCreateTopic")}</p>
             </div>
-          ) : visibleTopics.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-              {t("ai.noTopicMatch", { query: trimmedQuery })}
-            </p>
           ) : (
-            visibleTopics.map((topic) => (
+            topics
+              .filter((topic) => filter.isVisible(topic.id))
+              .map((topic) => (
               <div
                 key={topic.id}
                 data-topic-id={topic.id}
@@ -306,7 +293,7 @@ export const TopicList: React.FC = () => {
                     )}>
                       <HighlightedText
                         text={topic.name}
-                        indices={searchResult.matches.get(topic.id) ?? []}
+                        indices={filter.matchIndices(topic.id)}
                       />
                     </p>
                     {topic.message_count !== undefined && (
@@ -363,34 +350,27 @@ export const TopicList: React.FC = () => {
             ))
           )}
         </div>
-      </ScrollArea>
-      
-      {/* 底部提示 */}
-      <div className="border-t border-border p-2">
-        <p className="text-center text-xs text-muted-foreground">
-          {t("ai.doubleClickToRename")}
-        </p>
-      </div>
-      
-      {/* 导出对话框 */}
-      {exportingTopicId && (
-        <ExportDialog
-          open={showExportDialog}
-          onOpenChange={setShowExportDialog}
-          topicId={exportingTopicId}
-          topicName={topics.find(t => t.id === exportingTopicId)?.name || ''}
-        />
       )}
-      
-      {/* 删除确认对话框 */}
-      {deletingTopicId && (
-        <DeleteTopicDialog
-          open={showDeleteDialog}
-          onOpenChange={setShowDeleteDialog}
-          onConfirm={handleConfirmDelete}
-          topicName={topics.find(t => t.id === deletingTopicId)?.name || '此话题'}
-        />
-      )}
-    </div>
-  )
+    </SidebarShell>
+
+    {/* 底部提示走 shell 的 footer，对话框挂在 shell 外层避免被滚动容器裁切 */}
+    {exportingTopicId && (
+      <ExportDialog
+        open={showExportDialog}
+        onOpenChange={setShowExportDialog}
+        topicId={exportingTopicId}
+        topicName={topics.find((topic) => topic.id === exportingTopicId)?.name || ''}
+      />
+    )}
+
+    {deletingTopicId && (
+      <DeleteTopicDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onConfirm={handleConfirmDelete}
+        topicName={topics.find((topic) => topic.id === deletingTopicId)?.name || ''}
+      />
+    )}
+  </>
+)
 }
