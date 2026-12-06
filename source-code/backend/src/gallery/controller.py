@@ -1231,9 +1231,11 @@ class GalleryController:
                 '.jpg': 'image/jpeg',
                 '.jpeg': 'image/jpeg',
                 '.webp': 'image/webp',
-                '.gif': 'image/gif'
+                '.gif': 'image/gif',
+                '.mp4': 'video/mp4',
+                '.webm': 'video/webm'
             }
-            mimetype = mimetype_map.get(ext, 'image/jpeg')
+            mimetype = mimetype_map.get(ext, 'application/octet-stream')
 
             return send_file(str(file_path), mimetype=mimetype)
         except Exception as e:

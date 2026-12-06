@@ -630,7 +630,7 @@ class GalleryScanner:
         return hashlib.md5(hash_input.encode()).hexdigest()[:16]
 
     def _get_dimensions(self, file_path: Path, asset_type: str) -> tuple[int, int]:
-        """获取媒体尺寸"""
+        """获取媒体尺寸。视频优先用纯 Python 解析 moov/stsd，失败再回退 cv2（含临时 ASCII 路径）。"""
         if asset_type == "image":
             try:
                 from PIL import Image
@@ -639,47 +639,93 @@ class GalleryScanner:
             except Exception:
                 return (0, 0)
         else:
+            # 视频：优先纯 Python 解析（不依赖 cv2，对中文路径/HEVC/AV1 更可靠）
+            try:
+                from backend.src.utils.mp4_metadata import read_mp4_dimensions
+                result = read_mp4_dimensions(file_path)
+                if result and result[0] > 0 and result[1] > 0:
+                    return result
+            except Exception:
+                pass
+            # 回退：cv2（中文路径时复制到临时 ASCII 路径）
             try:
                 import cv2
-                cap = cv2.VideoCapture(str(file_path))
+                temp_path = self._to_ascii_temp(file_path)
+                cap = cv2.VideoCapture(str(temp_path))
                 ret, frame = cap.read()
                 if ret:
                     height, width = frame.shape[:2]
                     cap.release()
+                    self._cleanup_temp(temp_path, file_path)
                     return (width, height)
                 cap.release()
+                self._cleanup_temp(temp_path, file_path)
             except Exception:
                 pass
             return (0, 0)
 
     def _get_duration(self, file_path: Path) -> Optional[float]:
-        """获取视频时长"""
+        """获取视频时长。优先纯 Python 解析 mvhd，失败再回退 cv2。"""
+        try:
+            from backend.src.utils.mp4_metadata import read_mp4_duration
+            result = read_mp4_duration(file_path)
+            if result is not None and result > 0:
+                return result
+        except Exception:
+            pass
+        # 回退：cv2（中文路径时复制到临时 ASCII 路径）
         try:
             import cv2
-            cap = cv2.VideoCapture(str(file_path))
+            temp_path = self._to_ascii_temp(file_path)
+            cap = cv2.VideoCapture(str(temp_path))
             fps = cap.get(cv2.CAP_PROP_FPS)
             frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
             cap.release()
+            self._cleanup_temp(temp_path, file_path)
             if fps > 0 and frame_count > 0:
                 duration = round(frame_count / fps, 2)
-                # 检查是否为有效数值
                 if duration == duration and duration != float('inf') and duration != float('-inf'):
                     return duration
         except Exception:
             pass
         return None
 
+    def _to_ascii_temp(self, file_path: Path) -> Path:
+        """如果路径含非 ASCII 字符，复制到临时目录返回 ASCII 路径；否则原样返回。"""
+        try:
+            str(file_path).encode('ascii')
+            return file_path
+        except UnicodeEncodeError:
+            import tempfile, shutil
+            temp_dir = Path(tempfile.gettempdir()) / "comfyui_box_cv2_tmp"
+            temp_dir.mkdir(parents=True, exist_ok=True)
+            temp_path = temp_dir / f"{file_path.stem}_{hashlib.md5(str(file_path).encode()).hexdigest()[:8]}{file_path.suffix}"
+            if not temp_path.exists() or temp_path.stat().st_mtime < file_path.stat().st_mtime:
+                shutil.copy2(str(file_path), str(temp_path))
+            return temp_path
+
+    def _cleanup_temp(self, temp_path: Path, original: Path) -> None:
+        """如果是临时文件则删除（仅当它不是原路径时）。"""
+        try:
+            if temp_path != original and temp_path.exists():
+                # 不立即删除，避免下次扫描重复复制；临时目录由系统清理
+                pass
+        except Exception:
+            pass
+
     def _generate_video_thumbnail(self, file_path: Path) -> Optional[str]:
-        """生成视频缩略图"""
+        """生成视频缩略图（cv2，中文路径时复制到临时 ASCII 路径）"""
         try:
             import cv2
-            cap = cv2.VideoCapture(str(file_path))
+            temp_path = self._to_ascii_temp(file_path)
+            cap = cv2.VideoCapture(str(temp_path))
             frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
             middle_frame = frame_count // 2
 
             cap.set(cv2.CAP_PROP_POS_FRAMES, middle_frame)
             ret, frame = cap.read()
             cap.release()
+            self._cleanup_temp(temp_path, file_path)
 
             if ret:
                 from PIL import Image

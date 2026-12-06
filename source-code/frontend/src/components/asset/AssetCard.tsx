@@ -44,6 +44,8 @@ const AssetCardInner = forwardRef<HTMLDivElement, AssetCardProps>(
     const [isLocalDragging, setIsLocalDragging] = useState(false)
     const [isPushing, setIsPushing] = useState(false)
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+    const [isHovered, setIsHovered] = useState(false)
+    const videoRef = useRef<HTMLVideoElement>(null)
 
     const dragContext = useAssetDragContext()
     const isGlobalDragging = dragContext?.isDragging ?? false
@@ -224,6 +226,19 @@ const AssetCardInner = forwardRef<HTMLDivElement, AssetCardProps>(
 
     const isVisualDragging = isLocalDragging && isGlobalDragging
     const isGrid = variant === 'grid'
+    const isVideo = asset.type === 'video'
+
+    // 视频悬停时自动播放，离开时暂停并重置到首帧
+    useEffect(() => {
+      if (!isVideo || !videoRef.current) return
+      const video = videoRef.current
+      if (isHovered) {
+        video.play().catch(() => {})
+      } else {
+        video.pause()
+        try { video.currentTime = 0 } catch { /* ignore */ }
+      }
+    }, [isHovered, isVideo])
 
     return (
       <>
@@ -245,25 +260,45 @@ const AssetCardInner = forwardRef<HTMLDivElement, AssetCardProps>(
         onContextMenu={(e) => onContextMenu?.(e, asset)}
         onClick={handleClick}
         onMouseDown={handleMouseDown}
+        onMouseEnter={() => isVideo && setIsHovered(true)}
+        onMouseLeave={() => isVideo && setIsHovered(false)}
       >
         <div
           className={cn('relative w-full', isGrid && 'min-h-0 flex-1')}
-          style={isGrid ? undefined : { paddingBottom: `${(asset.height / asset.width) * 100}%` }}
+          style={isGrid ? undefined : { paddingBottom: `${asset.width > 0 && asset.height > 0 ? (asset.height / asset.width) * 100 : 56.25}%` }}
         >
-          {!isLoaded && (
+          {!isLoaded && !isVideo && (
             <div className="absolute inset-0 animate-pulse bg-surface-active" />
           )}
-          <img
-            src={asset.thumbnail}
-            alt={asset.filename}
-            loading="lazy"
-            onLoad={() => setIsLoaded(true)}
-            className={cn(
-              'absolute inset-0 size-full object-cover transition-opacity duration-300',
-              isLoaded ? 'opacity-100' : 'opacity-0',
-              isBlurred && 'scale-[1.15] blur-lg'
-            )}
-          />
+          {isVideo ? (
+            <video
+              ref={videoRef}
+              src={asset.url}
+              poster={asset.thumbnail || undefined}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              onLoadedData={() => setIsLoaded(true)}
+              className={cn(
+                'absolute inset-0 size-full object-cover transition-opacity duration-300',
+                isLoaded ? 'opacity-100' : 'opacity-0',
+                isBlurred && 'scale-[1.15] blur-lg'
+              )}
+            />
+          ) : (
+            <img
+              src={asset.thumbnail}
+              alt={asset.filename}
+              loading="lazy"
+              onLoad={() => setIsLoaded(true)}
+              className={cn(
+                'absolute inset-0 size-full object-cover transition-opacity duration-300',
+                isLoaded ? 'opacity-100' : 'opacity-0',
+                isBlurred && 'scale-[1.15] blur-lg'
+              )}
+            />
+          )}
 
           {showBlurToggle && (
             <Button

@@ -79,12 +79,15 @@ export const AssetMasonryGrid = forwardRef<AssetMasonryGridRef, AssetMasonryGrid
       const columnHeights: number[] = Array(safeColumnCount).fill(0)
       
       for (const asset of filteredAssets) {
-        if (!asset || !asset.width || !asset.height) continue
+        if (!asset) continue
+        // 视频资产即使尺寸未知也要显示（用默认 16:9 比例），避免空卡片消失
+        const w = asset.width > 0 ? asset.width : 1
+        const h = asset.height > 0 ? asset.height : (asset.type === 'video' ? 0.5625 : 1)
         
         const minHeightIndex = columnHeights.indexOf(Math.min(...columnHeights))
         if (minHeightIndex >= 0 && result[minHeightIndex]) {
           result[minHeightIndex].push(asset)
-          columnHeights[minHeightIndex] += asset.height / asset.width
+          columnHeights[minHeightIndex] += h / w
         }
       }
       
