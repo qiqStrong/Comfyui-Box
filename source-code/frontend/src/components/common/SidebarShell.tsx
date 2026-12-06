@@ -50,6 +50,8 @@ interface SidebarShellProps {
   clearSearchLabel: string
   /** 检索无结果时追加在列表下方的提示文案 */
   noMatchText?: (query: string) => string
+  /** 侧栏标题，渲染在检索框上方 */
+  title?: ReactNode
   /** 检索框下方的固定内容（新建按钮等） */
   header?: ReactNode
   /** 列表底部的固定内容（如"管理文件夹"） */
@@ -68,6 +70,7 @@ export const SidebarShell = forwardRef<SidebarShellHandle, SidebarShellProps>(fu
   searchPlaceholder,
   clearSearchLabel,
   noMatchText,
+  title,
   header,
   footer,
   nodes,
@@ -104,6 +107,9 @@ export const SidebarShell = forwardRef<SidebarShellHandle, SidebarShellProps>(fu
     >
       <div className="flex size-full min-h-0 flex-col bg-surface">
         <div className="shrink-0 space-y-1 px-3 pb-1 pt-3">
+          {title && (
+            <h3 className="px-1 text-sm font-semibold text-content-primary">{title}</h3>
+          )}
           <SidebarSearchInput
             value={searchQuery}
             onChange={setSearchQuery}

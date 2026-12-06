@@ -365,7 +365,7 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
       </div>
 
       {/* 冲突列表 */}
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-3 p-4">
           {sortedAndFilteredConflicts.length > 0 ? (
             sortedAndFilteredConflicts.map(conflict => (

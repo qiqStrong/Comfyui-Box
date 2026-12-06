@@ -214,7 +214,7 @@ export const DependencyTree: React.FC<DependencyTreeProps> = ({
       </div>
 
       {/* 树形列表 */}
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="p-2">
           {filteredNodes.length > 0 ? (
             filteredNodes.map(node => renderNode(node, 0))
