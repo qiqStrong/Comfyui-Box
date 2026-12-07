@@ -1,8 +1,8 @@
 {
   "version": "v1.0.8",
-  "published_at": "2026-12-07T06:26:26Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.7/Comfyui-Box-v1.0.7-win64.zip",
-  "file_size": 155667419,
-  "file_hash": "127a9f825d8b658b48dab039b502045df95e55c5bb589dbe14ec90c07b781abf",
-  "release_notes": "## V1.0.7\n\n### 主要变更\n\n- **启动参数修正**：环境设置里的「禁用内存卸载」不再生成 `--gpu-only`，改为 `--highvram`\n- **启动前置校验**：端口被占用、模型路径 YAML 缺失时，启动前就给出可读报错，不再只出现在 ComfyUI 自己的日志里\n- **极客模式端口**：支持 `--port=8190` 写法（此前只认 `--port 8190`，端口会静默回落 8188）\n- **环境变量优先级**：自定义的 `CUDA_VISIBLE_DEVICES` / `HIP_VISIBLE_DEVICES` 等不再被「计算设备」选择静默覆盖\n- **标准模式**：不再生成 ComfyUI 并不存在的 `--normalvram`\n- **预览尺寸**：预览方式为 auto 时，修改预览尺寸不再静默失效\n- **错误提示**：启动失败的具体原因不再被前端吞成通用提示\n- **Bridge 插件**：部署失败从 WARNING 升为 ERROR，并说明会影响实时预览与保存到资产库\n\n### 为什么改 gpuOnly\n\n`--gpu-only` 会让 ComfyUI 的 `model_management.intermediate_device()` 返回计算设备，\n所有节点间传递的中间张量因此留在 cuda 上。第三方节点里 `tensor.numpy()` 这类默认张量\n在 CPU 的写法会直接抛 `TypeError`（ComfyUI-VideoHelperSuite 的音频封装就踩了这个坑）。\n\n改用 `--highvram`：它与 `--gpu-only` 在 vram_state 上同属 HIGH_VRAM（模型用完不卸载），\n但不改变 `intermediate_device()` 的返回值，中间张量仍回 CPU，兼容性回到第三方节点假设的环境。\n\n### 构建信息\n\n- exe: Comfyui-Box.exe (14.42 MB)\n- 发布包: Comfyui-Box-v1.0.7-win64.zip (148.46 MB)\n\n### 升级提示\n\n已有环境配置无需重配。`gpuOnly` 字段原样保留，启动时自动映射为 `--highvram`。\n"
+  "published_at": "2026-12-07T06:41:27Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.8/Comfyui-Box-v1.0.8-win64.zip",
+  "file_size": 155669287,
+  "file_hash": "e09bbba26b18ca6dde808651d0d9b415d7c69f796c8da5f4300a45c0119775ac",
+  "release_notes": "## V1.0.8\n\n### 重要修复\n\n**更新功能实际不可用（严重）**\n\n点击「检查更新」→ 点「取消」→ 再次点击检查更新，弹框不再出现，但界面上仍显示「有新版本」角标。用户被卡在一个看得见却点不开的提示里，只能重启应用才能重新更新。\n\n原因有两处叠加：\n1. 自动弹框的守卫是一个布尔值，置位后永不复位，把手动点击也一起挡掉了\n2. 取消后定时轮询（10 分钟）会重新点亮角标，而弹框已被守卫拦死\n\n修复后：\n- 守卫改为记录「已自动弹过哪个版本」，每个新版本仍自动提示一次\n- 手动点击检查更新直接弹框，不再受自动弹框守卫影响\n- 同一版本被重复发现时不再重置「已查看」状态，角标不会周期性复活\n\n### 其他\n\n- 显存策略「模型常驻显存」映射到 `--highvram`（此前误用 `--gpu-only`，会把节点间中间张量留在显存，导致 VHS 等第三方节点 `tensor.numpy()` 崩溃）\n- 启动 ComfyUI 增加端口占用预检、extra_model_paths YAML 存在性校验、自定义环境变量优先级修正\n- 极客模式 `--port=N` 写法不再被忽略\n\n### 安装\n\n下载 `Comfyui-Box-v1.0.8-win64.zip`，解压覆盖到现有安装目录。请先退出 Comfyui-Box 主程序。\n"
 }
