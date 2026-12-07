@@ -12,8 +12,10 @@
 
 import importlib.util
 import sys
+import threading
 import types
 import zipfile
+from collections import deque
 from pathlib import Path
 
 import pytest
@@ -261,7 +263,21 @@ def _make_controller(dev_token=None, **update_info):
         "latest_version": "v9.9.9",
         **update_info,
     }
-    controller._download_progress = {"downloaded": 0, "total": 0, "percentage": 0}
+    # 这里绕过 __init__，下载状态机的字段要手工补齐，
+    # 否则 download_update / start_background_download 会 AttributeError
+    controller._progress_lock = threading.Lock()
+    controller._download_state = "idle"
+    controller._download_error = None
+    controller._download_result = None
+    controller._download_thread = None
+    controller._speed_samples = deque()
+    controller._download_progress = {
+        "downloaded": 0,
+        "total": 0,
+        "percentage": 0,
+        "speed_bps": 0,
+        "eta_seconds": None,
+    }
     controller._window = None
     return controller
 

@@ -17,6 +17,10 @@ export const REQUIRED_API_METHODS: string[] = [
   'get_module_config',
   'get_environments',
   'get_comfyui_status',
+  // 后台下载更新的入口。漏带这两个方法时更新会静默失败，
+  // 所以在启动校验里点名，让打包问题尽早暴露。
+  'start_background_download',
+  'get_download_status',
 ]
 
 /**

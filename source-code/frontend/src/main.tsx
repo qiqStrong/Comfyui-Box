@@ -18,6 +18,7 @@ import { useAppVersion } from './hooks/useAppVersion'
 import { useChangelogStore } from './stores/useChangelogStore'
 import { useWarningStore } from './stores/useWarningStore'
 import { ChangelogDialog } from './components/about/ChangelogDialog'
+import { UpdateDownloadIndicator } from './components/about/UpdateDownloadIndicator'
 import { fetchReleases } from './api/githubApi'
 import { GlobalTextSelectionButton } from './components/common/GlobalTextSelectionButton'
 import { SystemProxyDetectedDialog } from './components/common/SystemProxyDetectedDialog'
@@ -423,6 +424,7 @@ function AppInitializer() {
       />
       <GlobalTextSelectionButton />
       <OnboardingDialog />
+      <UpdateDownloadIndicator />
     </>
   )
 }

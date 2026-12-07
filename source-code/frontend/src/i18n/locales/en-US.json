@@ -3190,7 +3190,20 @@
     "noReleaseNotes": "No release notes available",
     "viewOnGitHub": "View on GitHub",
     "closeWarningTitle": "Download In Progress",
-    "closeWarningDescription": "Update is being downloaded. You can re-download after closing, but current progress will be lost. Are you sure?"
+    "closeWarningDescription": "Update is being downloaded. You can re-download after closing, but current progress will be lost. Are you sure?",
+    "backgroundDownloading": "Downloading update in background",
+    "backgroundReady": "Update ready to install",
+    "backgroundFailed": "Update download failed",
+    "remainingTime": "{eta} left",
+    "canUseWhileDownloading": "You can keep using the app",
+    "cancelDownload": "Cancel download",
+    "hidePanel": "Hide progress panel",
+    "autoRestartIn": "Restarting to install in {seconds}s",
+    "autoRestartPaused": "ComfyUI is running, auto-restart paused",
+    "restartNow": "Restart and update",
+    "later": "Later",
+    "backgroundStarted": "Background download started",
+    "backgroundStartedDesc": "You can keep using the app, progress is shown at the bottom right"
   },
   "dependency": {
     "title": "Dependency Management",

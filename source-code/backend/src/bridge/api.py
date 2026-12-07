@@ -327,6 +327,37 @@ class Api:
         """
         return self._update_controller.download_update()
     
+    def start_background_download(self) -> Dict:
+        """
+        启动后台下载更新包，立即返回
+        
+        Returns:
+            {
+                "success": bool,
+                "state": str,
+                "error": str  # 可选
+            }
+        """
+        return self._update_controller.start_background_download()
+    
+    def get_download_status(self) -> Dict:
+        """
+        获取后台下载状态（供前端轮询）
+        
+        Returns:
+            {
+                "success": bool,
+                "state": str,
+                "downloaded": int,
+                "total": int,
+                "percentage": int,
+                "speed_bps": int,
+                "eta_seconds": int | None,
+                "error": str | None
+            }
+        """
+        return self._update_controller.get_download_status()
+    
     def get_download_progress(self) -> Dict:
         """
         获取下载进度

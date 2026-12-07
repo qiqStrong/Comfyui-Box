@@ -8,6 +8,8 @@ import re
 import sys
 import subprocess
 import threading
+import time
+from collections import deque
 from typing import Dict, Optional, Callable
 from pathlib import Path
 
@@ -16,6 +18,17 @@ from .update_downloader import UpdateDownloader
 from backend.src.utils.logger import app_logger as logger
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+# 下载状态机。前端按这个状态决定展示「下载中 / 已就绪 / 失败」，
+# 所以取值必须稳定，不要随意增删。
+DOWNLOAD_STATE_IDLE = "idle"
+DOWNLOAD_STATE_DOWNLOADING = "downloading"
+DOWNLOAD_STATE_READY = "ready"
+DOWNLOAD_STATE_ERROR = "error"
+DOWNLOAD_STATE_CANCELLED = "cancelled"
+
+# 速度采样窗口（秒）。太短会剧烈抖动，太长会让「刚提速」显示不出来
+_SPEED_WINDOW_SECONDS = 3.0
 
 
 def _is_valid_sha256(value) -> bool:
@@ -35,8 +48,17 @@ class UpdateController:
         self._download_progress: Dict = {
             "downloaded": 0,
             "total": 0,
-            "percentage": 0
+            "percentage": 0,
+            "speed_bps": 0,
+            "eta_seconds": None,
         }
+        # 后台下载状态：下载线程会写、桥接层会读，必须加锁
+        self._progress_lock = threading.Lock()
+        self._download_state: str = DOWNLOAD_STATE_IDLE
+        self._download_error: Optional[str] = None
+        self._download_result: Optional[Dict] = None
+        self._download_thread: Optional[threading.Thread] = None
+        self._speed_samples: deque = deque()
         self._window = None
     
     def set_window(self, window):
@@ -152,10 +174,10 @@ class UpdateController:
                 "error": f"检查本地更新失败: {str(e)}"
             }
     
-    def download_update(self) -> Dict:
+    def _run_download(self) -> Dict:
         """
-        下载更新包
-        
+        执行下载（同步）。由 download_update / start_background_download 决定跑在哪个线程。
+
         Returns:
             {
                 "success": bool,
@@ -216,26 +238,14 @@ class UpdateController:
         else:
             logger.info("[UpdateController] 未检测到 dev Token")
         
-        def progress_callback(downloaded: int, total: int):
-            self._download_progress = {
-                "downloaded": downloaded,
-                "total": total,
-                "percentage": int(downloaded / total * 100) if total > 0 else 0
-            }
-            
-            if self._window:
-                try:
-                    self._window.evaluate_js(
-                        f"window.__updateProgress && window.__updateProgress({downloaded}, {total})"
-                    )
-                except Exception as e:
-                    logger.debug(f"[UpdateController] 进度回调失败: {e}")
-        
+        # 进度只写内存状态，由前端轮询 get_download_status 读取。
+        # 不再用 evaluate_js 从下载线程推 JS：跨线程操作 WebView2 既可能阻塞也可能崩，
+        # 而轮询天然没有这个问题。
         result = self._downloader.download(
             download_url, 
             file_size=file_size,
             file_hash=file_hash,
-            progress_callback=progress_callback,
+            progress_callback=self._record_progress,
             dev_token=dev_token,
             asset_id=asset_id,
             repo_owner=repo_owner,
@@ -245,6 +255,174 @@ class UpdateController:
         
         return result
     
+    def _reset_progress(self) -> None:
+        """重置下载进度与速度采样"""
+        with self._progress_lock:
+            self._download_progress = {
+                "downloaded": 0,
+                "total": 0,
+                "percentage": 0,
+                "speed_bps": 0,
+                "eta_seconds": None,
+            }
+            self._speed_samples.clear()
+    
+    def _record_progress(self, downloaded: int, total: int) -> None:
+        """
+        记录下载进度并估算速度。
+        
+        速度取最近 _SPEED_WINDOW_SECONDS 秒的采样，而不是整个下载过程的平均值——
+        平均值会让「中途提速」在界面上完全看不出来。
+        """
+        now = time.monotonic()
+        with self._progress_lock:
+            self._speed_samples.append((now, downloaded))
+            while (
+                len(self._speed_samples) > 2
+                and now - self._speed_samples[0][0] > _SPEED_WINDOW_SECONDS
+            ):
+                self._speed_samples.popleft()
+            
+            speed_bps = 0.0
+            first_ts, first_bytes = self._speed_samples[0]
+            last_ts, last_bytes = self._speed_samples[-1]
+            elapsed = last_ts - first_ts
+            if elapsed > 0.2:
+                speed_bps = max(0.0, (last_bytes - first_bytes) / elapsed)
+            
+            eta_seconds = None
+            if speed_bps > 0 and total > downloaded:
+                eta_seconds = int((total - downloaded) / speed_bps)
+            
+            self._download_progress = {
+                "downloaded": downloaded,
+                "total": total,
+                "percentage": int(downloaded / total * 100) if total > 0 else 0,
+                "speed_bps": int(speed_bps),
+                "eta_seconds": eta_seconds,
+            }
+    
+    def _mark_progress_complete(self) -> None:
+        """
+        把进度补满。
+        
+        命中本地已存在的完整包时不会走下载循环，进度会一直是 0，
+        前端看到的就是「已就绪但 0%」。
+        """
+        with self._progress_lock:
+            total = self._download_progress.get("total") or 0
+        if total <= 0 and self._update_info:
+            total = int(self._update_info.get("file_size") or 0)
+        if total > 0:
+            self._record_progress(total, total)
+    
+    def _set_state(self, state: str, error: Optional[str] = None) -> None:
+        """更新下载状态"""
+        with self._progress_lock:
+            self._download_state = state
+            self._download_error = error
+    
+    def _finish_download(self, result: Dict) -> Dict:
+        """根据下载结果收敛状态机"""
+        self._download_result = result
+        if result.get("success"):
+            self._mark_progress_complete()
+            self._set_state(DOWNLOAD_STATE_READY)
+        elif result.get("error") == "下载已取消":
+            self._set_state(DOWNLOAD_STATE_CANCELLED, result.get("error"))
+        else:
+            self._set_state(DOWNLOAD_STATE_ERROR, result.get("error") or "下载失败")
+        return result
+    
+    def download_update(self) -> Dict:
+        """
+        同步下载更新包（阻塞）。
+        
+        保留给需要等结果的调用方。界面走 start_background_download，
+        否则 148MB 的包会把桥接调用占住好几分钟。
+        """
+        self._reset_progress()
+        self._set_state(DOWNLOAD_STATE_DOWNLOADING)
+        return self._finish_download(self._run_download())
+    
+    def start_background_download(self) -> Dict:
+        """
+        启动后台下载并立即返回。
+        
+        Returns:
+            {
+                "success": bool,     # 是否成功「启动」
+                "state": str,        # 启动后的状态
+                "error": str         # 可选
+            }
+        """
+        if self._download_thread and self._download_thread.is_alive():
+            return {
+                "success": False,
+                "state": self._download_state,
+                "error": "已有下载任务在进行中"
+            }
+        
+        if not self._update_info:
+            return {
+                "success": False,
+                "state": DOWNLOAD_STATE_IDLE,
+                "error": "没有可用的更新信息，请先检查更新"
+            }
+        
+        self._reset_progress()
+        self._download_result = None
+        self._set_state(DOWNLOAD_STATE_DOWNLOADING)
+        
+        def worker():
+            try:
+                self._finish_download(self._run_download())
+            except Exception as e:
+                # 后台线程里的异常没人接，必须自己兜住，否则状态会永远停在 downloading
+                logger.error(f"[UpdateController] 后台下载异常: {e}")
+                self._finish_download({"success": False, "error": f"下载失败: {e}"})
+        
+        self._download_thread = threading.Thread(
+            target=worker, daemon=True, name="update-background-download"
+        )
+        self._download_thread.start()
+        logger.info("[UpdateController] 后台下载已启动")
+        
+        return {"success": True, "state": DOWNLOAD_STATE_DOWNLOADING}
+    
+    def get_download_status(self) -> Dict:
+        """
+        获取后台下载状态（供前端轮询）
+        
+        Returns:
+            {
+                "success": bool,
+                "state": "idle" | "downloading" | "ready" | "error" | "cancelled",
+                "downloaded": int,
+                "total": int,
+                "percentage": int,
+                "speed_bps": int,
+                "eta_seconds": int | None,
+                "error": str | None,
+                "zip_path": str,
+                "from_local": bool,
+                "resumed": bool
+            }
+        """
+        with self._progress_lock:
+            status = dict(self._download_progress)
+            status["state"] = self._download_state
+            status["error"] = self._download_error
+            result = self._download_result or {}
+        
+        status.update({
+            "success": True,
+            "zip_path": result.get("zip_path", ""),
+            "from_local": bool(result.get("from_local")),
+            "resumed": bool(result.get("resumed")),
+        })
+        return status
+    
     def get_download_progress(self) -> Dict:
         """
         获取下载进度
@@ -253,10 +431,13 @@ class UpdateController:
             {
                 "downloaded": int,
                 "total": int,
-                "percentage": int
+                "percentage": int,
+                "speed_bps": int,
+                "eta_seconds": int | None
             }
         """
-        return self._download_progress
+        with self._progress_lock:
+            return dict(self._download_progress)
     
     def apply_update(self) -> Dict:
         """
@@ -269,6 +450,13 @@ class UpdateController:
             }
         """
         zip_path = self._downloader.downloaded_path
+        
+        if self._download_thread and self._download_thread.is_alive():
+            logger.warning("[UpdateController] 下载线程仍在运行，拒绝应用更新")
+            return {
+                "success": False,
+                "message": "更新包还在下载中，请等待下载完成"
+            }
         
         if not zip_path or not os.path.exists(zip_path):
             logger.error("[UpdateController] 更新包不存在")

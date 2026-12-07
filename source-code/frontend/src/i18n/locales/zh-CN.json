@@ -3293,7 +3293,20 @@
     "noReleaseNotes": "暂无更新说明",
     "viewOnGitHub": "前往 GitHub 查看",
     "closeWarningTitle": "下载进行中",
-    "closeWarningDescription": "正在下载更新，关闭后可重新下载，但当前下载进度将丢失。是否确认关闭？"
+    "closeWarningDescription": "正在下载更新，关闭后可重新下载，但当前下载进度将丢失。是否确认关闭？",
+    "backgroundDownloading": "正在后台下载更新",
+    "backgroundReady": "更新已就绪",
+    "backgroundFailed": "更新包下载失败",
+    "remainingTime": "剩余 {eta}",
+    "canUseWhileDownloading": "可继续使用软件",
+    "cancelDownload": "取消下载",
+    "hidePanel": "隐藏进度面板",
+    "autoRestartIn": "{seconds} 秒后自动重启安装",
+    "autoRestartPaused": "ComfyUI 正在运行，已暂停自动重启",
+    "restartNow": "立即重启更新",
+    "later": "稍后",
+    "backgroundStarted": "已开始后台下载",
+    "backgroundStartedDesc": "可以继续使用软件，进度见右下角"
   },
   "dependency": {
     "title": "依赖管理",

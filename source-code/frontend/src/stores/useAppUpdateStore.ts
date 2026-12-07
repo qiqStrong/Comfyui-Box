@@ -40,12 +40,63 @@ interface AppUpdateStore {
   lastCheckTime: string | null
   hasViewed: boolean
   localFileInfo: LocalFileInfo | null
-  
+
+  // 后台下载状态。下载过程不再挂在某个弹框的 Promise 上，
+  // 而是由这里统一持有，供根层的进度条组件渲染。
+  downloadState: UpdateDownloadState
+  downloadProgress: DownloadProgress
+  downloadError: string | null
+  isDownloadPanelDismissed: boolean
+
   setHasUpdate: (hasUpdate: boolean, updateInfo?: UpdateInfo | null) => void
   setChecking: (isChecking: boolean) => void
   markAsViewed: () => void
   setLocalFileInfo: (info: LocalFileInfo | null) => void
+  setDownloadStatus: (status: DownloadStatusPayload) => void
+  dismissDownloadPanel: () => void
+  resetDownload: () => void
   reset: () => void
+}
+
+export type UpdateDownloadState = 'idle' | 'downloading' | 'ready' | 'error' | 'cancelled'
+
+export interface DownloadProgress {
+  downloaded: number
+  total: number
+  percentage: number
+  speedBps: number
+  etaSeconds: number | null
+}
+
+export interface DownloadStatusPayload {
+  state?: string
+  downloaded?: number
+  total?: number
+  percentage?: number
+  speed_bps?: number
+  eta_seconds?: number | null
+  error?: string | null
+}
+
+const EMPTY_PROGRESS: DownloadProgress = {
+  downloaded: 0,
+  total: 0,
+  percentage: 0,
+  speedBps: 0,
+  etaSeconds: null
+}
+
+/** 后端状态字符串收敛到联合类型，未知值一律当 idle，避免界面渲染出空白 */
+function normalizeDownloadState(state: string | undefined): UpdateDownloadState {
+  switch (state) {
+    case 'downloading':
+    case 'ready':
+    case 'error':
+    case 'cancelled':
+      return state
+    default:
+      return 'idle'
+  }
 }
 
 const isDev = import.meta.env.DEV
@@ -75,6 +126,10 @@ export const useAppUpdateStore = create<AppUpdateStore>((set) => ({
   lastCheckTime: isDev ? new Date().toISOString() : null,
   hasViewed: false,
   localFileInfo: isDev ? DEV_LOCAL_FILE_INFO : null,
+  downloadState: 'idle',
+  downloadProgress: { ...EMPTY_PROGRESS },
+  downloadError: null,
+  isDownloadPanelDismissed: false,
   
   setHasUpdate: (hasUpdate: boolean, updateInfo?: UpdateInfo | null) => {
     set((state) => {
@@ -104,7 +159,45 @@ export const useAppUpdateStore = create<AppUpdateStore>((set) => ({
   setLocalFileInfo: (info: LocalFileInfo | null) => {
     set({ localFileInfo: info })
   },
-  
+
+  setDownloadStatus: (status: DownloadStatusPayload) => {
+    set((state) => {
+      const nextState = normalizeDownloadState(status.state)
+      // 状态变成 downloading 时自动把「已关闭面板」复位，
+      // 否则用户上次关掉面板后，这次下载就再也看不到进度了
+      const shouldReopen = nextState === 'downloading' && state.downloadState !== 'downloading'
+
+      return {
+        downloadState: nextState,
+        downloadProgress: {
+          downloaded: status.downloaded ?? state.downloadProgress.downloaded,
+          total: status.total ?? state.downloadProgress.total,
+          percentage: status.percentage ?? state.downloadProgress.percentage,
+          speedBps: status.speed_bps ?? state.downloadProgress.speedBps,
+          etaSeconds:
+            status.eta_seconds === undefined
+              ? state.downloadProgress.etaSeconds
+              : status.eta_seconds
+        },
+        downloadError: status.error ?? null,
+        isDownloadPanelDismissed: shouldReopen ? false : state.isDownloadPanelDismissed
+      }
+    })
+  },
+
+  dismissDownloadPanel: () => {
+    set({ isDownloadPanelDismissed: true })
+  },
+
+  resetDownload: () => {
+    set({
+      downloadState: 'idle',
+      downloadProgress: { ...EMPTY_PROGRESS },
+      downloadError: null,
+      isDownloadPanelDismissed: false
+    })
+  },
+
   reset: () => {
     set({
       hasUpdate: false,
@@ -112,7 +205,11 @@ export const useAppUpdateStore = create<AppUpdateStore>((set) => ({
       isChecking: false,
       lastCheckTime: null,
       hasViewed: false,
-      localFileInfo: null
+      localFileInfo: null,
+      downloadState: 'idle',
+      downloadProgress: { ...EMPTY_PROGRESS },
+      downloadError: null,
+      isDownloadPanelDismissed: false
     })
   }
 }))
