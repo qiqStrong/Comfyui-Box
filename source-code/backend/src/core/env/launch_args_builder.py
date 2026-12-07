@@ -171,14 +171,11 @@ class LaunchArgsBuilder:
         is_cpu_mode = device == "cpu"
         is_nvidia = device.startswith(("gpu:", "nvidia:"))
         is_intel = device.startswith(("intel:", "intel-arc:"))
-        is_amd = device.startswith("amd:")
+        # AMD 走 HIP 环境变量（HIP_VISIBLE_DEVICES），ComfyUI 没有对应命令行参数
         
         if is_cpu_mode:
             args.append("--cpu")
             return
-        
-        if is_amd:
-            pass
 
         if is_intel:
             index = device.split(":")[1] if ":" in device else "0"
@@ -190,16 +187,17 @@ class LaunchArgsBuilder:
             args.extend(["--cuda-device", str(int(index))])
         
         if config.use_gpu_only:
+            # --gpu-only 与 --lowvram/--highvram/--novram 互斥，显式优先级：gpu-only 胜出
             args.append("--gpu-only")
-        else:
-            if config.vram_mode == "auto" or config.vram_mode == "normal":
-                pass
-            elif config.vram_mode == "low":
-                args.append("--lowvram")
-            elif config.vram_mode == "high":
-                args.append("--highvram")
-            elif config.vram_mode == "no":
-                args.append("--novram")
+        elif config.vram_mode == "low":
+            args.append("--lowvram")
+        elif config.vram_mode == "high":
+            args.append("--highvram")
+        elif config.vram_mode == "no":
+            args.append("--novram")
+        elif config.vram_mode == "normal":
+            # 之前 "normal" 与 "auto" 都不传参数，导致界面上的"标准模式"实际无效
+            args.append("--normalvram")
         
         if config.reserve_vram > 0:
             args.extend(["--reserve-vram", str(config.reserve_vram)])
@@ -351,7 +349,9 @@ class LaunchArgsBuilder:
         elif config.preview_method not in ("auto", ""):
             args.extend(["--preview-method", config.preview_method])
 
-        if config.preview_size != 512 and config.preview_method not in ("auto", ""):
+        # 预览尺寸与预览方式相互独立：auto 方式下 ComfyUI 会自行挑选实现，
+        # 尺寸依然生效。之前要求 preview_method 非 auto 才传，导致改尺寸静默失效。
+        if config.preview_size != 512:
             args.extend(["--preview-size", str(config.preview_size)])
         
         if config.disable_all_custom_nodes:

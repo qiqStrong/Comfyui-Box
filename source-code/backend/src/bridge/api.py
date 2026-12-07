@@ -2983,7 +2983,15 @@ class Api:
                     '--extra-model-paths-config' in str(a) for a in args
                 )
                 if not has_extra_model_paths:
-                    args.extend(["--extra-model-paths-config", "extra_model_paths.yaml"])
+                    # YAML 是保存环境时生成的，可能被用户手动删掉。
+                    # 缺失时先尝试重新生成，避免 ComfyUI 因文件不存在直接退出。
+                    if self._ensure_extra_model_paths_yaml(env_id, comfyui_path):
+                        args.extend(["--extra-model-paths-config", "extra_model_paths.yaml"])
+                    else:
+                        logger.warning(
+                            f'[start_comfyui] 环境 {env_id} 配置了模型路径但 YAML 无法生成，'
+                            f'本次启动跳过 --extra-model-paths-config'
+                        )
             
             logger.debug(f'[start_comfyui] 启动参数: {args}')
             
@@ -3162,6 +3170,41 @@ class Api:
         from ..core.env.launch_args_builder import LaunchArgsBuilder
         builder = LaunchArgsBuilder()
         return builder.build_args_from_dict(acceleration_config)
+
+    def _ensure_extra_model_paths_yaml(self, env_id, comfyui_path):
+        """
+        确保 ComfyUI 根目录下存在 extra_model_paths.yaml
+
+        文件已存在时直接返回；缺失时按当前环境配置重新生成一份。
+        生成失败不抛异常，由调用方决定降级策略。
+
+        Args:
+            env_id: 环境 ID
+            comfyui_path: ComfyUI 根目录
+
+        Returns:
+            bool: 文件是否可用
+        """
+        try:
+            from pathlib import Path
+            yaml_path = Path(comfyui_path) / "extra_model_paths.yaml"
+            if yaml_path.exists():
+                return True
+
+            from ..core.env.model_path_manager import ModelPathManager
+            manager = ModelPathManager(self._environment_controller.manager)
+            result = manager.generate_yaml(env_id)
+            if not result.get("success"):
+                logger.warning(
+                    f'[start_comfyui] 重新生成 extra_model_paths.yaml 失败: '
+                    f'{result.get("error_message", "未知错误")}'
+                )
+                return False
+
+            return yaml_path.exists()
+        except Exception as e:
+            logger.warning(f'[start_comfyui] 校验 extra_model_paths.yaml 异常: {e}')
+            return False
     
     # ========== 系统监控 API ==========
     

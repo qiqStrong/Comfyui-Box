@@ -81,7 +81,7 @@ export function VRAMStrategySection({ config, currentEnvId, onConfigChange }: VR
     },
     {
       mode: t('env.acceleration.vram.help.normalMode'),
-      param: '',
+      param: '--normalvram',
       description: t('env.acceleration.vram.help.normalDesc'),
       usage: t('env.acceleration.vram.help.normalUsage'),
       speed: t('env.acceleration.vram.help.normalSpeed'),

@@ -168,11 +168,14 @@ class ComfyUIProcess:
                 args = desktop_args
             self._push_log('INFO', f'检测到桌面版环境，已注入桌面版启动参数')
         
+        # 先建日志文件，后续校验失败的错误才能写进前端会读取的日志
+        self._create_log_file()
+
         # 从启动参数中提取端口号
         self._extract_port_from_args(args)
-        
-        # 创建日志文件
-        self._create_log_file()
+
+        # 端口预检：否则要等 Popen 之后才从 ComfyUI 自身输出里看到绑定失败
+        self._assert_port_free()
         
         # 转换为 Path 对象
         python_path_obj = Path(python_path)
@@ -193,6 +196,9 @@ class ComfyUIProcess:
             error_msg = f'main.py 不存在: {main_py_path}'
             self._push_log('ERROR', error_msg)
             raise FileNotFoundError(error_msg)
+
+        # 校验 --extra-model-paths-config 指向的文件确实存在
+        self._validate_extra_model_paths_config(args, comfyui_path_obj)
         
         # 处理 Python 路径
         # 如果 python_path 是目录，自动拼接 python.exe
@@ -324,13 +330,17 @@ class ComfyUIProcess:
                     custom_env_vars = parse_env_vars(env_vars_text)
                     
                     if custom_env_vars:
-                        gpu_env_var_keys = {
-                            'CUDA_VISIBLE_DEVICES', 'HIP_VISIBLE_DEVICES',
-                            'ONEAPI_DEVICE_SELECTOR', 'CUDA_DEVICE_ORDER',
-                        }
-                        conflicting_keys = gpu_env_var_keys & set(custom_env_vars.keys())
-                        if conflicting_keys and not is_geek_mode:
-                            self._push_log('WARNING', f'⚠️ 自定义环境变量 {", ".join(conflicting_keys)} 与 GPU 设备选择冲突，设备选择设置将优先生效')
+                        # 高级环境变量是逃生舱：用户显式写了设备相关变量就以用户为准，
+                        # 从自动注入的 GPU 变量中剔除同名项，避免静默覆盖用户意图
+                        gpu_env_vars, overridden_keys = self._drop_overridden_gpu_vars(
+                            gpu_env_vars, custom_env_vars
+                        )
+                        if overridden_keys:
+                            self._push_log(
+                                'WARNING',
+                                f'⚠️ 自定义环境变量 {", ".join(sorted(overridden_keys))} 与「计算设备」选择冲突，'
+                                f'已按自定义环境变量生效，设备选择不再覆盖上述变量'
+                            )
 
                         env.update(custom_env_vars)
                         self._push_log('INFO', f'✅ 已注入 {len(custom_env_vars)} 个自定义环境变量')
@@ -345,10 +355,11 @@ class ComfyUIProcess:
             else:
                 self._push_log('DEBUG', '未收到 env_config 参数')
             
-            # GPU 设备环境变量最后注入，确保优先级高于自定义环境变量
+            # GPU 设备环境变量最后注入，覆盖系统环境里残留的同名变量；
+            # 与用户自定义环境变量冲突的键已在上面剔除，这里不会覆盖用户显式设置
             if gpu_env_vars:
                 env.update(gpu_env_vars)
-                self._push_log('DEBUG', f'🔒 已注入 GPU 设备环境变量（优先级最高）: {list(gpu_env_vars.keys())}')
+                self._push_log('DEBUG', f'🔒 已注入 GPU 设备环境变量: {list(gpu_env_vars.keys())}')
             
             # 根据设置决定是否显示控制台窗口
             creation_flags = 0
@@ -416,6 +427,27 @@ class ComfyUIProcess:
             self._push_log('ERROR', error_msg)
             self._push_log('ERROR', f'错误类型: {type(e).__name__}')
             raise
+
+    @staticmethod
+    def _drop_overridden_gpu_vars(gpu_env_vars: dict, custom_env_vars: dict):
+        """
+        剔除会被自定义环境变量覆盖的 GPU 注入项
+
+        用户显式写在高级环境变量里的设备变量优先，避免设备选择下拉框静默改写用户意图。
+
+        Args:
+            gpu_env_vars: 由「计算设备」自动推导出的环境变量
+            custom_env_vars: 用户自定义环境变量
+
+        Returns:
+            tuple[dict, set]: (剔除后的 GPU 变量, 被用户覆盖的键集合)
+        """
+        if not gpu_env_vars or not custom_env_vars:
+            return dict(gpu_env_vars), set()
+
+        overridden = set(gpu_env_vars) & set(custom_env_vars)
+        remaining = {k: v for k, v in gpu_env_vars.items() if k not in overridden}
+        return remaining, overridden
 
     def _check_device_backend_compat(self, compute_device: str, python_path: str) -> str:
         """
@@ -1374,28 +1406,97 @@ class ComfyUIProcess:
     def _extract_port_from_args(self, args: Optional[List[str]]):
         """
         从启动参数中提取端口号
-        
+
+        支持 `--port 8188` 与 `--port=8188` 两种写法（极客模式常写 `=` 形式），
+        多次出现时以最后一次为准，与 argparse 行为一致。
+
         Args:
             args: 启动参数列表
         """
-        if not args:
+        raw_port: Optional[str] = None
+
+        if args:
+            for index, item in enumerate(args):
+                text = str(item).strip()
+                if text == '--port' and index + 1 < len(args):
+                    raw_port = str(args[index + 1])
+                elif text.startswith('--port='):
+                    raw_port = text.split('=', 1)[1]
+
+        if raw_port is None:
             self.port = 8188  # 默认端口
             return
-        
-        # 查找 --port 参数
+
         try:
-            if '--port' in args:
-                port_index = args.index('--port')
-                if port_index + 1 < len(args):
-                    self.port = int(args[port_index + 1])
-                    self._push_log('INFO', f'检测到端口配置: {self.port}')
-                    return
-        except (ValueError, IndexError):
-            pass
-        
-        # 默认端口
-        self.port = 8188
-    
+            port = int(str(raw_port).strip())
+            if not 1 <= port <= 65535:
+                raise ValueError(f'端口超出范围: {port}')
+        except (TypeError, ValueError):
+            self.port = 8188
+            self._push_log('WARNING', f'启动参数中的端口无效（{raw_port}），已回退到默认端口 8188')
+            return
+
+        self.port = port
+        self._push_log('INFO', f'检测到端口配置: {self.port}')
+
+    def _assert_port_free(self):
+        """
+        启动前确认目标端口没有被别的服务监听
+
+        Raises:
+            RuntimeError: 端口已被占用
+        """
+        if not self._check_port_available(self.port):
+            return
+
+        error_msg = f'端口 {self.port} 已被占用，无法启动 ComfyUI'
+        self._push_log('ERROR', error_msg)
+        self._push_log('ERROR', '请关闭占用该端口的程序（可能是另一个 ComfyUI 实例），或在环境设置中改用其他端口')
+        self._close_log_file()
+        raise RuntimeError(error_msg)
+
+    def _validate_extra_model_paths_config(self, args: Optional[List[str]], comfyui_path_obj: Path):
+        """
+        校验 --extra-model-paths-config 指向的文件存在
+
+        ComfyUI 在参数指向的文件缺失时会直接退出，日志里只有一行堆栈，
+        用户很难把"环境里配过模型路径"和这个报错联系起来，所以在这里提前拦。
+
+        Args:
+            args: 启动参数列表
+            comfyui_path_obj: ComfyUI 根目录（相对路径的解析基准）
+
+        Raises:
+            FileNotFoundError: 配置文件不存在
+        """
+        if not args:
+            return
+
+        config_value: Optional[str] = None
+        for index, item in enumerate(args):
+            text = str(item).strip()
+            if text == '--extra-model-paths-config' and index + 1 < len(args):
+                config_value = str(args[index + 1])
+            elif text.startswith('--extra-model-paths-config='):
+                config_value = text.split('=', 1)[1]
+
+        if not config_value:
+            return
+
+        config_path = Path(config_value)
+        if not config_path.is_absolute():
+            config_path = comfyui_path_obj / config_path
+
+        if config_path.exists():
+            return
+
+        error_msg = f'模型路径配置文件不存在: {config_path}'
+        self._push_log('ERROR', error_msg)
+        self._push_log('ERROR', '该环境配置了额外模型路径但 YAML 缺失，请在环境设置的「模型路径」中重新保存一次以重新生成')
+        self._close_log_file()
+        raise FileNotFoundError(error_msg)
+
+
     def _check_port_available(self, port: Optional[int] = None) -> bool:
         """
         检查端口是否可访问
@@ -1640,5 +1741,8 @@ class ComfyUIProcess:
                 logger.dev('[Comfyui-Box Bridge] 插件已是最新版本')
                 
         except Exception as e:
+            # 不阻断启动（ComfyUI 本身能跑），但要让用户看得见：
+            # 插件缺失时实时预览、右键保存到资产库这些功能会静默失效
             logger.warning(f'部署 Comfyui-Box Bridge 插件失败: {e}')
-            self._push_log('WARNING', f'部署 Comfyui-Box Bridge 插件失败: {e}')
+            self._push_log('ERROR', f'部署 Comfyui-Box Bridge 插件失败: {e}')
+            self._push_log('ERROR', 'ComfyUI 仍会启动，但实时预览/保存到资产库等功能不可用，请检查 custom_nodes 目录权限')

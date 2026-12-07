@@ -523,7 +523,7 @@ export const useProcessStore = create<ProcessStore>((set, get) => ({
         
         if (!response.success) {
           set({ isStarting: false, loading: false })
-          throw new Error(response.error_message || i18n.t('process.startFailed'))
+          throw new Error(response.error_message || response.error || i18n.t('process.startFailed'))
         }
         
         // 启动命令已发送，保持 isStarting 状态
@@ -806,7 +806,7 @@ export const useProcessStore = create<ProcessStore>((set, get) => ({
         
         if (!response.success) {
           set({ isStarting: false, loading: false })
-          throw new Error(response.error_message || i18n.t('process.startFailed'))
+          throw new Error(response.error_message || response.error || i18n.t('process.startFailed'))
         }
         
         set({ loading: false })

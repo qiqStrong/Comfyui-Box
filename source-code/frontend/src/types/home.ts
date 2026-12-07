@@ -117,6 +117,8 @@ export interface FolderOperationResponse {
   success: boolean
   error_code?: number
   error_message?: string
+  /** 桥接层 start_comfyui / stop_comfyui 走的是 error 字段，与 error_message 并存 */
+  error?: string
 }
 
 /**
