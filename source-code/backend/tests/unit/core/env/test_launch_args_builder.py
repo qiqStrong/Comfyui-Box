@@ -1,9 +1,12 @@
 """启动参数构建器测试
 
-锁定几个曾经静默失效的行为：
-- vramStrategy = "normal" 之前与 "auto" 一样不传参数，界面上的「标准模式」形同虚设
-- previewSize 之前要求 previewMethod 非 auto 才传，改尺寸静默无效
-- gpuOnly 与 lowvram/highvram/novram 必须互斥
+锁定几个曾经静默失效或写错的行为：
+- 界面的 gpuOnly 开关语义是"模型常驻显存、用完不卸载"，对应 --highvram。
+  曾经映射成 --gpu-only，它会把 intermediate_device() 从 cpu 改成计算设备，
+  导致第三方节点里 `tensor.numpy()` 这类假设 CPU 的写法崩掉（VHS 音频封装踩过）。
+- ComfyUI 没有 --normalvram，"标准模式"就是默认行为。曾经把它映射成
+  --normalvram，argparse 会直接拒绝启动。
+- previewSize 之前要求 previewMethod 非 auto 才传，改尺寸静默无效。
 """
 
 import sys
@@ -17,53 +20,55 @@ for _p in (str(_BACKEND_DIR), str(_SOURCE_ROOT)):
 
 from backend.src.core.env.launch_args_builder import LaunchArgsBuilder  # noqa: E402
 
+# ComfyUI cli_args.py 里显存策略互斥组只有这五个，多一个都启动不了
+VRAM_GROUP_ARGS = {"--cpu", "--gpu-only", "--highvram", "--lowvram", "--novram"}
+
 
 def build(**acceleration):
     """用最小配置构建参数，避免每个用例重复写样板"""
     return LaunchArgsBuilder().build_args_from_dict(acceleration)
 
 
-def test_vram_normal_emits_normalvram():
-    args = build(vramStrategy="normal")
-    assert "--normalvram" in args
+def test_normal_and_auto_emit_no_vram_argument():
+    """ComfyUI 没有 --normalvram，"标准模式"就是默认行为"""
+    for mode in ("normal", "auto", ""):
+        args = build(vramStrategy=mode)
+        assert "--normalvram" not in args
+        assert not (VRAM_GROUP_ARGS & set(args))
 
 
-def test_vram_auto_emits_nothing():
-    args = build(vramStrategy="auto")
-    assert "--normalvram" not in args
-    assert "--lowvram" not in args
-    assert "--highvram" not in args
-    assert "--novram" not in args
-
-
-def test_vram_low_and_high():
+def test_vram_low_high_no():
     assert "--lowvram" in build(vramStrategy="low")
     assert "--highvram" in build(vramStrategy="high")
     assert "--novram" in build(vramStrategy="no")
 
 
+def test_gpu_only_switch_maps_to_highvram():
+    """开关管的是"不卸载"，对应 --highvram；--gpu-only 会改变中间张量的设备"""
+    args = build(gpuOnly=True)
+    assert "--highvram" in args
+    assert "--gpu-only" not in args
+
+
 def test_gpu_only_overrides_vram_strategy():
     args = build(gpuOnly=True, vramStrategy="low")
-    assert "--gpu-only" in args
+    assert "--highvram" in args
     assert "--lowvram" not in args
+    assert "--gpu-only" not in args
 
 
-def test_preview_size_applies_with_auto_method():
-    """auto 预览方式下 ComfyUI 自选实现，尺寸依然生效"""
-    args = build(previewMethod="auto", previewSize=768)
-    assert args[args.index("--preview-size") + 1] == "768"
-    assert "--preview-method" not in args
-
-
-def test_preview_size_default_is_not_emitted():
-    args = build(previewMethod="auto", previewSize=512)
-    assert "--preview-size" not in args
-
-
-def test_preview_method_taesd_and_none():
-    assert "--preview-method" in build(previewMethod="taesd")
-    args = build(previewMethod="none")
-    assert args[args.index("--preview-method") + 1] == "none"
+def test_only_one_vram_group_argument_ever_emitted():
+    """互斥组内同时出现两个参数，ComfyUI 会直接报错退出"""
+    cases = [
+        {"gpuOnly": True, "vramStrategy": "low"},
+        {"gpuOnly": True, "vramStrategy": "high"},
+        {"vramStrategy": "high"},
+        {"vramStrategy": "no"},
+        {"computeDevice": "cpu", "vramStrategy": "high"},
+    ]
+    for case in cases:
+        emitted = VRAM_GROUP_ARGS & set(build(**case))
+        assert len(emitted) <= 1, f"{case} 生成了多个互斥参数: {emitted}"
 
 
 def test_cpu_mode_only_emits_cpu_flag():
@@ -93,6 +98,24 @@ def test_amd_device_has_no_cli_argument():
 def test_intel_device_selector():
     args = build(computeDevice="intel:1")
     assert args[args.index("--oneapi-device-selector") + 1] == "gpu.1"
+
+
+def test_preview_size_applies_with_auto_method():
+    """auto 预览方式下 ComfyUI 自选实现，尺寸依然生效"""
+    args = build(previewMethod="auto", previewSize=768)
+    assert args[args.index("--preview-size") + 1] == "768"
+    assert "--preview-method" not in args
+
+
+def test_preview_size_default_is_not_emitted():
+    args = build(previewMethod="auto", previewSize=512)
+    assert "--preview-size" not in args
+
+
+def test_preview_method_taesd_and_none():
+    assert "--preview-method" in build(previewMethod="taesd")
+    args = build(previewMethod="none")
+    assert args[args.index("--preview-method") + 1] == "none"
 
 
 def test_port_default_not_emitted_and_custom_emitted():

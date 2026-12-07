@@ -81,7 +81,7 @@ export function VRAMStrategySection({ config, currentEnvId, onConfigChange }: VR
     },
     {
       mode: t('env.acceleration.vram.help.normalMode'),
-      param: '--normalvram',
+      param: t('env.acceleration.vram.help.defaultNoParam'),
       description: t('env.acceleration.vram.help.normalDesc'),
       usage: t('env.acceleration.vram.help.normalUsage'),
       speed: t('env.acceleration.vram.help.normalSpeed'),
@@ -473,17 +473,11 @@ export function VRAMStrategySection({ config, currentEnvId, onConfigChange }: VR
             
             <div className="rounded bg-muted/50 p-3">
               <p className="mb-2 text-sm font-medium">
-                {t('env.acceleration.vram.help.comparisonWithHighVramTitle')}
+                {t('env.acceleration.vram.help.sameAsHighVramTitle')}
               </p>
-              <div className="space-y-2">
-                <div className="flex items-start gap-2">
-                  <span className="min-w-[100px] font-medium text-primary">{t('env.acceleration.vram.help.paramHighvram')}</span>
-                  <p className="text-sm text-muted-foreground">{t('env.acceleration.vram.help.highVramBehavior')}</p>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="min-w-[100px] font-medium text-success">{t('env.acceleration.vram.help.paramGpuOnly')}</span>
-                  <p className="text-sm text-muted-foreground">{t('env.acceleration.vram.help.gpuOnlyBehavior')}</p>
-                </div>
+              <div className="flex items-start gap-2">
+                <span className="min-w-[100px] font-medium text-primary">{t('env.acceleration.vram.help.paramHighvram')}</span>
+                <p className="text-sm text-muted-foreground">{t('env.acceleration.vram.help.sameAsHighVramDesc')}</p>
               </div>
             </div>
             

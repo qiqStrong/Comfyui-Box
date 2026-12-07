@@ -186,18 +186,20 @@ class LaunchArgsBuilder:
             index = device.split(":")[1] if ":" in device else "0"
             args.extend(["--cuda-device", str(int(index))])
         
-        if config.use_gpu_only:
-            # --gpu-only 与 --lowvram/--highvram/--novram 互斥，显式优先级：gpu-only 胜出
-            args.append("--gpu-only")
-        elif config.vram_mode == "low":
+        # 显存策略：ComfyUI 只有 --gpu-only / --highvram / --lowvram / --novram / --cpu
+        # 这五个参数，且同属一个互斥组。没有 --normalvram，"标准模式"就是默认行为（不传）。
+        #
+        # 界面的 gpuOnly 开关语义是"用完不卸载、模型常驻显存"，对应 --highvram。
+        # 不能用 --gpu-only：它会把 model_management.intermediate_device() 从 cpu 改成
+        # 计算设备，导致所有节点间传递的中间张量留在 cuda 上，第三方节点里
+        # `tensor.numpy()` 这类假设 CPU 的写法会直接崩（如 VHS 的音频封装）。
+        vram_mode = "high" if config.use_gpu_only else config.vram_mode
+        if vram_mode == "low":
             args.append("--lowvram")
-        elif config.vram_mode == "high":
+        elif vram_mode == "high":
             args.append("--highvram")
-        elif config.vram_mode == "no":
+        elif vram_mode == "no":
             args.append("--novram")
-        elif config.vram_mode == "normal":
-            # 之前 "normal" 与 "auto" 都不传参数，导致界面上的"标准模式"实际无效
-            args.append("--normalvram")
         
         if config.reserve_vram > 0:
             args.extend(["--reserve-vram", str(config.reserve_vram)])
