@@ -700,7 +700,72 @@ def _apply_winforms_monkey_patches() -> None:
         _logging.getLogger('Comfyui-Box').error(f"[OpenFolderDialog] monkey-patch 异常: {e}", exc_info=True)
 
 
-def _patch_gpu_args(hardware_acceleration: bool = True) -> None:
+_GPU_PATCH_MARKER = "# GPU_PATCHED"
+_GPU_ORIGINAL_ARGS = "props.AdditionalBrowserArguments = '--disable-features=ElasticOverscroll'"
+
+
+def _clear_edgechromium_pycache(pycache: Path) -> None:
+    """删掉 edgechromium 的 .pyc，强制下次 import 读新源码。"""
+    if not pycache.exists():
+        return
+    for pyc in pycache.iterdir():
+        if pyc.name.startswith("edgechromium.") and pyc.suffix == ".pyc":
+            try:
+                pyc.unlink()
+            except OSError:
+                pass
+
+
+def _revert_gpu_args_patch(webview_file: Optional[str] = None) -> None:
+    """
+    撤掉之前写进 pywebview 源码的 --disable-gpu 补丁。
+
+    ``_patch_gpu_args`` 直接改写 site-packages 里的 edgechromium.py，
+    这个改动会永久留在磁盘上。只把安全模式标记删掉并不会撤销它，
+    于是「开过一次安全模式」就等于「永久禁用 GPU」——之后每次启动
+    WebView2 都是软件渲染，表现为渲染进程起不来、窗口一片空白，
+    而且 git status 看不到（site-packages 不在仓库里），极难排查。
+
+    所以关闭 GPU 禁用时必须主动回滚，让补丁成为可逆操作。
+
+    Args:
+        webview_file: 测试注入用；默认取 ``webview.__file__``
+    """
+    if webview_file is None:
+        try:
+            import webview
+        except Exception:
+            return
+        webview_file = webview.__file__
+
+    edgechromium_path = Path(webview_file).parent / "platforms" / "edgechromium.py"
+    if not edgechromium_path.exists():
+        return
+
+    source = edgechromium_path.read_text(encoding="utf-8")
+    if _GPU_PATCH_MARKER not in source:
+        return
+
+    reverted_lines = []
+    changed = False
+    for line in source.splitlines(keepends=True):
+        if _GPU_PATCH_MARKER in line:
+            # 保留原行缩进，否则回滚后的赋值语句会跑到类/函数外面去
+            indent = line[: len(line) - len(line.lstrip())]
+            reverted_lines.append(indent + _GPU_ORIGINAL_ARGS + "\n")
+            changed = True
+        else:
+            reverted_lines.append(line)
+
+    if not changed:
+        return
+
+    edgechromium_path.write_text("".join(reverted_lines), encoding="utf-8")
+    _clear_edgechromium_pycache(edgechromium_path.parent / "__pycache__")
+    print("[Comfyui-Box] GPU args patch reverted from edgechromium.py")
+
+
+def _patch_gpu_args(hardware_acceleration: bool = True, webview_file: Optional[str] = None) -> None:
     """
     根据 GPU 设置在 AdditionalBrowserArguments 中注入参数。
 
@@ -710,8 +775,11 @@ def _patch_gpu_args(hardware_acceleration: bool = True) -> None:
        —— 在 EdgeChrome.__init__ 返回后、EnsureCoreWebView2Async 异步完成前
        修改 CreationProperties.AdditionalBrowserArguments
 
+    不需要禁用 GPU 时会主动回滚历史补丁，避免一次安全模式永久生效。
+
     Args:
         hardware_acceleration: 是否启用硬件加速，默认 True
+        webview_file: 测试注入用；默认取 ``webview.__file__``
     """
     try:
         from backend.src.ui.webview2_diagnostic import is_safe_mode
@@ -720,29 +788,26 @@ def _patch_gpu_args(hardware_acceleration: bool = True) -> None:
         disable_gpu = is_safe_mode() or not hardware_acceleration
 
         if not disable_gpu:
+            _revert_gpu_args_patch(webview_file=webview_file)
             return
 
-        import webview
+        if webview_file is None:
+            import webview
 
-        edgechromium_path = Path(webview.__file__).parent / "platforms" / "edgechromium.py"
+            webview_file = webview.__file__
+
+        edgechromium_path = Path(webview_file).parent / "platforms" / "edgechromium.py"
         if edgechromium_path.exists():
             source = edgechromium_path.read_text(encoding="utf-8")
 
             if "--disable-gpu" not in source:
                 target = "props.AdditionalBrowserArguments = '--disable-features=ElasticOverscroll'"
-                replacement = "props.AdditionalBrowserArguments = '--disable-features=ElasticOverscroll --disable-gpu --disable-gpu-compositing'  # GPU_PATCHED"
+                replacement = "props.AdditionalBrowserArguments = '--disable-features=ElasticOverscroll --disable-gpu --disable-gpu-compositing'  " + _GPU_PATCH_MARKER
 
                 if target in source:
                     source = source.replace(target, replacement)
                     edgechromium_path.write_text(source, encoding="utf-8")
-                    pycache = edgechromium_path.parent / "__pycache__"
-                    if pycache.exists():
-                        for pyc in pycache.iterdir():
-                            if pyc.name.startswith("edgechromium.") and pyc.suffix == ".pyc":
-                                try:
-                                    pyc.unlink()
-                                except OSError:
-                                    pass
+                    _clear_edgechromium_pycache(edgechromium_path.parent / "__pycache__")
                     print("[Comfyui-Box] GPU args patch applied to edgechromium.py")
                     return
 

@@ -1406,6 +1406,13 @@ def main():
         func=on_webview_ready,
         debug=True,
         private_mode=False,
+        # 必须用 storage_path 指定 WebView2 用户数据目录：
+        # pywebview 6.x 只认这个参数，上面设的 WEBVIEW2_USER_DATA_FOLDER 环境变量
+        # 它根本不读。private_mode=False 又不给 storage_path 时，它会退到
+        # %APPDATA%\pywebview 这个固定路径，导致发布版与 dev/test 实例抢同一个
+        # UserDataFolder —— 后起的实例 CoreWebView2 初始化失败，窗口只剩背景色，
+        # 前端拿不到 pywebview 注入，心跳永远不来。
+        storage_path=str(user_data_dir),
         gui='edgechromium',
         icon=_icon_arg,
     )
