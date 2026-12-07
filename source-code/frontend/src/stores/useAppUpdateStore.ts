@@ -77,11 +77,19 @@ export const useAppUpdateStore = create<AppUpdateStore>((set) => ({
   localFileInfo: isDev ? DEV_LOCAL_FILE_INFO : null,
   
   setHasUpdate: (hasUpdate: boolean, updateInfo?: UpdateInfo | null) => {
-    set({
-      hasUpdate,
-      updateInfo: updateInfo || null,
-      lastCheckTime: new Date().toISOString(),
-      hasViewed: false
+    set((state) => {
+      // 同一个版本被重复发现时（如 10 分钟定时轮询）不能把「已查看」重置，
+      // 否则角标会周期性复活，而自动弹框已因版本号守卫不再触发，
+      // 用户只会看到一个点不掉的提示。只有真的出现新版本号才重新提醒。
+      const isSameVersion =
+        hasUpdate && !!updateInfo && state.updateInfo?.latestVersion === updateInfo.latestVersion
+
+      return {
+        hasUpdate,
+        updateInfo: updateInfo || null,
+        lastCheckTime: new Date().toISOString(),
+        hasViewed: hasUpdate ? (isSameVersion ? state.hasViewed : false) : false
+      }
     })
   },
   

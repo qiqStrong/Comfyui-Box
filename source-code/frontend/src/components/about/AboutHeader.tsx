@@ -16,18 +16,21 @@ interface AboutHeaderProps {
 export function AboutHeader({ version }: AboutHeaderProps) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
-  const hasAutoOpenedRef = useRef(false)
-  const { hasUpdate, hasViewed, markAsViewed } = useAppUpdateStore()
+  // 记录「已自动弹过哪个版本」，而不是一个布尔值：
+  // 布尔锁会让取消后的手动检查永远弹不出来，换成版本号后每个新版本仍能自动提示一次
+  const autoOpenedVersionRef = useRef<string | null>(null)
+  const { hasUpdate, hasViewed, markAsViewed, updateInfo } = useAppUpdateStore()
   const { checkForUpdate, isChecking } = useAutoUpdateCheck()
 
+  const latestVersion = updateInfo?.latestVersion ?? null
   const showBadge = hasUpdate && !hasViewed
 
   useEffect(() => {
-    if (hasUpdate && !hasViewed && !hasAutoOpenedRef.current) {
-      hasAutoOpenedRef.current = true
-      setDialogOpen(true)
-    }
-  }, [hasUpdate, hasViewed])
+    if (!hasUpdate || hasViewed || !latestVersion) return
+    if (autoOpenedVersionRef.current === latestVersion) return
+    autoOpenedVersionRef.current = latestVersion
+    setDialogOpen(true)
+  }, [hasUpdate, hasViewed, latestVersion])
 
   const handleDialogOpenChange = useCallback((open: boolean) => {
     setDialogOpen(open)
@@ -40,7 +43,12 @@ export function AboutHeader({ version }: AboutHeaderProps) {
   // UpdateDialog；已是最新/检查失败则给出明确反馈。GitHub 只作为失败时的兜底入口。
   const handleCheckUpdate = useCallback(async () => {
     const result = await checkForUpdate()
-    if (result.status === 'uptodate') {
+    if (result.status === 'update') {
+      // 手动点击是用户明确意图，必须弹框。
+      // 不能只依赖上面的 effect：同一版本自动弹过一次后会被版本号守卫拦掉，
+      // 表现就是「取消后再点检查更新没反应，但角标还亮着」。
+      setDialogOpen(true)
+    } else if (result.status === 'uptodate') {
       toast.success(t('update.noUpdate'))
     } else if (result.status === 'error') {
       toast.error(t('update.checkFailed'), {
