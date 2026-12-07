@@ -32,6 +32,7 @@ Date: 2026-02-09
 
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -815,8 +816,24 @@ def get_webview2_dir() -> Path:
         若安装目录不可写（如 Program Files），运行数据根会自动降级到临时目录并在
         设置页告警；用户也可在设置页指定 "运行数据目录" 改用其他可写位置。
         属于可清理缓存，不随用户数据迁移。
+
+    实例隔离：
+        CoreWebView2 允许多个进程指向同一个 UserDataFolder，但只有先到者能完成初始化，
+        后起者会静默失败——窗口只剩背景色，前端拿不到 pywebview 注入，心跳永远不来。
+        因此带 ``--instance-name`` 启动的实例必须用独立 profile：
+        ``run/<env>/webview2`` → ``run/<env>/webview2-<instance_name>``。
+        注意 ``--user-data-dir`` 只管用户数据根，管不到这里，所以隔离只能靠实例名。
     """
-    return get_runtime_data_dir("webview2").resolve()
+    base = get_runtime_data_dir("webview2")
+
+    if _runtime_instance_name:
+        # 实例名可能含路径分隔符等非法字符，统一净化成安全的目录名后缀
+        safe_suffix = re.sub(r"[^A-Za-z0-9._-]+", "-", _runtime_instance_name).strip("-")
+        if safe_suffix:
+            base = base.parent / f"{base.name}-{safe_suffix}"
+            base.mkdir(parents=True, exist_ok=True)
+
+    return base.resolve()
 
 
 def get_legacy_userdata_candidates() -> List[Tuple[str, Path]]:
