@@ -51,6 +51,7 @@ venv/
 
 # Testing
 .pytest_cache/
+.pytest_tmp/
 .hypothesis/
 .coverage
 .coverage.*
@@ -249,6 +250,8 @@ test_*.py
 !backend/tests/test_*.py
 # 例外必须覆盖嵌套目录，否则 tests/unit/**、tests/integration/** 下的测试文件会被静默忽略
 !backend/tests/**/test_*.py
+# test_isolation.py 是生产模块（被 bridge/core 多处 import），名字像测试文件但不是，必须入库
+!backend/src/**/test_isolation.py
 !frontend/src/**/*.test.ts
 !frontend/src/**/*.test.tsx
 
