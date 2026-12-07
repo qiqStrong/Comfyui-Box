@@ -29,7 +29,9 @@ interface VirtualPluginGridProps {
 }
 
 const CARD_CONFIG = {
-  HEIGHT: 250,
+  // 280px 留足：标题 + source badge 行 + 2 行描述 + 阅读详情 + 2 行 meta + 底部按钮栏。
+  // 250px 时带 source badge 的插件（community / extended）会把 meta 第二行裁掉。
+  HEIGHT: 280,
   GAP: 16,
   EDGE_PADDING: 0,
 }

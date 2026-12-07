@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, Search, AlertCircle, ChevronLeft, ChevronRight, ExternalLink, Download, Check, Ban, Clock, ArrowLeft, Sparkles, X } from 'lucide-react'
 import { VirtualPluginGrid } from './VirtualPluginGrid'
 import { pluginMarketplaceService } from '@/services/pluginMarketplaceService'
-import { Plugin, PluginLibraryTabProps, InstallStatusType } from '@/types/plugin-marketplace'
+import { Plugin, PluginLibraryTabProps } from '@/types/plugin-marketplace'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { useEnvStore } from '@/stores/useEnvStore'
@@ -62,6 +62,32 @@ function getRelevanceScore(plugin: Plugin, keyword: string): number {
 /** 兼容旧调用：返回是否匹配 */
 function matchesKeyword(plugin: Plugin, keyword: string): boolean {
   return getRelevanceScore(plugin, keyword) > 0
+}
+
+/**
+ * 按已安装 / 已禁用目录名集合重算单个插件的安装状态。
+ *
+ * 后端返回的是 custom_nodes 下的目录名，插件的目录名由仓库地址末段推导
+ * （去掉 `.git` 后缀），因此这里按 repository 末段比对而非插件显示名。
+ * 拓展检索结果的 repository 同样是 GitHub 地址，可以走同一套推导。
+ */
+export function applyInstallStatus(
+  plugin: Plugin,
+  installedPluginNames: ReadonlySet<string>,
+  disabledPluginNames: ReadonlySet<string>
+): Plugin {
+  const repoUrl = plugin.repository || ''
+  // 与后端保持一致：先去掉末尾斜杠，再取末段并剥掉 .git 后缀
+  const pluginDirName = repoUrl.replace(/\/+$/, '').split('/').pop()?.replace(/\.git$/, '') || ''
+
+  const isDisabled = disabledPluginNames.has(pluginDirName)
+  const isInstalled = installedPluginNames.has(pluginDirName)
+
+  return {
+    ...plugin,
+    is_installed: isInstalled || isDisabled,
+    install_status: isDisabled ? 'disabled' : (isInstalled ? 'installed' : 'not_installed')
+  }
 }
 
 /** 缓存状态：用于顶部提示条 */
@@ -239,40 +265,15 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
       
       const installedPluginNames = new Set(response.installed_plugins)
       const disabledPluginNames = new Set(response.disabled_plugins)
-      
-      setState(prev => {
-        const updatedPlugins = prev.plugins.map(plugin => {
-          const repoUrl = plugin.repository || ''
-          const pluginName = repoUrl.split('/').pop()?.replace('.git', '') || ''
-          const isDisabled = disabledPluginNames.has(pluginName)
-          const isInstalled = installedPluginNames.has(pluginName)
-          
-          const installStatus: InstallStatusType = isDisabled ? 'disabled' : (isInstalled ? 'installed' : 'not_installed')
-          
-          return { 
-            ...plugin, 
-            is_installed: isInstalled || isDisabled,
-            install_status: installStatus
-          }
-        })
-        
-        const updatedFilteredPlugins = prev.filteredPlugins.map(plugin => {
-          const repoUrl = plugin.repository || ''
-          const pluginName = repoUrl.split('/').pop()?.replace('.git', '') || ''
-          const isDisabled = disabledPluginNames.has(pluginName)
-          const isInstalled = installedPluginNames.has(pluginName)
-          
-          const installStatus: InstallStatusType = isDisabled ? 'disabled' : (isInstalled ? 'installed' : 'not_installed')
-          
-          return { 
-            ...plugin, 
-            is_installed: isInstalled || isDisabled,
-            install_status: installStatus
-          }
-        })
-        
-        return { ...prev, plugins: updatedPlugins, filteredPlugins: updatedFilteredPlugins }
-      })
+
+      setState(prev => ({
+        ...prev,
+        plugins: prev.plugins.map(plugin => applyInstallStatus(plugin, installedPluginNames, disabledPluginNames)),
+        filteredPlugins: prev.filteredPlugins.map(plugin => applyInstallStatus(plugin, installedPluginNames, disabledPluginNames))
+      }))
+
+      // 拓展检索结果独立于 state.plugins，必须同步刷新，否则安装后卡片状态不会变
+      setExtendedResults(prev => prev.map(plugin => applyInstallStatus(plugin, installedPluginNames, disabledPluginNames)))
     } catch (error) {
       console.error('[PluginLibraryTab] 更新插件安装状态失败:', error)
     }
