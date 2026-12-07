@@ -1,8 +1,8 @@
 {
   "version": "v1.0.7",
-  "published_at": "2026-12-06T07:56:36Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.6/Comfyui-Box-v1.0.6-win64.zip",
-  "file_size": 155641758,
-  "file_hash": "7a81d5d122a60d6678c86a48703f77ad84edfce5e18bb91a32e588f0283e5660",
-  "release_notes": "## V1.0.6\n\n### 主要变更\n- **侧栏统一为公共控件**：工作流库 / 提示词库 / AI 助手 / LoRA 管理 / 资产库 / 依赖管理的左侧栏统一走 `SidebarShell`，都支持拖拽调宽、滚动、模糊检索与命中高亮\n- **LoRA 文件夹改为内联管理**：顶部新建、树上重命名、右键删除，不再依赖「管理分类目录」弹窗\n- **插件市场**：内置社区索引、新增 GitHub 拓展检索、搜索按相关性排序\n- **资产库**：视频宽高/时长改用纯 Python 解析（中文路径与 HEVC/AV1 更可靠），卡片悬停自动播放\n- **工作流库**：列表接口不再返回全量原始 JSON，详情按需加载\n- **修复**：重建 dist 后旧窗口拉不到 chunk 导致整页报错（自动刷新一次 + index.html 禁止缓存）\n\n### 构建信息\n- exe: Comfyui-Box.exe (14.41 MB)\n- 发布包: Comfyui-Box-v1.0.6-win64.zip (148.43 MB)\n- SHA256: `7a81d5d122a60d6678c86a48703f77ad84edfce5e18bb91a32e588f0283e5660`\n"
+  "published_at": "2026-12-07T06:26:26Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.7/Comfyui-Box-v1.0.7-win64.zip",
+  "file_size": 155667419,
+  "file_hash": "127a9f825d8b658b48dab039b502045df95e55c5bb589dbe14ec90c07b781abf",
+  "release_notes": "## V1.0.7\n\n### 主要变更\n\n- **启动参数修正**：环境设置里的「禁用内存卸载」不再生成 `--gpu-only`，改为 `--highvram`\n- **启动前置校验**：端口被占用、模型路径 YAML 缺失时，启动前就给出可读报错，不再只出现在 ComfyUI 自己的日志里\n- **极客模式端口**：支持 `--port=8190` 写法（此前只认 `--port 8190`，端口会静默回落 8188）\n- **环境变量优先级**：自定义的 `CUDA_VISIBLE_DEVICES` / `HIP_VISIBLE_DEVICES` 等不再被「计算设备」选择静默覆盖\n- **标准模式**：不再生成 ComfyUI 并不存在的 `--normalvram`\n- **预览尺寸**：预览方式为 auto 时，修改预览尺寸不再静默失效\n- **错误提示**：启动失败的具体原因不再被前端吞成通用提示\n- **Bridge 插件**：部署失败从 WARNING 升为 ERROR，并说明会影响实时预览与保存到资产库\n\n### 为什么改 gpuOnly\n\n`--gpu-only` 会让 ComfyUI 的 `model_management.intermediate_device()` 返回计算设备，\n所有节点间传递的中间张量因此留在 cuda 上。第三方节点里 `tensor.numpy()` 这类默认张量\n在 CPU 的写法会直接抛 `TypeError`（ComfyUI-VideoHelperSuite 的音频封装就踩了这个坑）。\n\n改用 `--highvram`：它与 `--gpu-only` 在 vram_state 上同属 HIGH_VRAM（模型用完不卸载），\n但不改变 `intermediate_device()` 的返回值，中间张量仍回 CPU，兼容性回到第三方节点假设的环境。\n\n### 构建信息\n\n- exe: Comfyui-Box.exe (14.42 MB)\n- 发布包: Comfyui-Box-v1.0.7-win64.zip (148.46 MB)\n\n### 升级提示\n\n已有环境配置无需重配。`gpuOnly` 字段原样保留，启动时自动映射为 `--highvram`。\n"
 }
