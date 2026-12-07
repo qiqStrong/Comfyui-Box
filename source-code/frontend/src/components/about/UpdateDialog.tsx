@@ -95,10 +95,7 @@ export function UpdateDialog({ open, onOpenChange, currentVersion }: UpdateDialo
       return (
         <div className="flex flex-col items-center justify-center gap-6 py-8">
           <CheckCircle className="size-10 text-success" />
-          <div className="space-y-2 text-center">
-            <p className="font-medium">{t('update.readyToUpdate') || '更新已准备就绪'}</p>
-            <p className="text-sm text-muted-foreground">{t('update.pleaseWait') || '请稍候'}</p>
-          </div>
+          <p className="font-medium">{t('update.readyToUpdate') || '更新已准备就绪'}</p>
           <Button onClick={handleApplyUpdate} size="lg">
             <RotateCcw className="mr-2 size-4" />
             {t('update.restartToUpdate') || '重启应用以完成更新'}
@@ -157,7 +154,12 @@ export function UpdateDialog({ open, onOpenChange, currentVersion }: UpdateDialo
             </div>
 
             <div className="flex flex-col gap-2">
-              <Button onClick={handleDownloadUpdate} size="sm" className="w-full">
+              <Button
+                onClick={handleDownloadUpdate}
+                size="sm"
+                className="w-full"
+                disabled={downloadState === 'downloading'}
+              >
                 <Download className="mr-2 size-4" />
                 {downloadState === 'downloading'
                   ? (t('update.downloading') || '正在下载更新...')

@@ -3306,7 +3306,8 @@
     "restartNow": "立即重启更新",
     "later": "稍后",
     "backgroundStarted": "已开始后台下载",
-    "backgroundStartedDesc": "可以继续使用软件，进度见右下角"
+    "backgroundStartedDesc": "可以继续使用软件，进度见右下角",
+    "applyFailed": "自动重启失败，请手动点击重启"
   },
   "dependency": {
     "title": "依赖管理",

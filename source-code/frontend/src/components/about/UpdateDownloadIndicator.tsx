@@ -57,6 +57,7 @@ export function UpdateDownloadIndicator() {
   const { cancelDownload, applyUpdate, startDownload } = useUpdateDownload()
 
   const [autoApplyIn, setAutoApplyIn] = useState<number | null>(null)
+  const [applyFailed, setApplyFailed] = useState(false)
   const appliedRef = useRef(false)
 
   // 下载中才轮询。状态一旦落到终态，effect 清理函数会停掉定时器。
@@ -98,6 +99,7 @@ export function UpdateDownloadIndicator() {
     if (downloadState !== 'ready') {
       appliedRef.current = false
       setAutoApplyIn(null)
+      setApplyFailed(false)
       return
     }
 
@@ -115,7 +117,13 @@ export function UpdateDownloadIndicator() {
     if (autoApplyIn <= 0) {
       if (appliedRef.current) return
       appliedRef.current = true
-      void applyUpdate()
+      // 必须先把倒计时清掉再发起重启：
+      // apply_update 失败时（更新器 exe 缺失、目录无权限）进程不会退出，
+      // 界面就会永远停在「0 秒后自动重启安装」——既没重启也没报错。
+      setAutoApplyIn(null)
+      void applyUpdate().then((ok) => {
+        if (!ok) setApplyFailed(true)
+      })
       return
     }
 
@@ -134,7 +142,10 @@ export function UpdateDownloadIndicator() {
   const handleManualApply = () => {
     appliedRef.current = true
     setAutoApplyIn(null)
-    void applyUpdate()
+    setApplyFailed(false)
+    void applyUpdate().then((ok) => {
+      if (!ok) setApplyFailed(true)
+    })
   }
 
   const handleRetry = () => {
@@ -220,9 +231,11 @@ export function UpdateDownloadIndicator() {
             <p className="text-xs text-muted-foreground">
               {t('update.autoRestartIn', { seconds: autoApplyIn })}
             </p>
+          ) : applyFailed ? (
+            <p className="text-xs text-destructive">{t('update.applyFailed')}</p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              {isComfyRunning ? t('update.autoRestartPaused') : t('update.restartHint')}
+              {isComfyRunning ? t('update.autoRestartPaused') : t('update.restartToUpdate')}
             </p>
           )}
           <div className="flex gap-2">

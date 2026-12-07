@@ -171,6 +171,24 @@ describe('UpdateDownloadIndicator', () => {
     expect(mocks.applyUpdate).not.toHaveBeenCalled()
   })
 
+  it('自动重启失败时给出明确提示，不停在「0 秒后自动重启安装」', async () => {
+    vi.useFakeTimers()
+    mocks.isRunning = false
+    // apply_update 失败（更新器 exe 缺失、目录无权限）时进程不会退出
+    mocks.applyUpdate.mockResolvedValue(false)
+
+    act(() => {
+      useAppUpdateStore.getState().setDownloadStatus({ state: 'ready', percentage: 100 })
+    })
+    render(<UpdateDownloadIndicator />)
+
+    await advanceSeconds(11)
+
+    expect(mocks.applyUpdate).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('自动重启失败，请手动点击重启')).toBeInTheDocument()
+    expect(screen.queryByText(/0 秒后自动重启安装/)).not.toBeInTheDocument()
+  })
+
   it('下载失败时展示错误并可重试', async () => {
     mocks.startDownload.mockResolvedValue(true)
 

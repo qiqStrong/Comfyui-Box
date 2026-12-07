@@ -115,6 +115,29 @@ describe('UpdateDialog', () => {
     expect(screen.getByRole('button', { name: /正在下载更新/ })).toBeInTheDocument()
   })
 
+  it('下载进行中按钮禁用，避免重复触发被后端拒绝', () => {
+    seedUpdateInfo()
+    act(() => {
+      useAppUpdateStore.getState().setDownloadStatus({ state: 'downloading', percentage: 30 })
+    })
+
+    render(<UpdateDialog open onOpenChange={vi.fn()} currentVersion="V1.0.8" />)
+
+    const button = screen.getByRole('button', { name: /正在下载更新/ }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+  })
+
+  it('就绪屏不再出现「请稍候」这类自相矛盾的副标题', () => {
+    seedUpdateInfo()
+    act(() => {
+      useAppUpdateStore.getState().setDownloadStatus({ state: 'ready', percentage: 100 })
+    })
+
+    render(<UpdateDialog open onOpenChange={vi.fn()} currentVersion="V1.0.8" />)
+
+    expect(screen.queryByText('请稍候...')).not.toBeInTheDocument()
+  })
+
   it('就绪屏点重启调用 apply_update', async () => {
     mocks.applyUpdate.mockResolvedValue(true)
     seedUpdateInfo()

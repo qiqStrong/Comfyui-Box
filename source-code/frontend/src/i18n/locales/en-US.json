@@ -3203,7 +3203,8 @@
     "restartNow": "Restart and update",
     "later": "Later",
     "backgroundStarted": "Background download started",
-    "backgroundStartedDesc": "You can keep using the app, progress is shown at the bottom right"
+    "backgroundStartedDesc": "You can keep using the app, progress is shown at the bottom right",
+    "applyFailed": "Auto-restart failed, please restart manually"
   },
   "dependency": {
     "title": "Dependency Management",
