@@ -16,6 +16,18 @@ from ..utils.logger import app_logger as logger
 from .version_cache import _parse_version
 
 
+# fetch 要下载远端新增对象，比 rev-parse / tag -l 这类本地命令慢一个数量级。
+# 统一 30 秒对 ComfyUI 这种长期未同步的仓库必然超时（一次补 65 个 tag、
+# 数月的 commit），超时后拉不到新 tag，版本列表就永远停在旧版本。
+DEFAULT_GIT_TIMEOUT = 30
+FETCH_GIT_TIMEOUT = 180
+
+
+def _is_fetch_command(args: List[str]) -> bool:
+    """判断是否为 fetch 类命令（需要长超时）。"""
+    return bool(args) and args[0] == "fetch"
+
+
 class GitManager:
     """Git 操作管理器"""
     
@@ -473,18 +485,32 @@ class GitManager:
                 else:
                     logger.dev(f"[GitManager] 尝试直连 GitHub ({attempt + 1}/{len(mirrors_to_try)})")
                 
-                result = subprocess.run(
-                    cmd,
-                    cwd=str(work_dir),
-                    capture_output=True,
-                    text=True,
-                    timeout=timeout or 30,
-                    encoding='utf-8',
-                    errors='replace',
-                    env=env,
-                    creationflags=creation_flags
+                effective_timeout = timeout or (
+                    FETCH_GIT_TIMEOUT if _is_fetch_command(args) else DEFAULT_GIT_TIMEOUT
                 )
-                
+
+                try:
+                    result = subprocess.run(
+                        cmd,
+                        cwd=str(work_dir),
+                        capture_output=True,
+                        text=True,
+                        timeout=effective_timeout,
+                        encoding='utf-8',
+                        errors='replace',
+                        env=env,
+                        creationflags=creation_flags
+                    )
+                except subprocess.TimeoutExpired:
+                    # 超时也要换下一个镜像重试。以前超时直接跳出整个循环，
+                    # 第一个镜像卡住就等于整条命令失败，直连根本没机会试。
+                    last_error = f"Git 命令执行超时（{effective_timeout} 秒）"
+                    logger.warning(
+                        f"[GitManager] {last_error} | 命令: {' '.join(args[:3])} | "
+                        f"目标: {mirror or '直连 GitHub'}"
+                    )
+                    continue
+
                 if result.returncode == 0:
                     if attempt > 0:
                         logger.dev(f"[GitManager] 镜像 fallback 成功: {mirror or '直连 GitHub'}")
@@ -680,15 +706,18 @@ class GitManager:
         try:
             fetch_result = self._run_git_command(['fetch', 'origin', '--prune'])
             if not fetch_result["success"]:
+                # fetch 失败时必须报错，不能退回本地 git tag -l / log：
+                # 本地引用是上次成功同步的结果，拿它当"最新版本"会让用户
+                # 以为已经是最新版，实际可能落后十几个版本。
                 error_msg = fetch_result.get('error', '')
-                if self._is_ownership_error(error_msg):
-                    return {
-                        "versions": [],
-                        "has_more": False,
-                        "error_type": "ownership",
-                        "error": error_msg,
-                        "repo_path": str(self.repo_path) if self.repo_path else ""
-                    }
+                logger.warning(f"[GitManager] 刷新版本列表失败（fetch 未成功）: {error_msg}")
+                return {
+                    "versions": [],
+                    "has_more": False,
+                    "error_type": "ownership" if self._is_ownership_error(error_msg) else "fetch_failed",
+                    "error": error_msg,
+                    "repo_path": str(self.repo_path) if self.repo_path else ""
+                }
             
             result = self._run_git_command(['tag', '-l', '--sort=-version:refname'])
             if not result["success"]:
@@ -810,10 +839,17 @@ class GitManager:
                 
                 fetch_result = self._run_git_command(['fetch', 'origin', '--prune'])
                 if not fetch_result["success"]:
+                    # 关键：fetch 失败必须直接返回，绝不能往下走。
+                    # 以前只有 ownership 错误才返回，其他失败（超时、网络）
+                    # 继续执行 git tag -l 拿到本地旧引用，new_* 为空，于是走到
+                    # touch_cache_timestamp 把时间戳刷成"刚刚同步过"，之后整个
+                    # 缓存有效期（stable 24h / dev 6h）都不再尝试 fetch ——
+                    # 版本列表就此永久卡在旧版本，用户只能看到几个月前的版本。
                     error_msg = fetch_result.get('error', '')
-                    if self._is_ownership_error(error_msg):
-                        logger.warning(f"[GitManager] 后台更新失败（权限问题）: {error_msg}")
-                        return
+                    logger.warning(
+                        f"[GitManager] 后台更新失败（fetch 未成功，保留原缓存时间戳）: {error_msg}"
+                    )
+                    return
                 
                 result = self._run_git_command(['tag', '-l', '--sort=-version:refname'])
                 if not result["success"]:
@@ -960,15 +996,18 @@ class GitManager:
         try:
             fetch_result = self._run_git_command(['fetch', 'origin', '--prune'])
             if not fetch_result["success"]:
+                # fetch 失败时必须报错，不能退回本地 git tag -l / log：
+                # 本地引用是上次成功同步的结果，拿它当"最新版本"会让用户
+                # 以为已经是最新版，实际可能落后十几个版本。
                 error_msg = fetch_result.get('error', '')
-                if self._is_ownership_error(error_msg):
-                    return {
-                        "versions": [],
-                        "has_more": False,
-                        "error_type": "ownership",
-                        "error": error_msg,
-                        "repo_path": str(self.repo_path) if self.repo_path else ""
-                    }
+                logger.warning(f"[GitManager] 刷新版本列表失败（fetch 未成功）: {error_msg}")
+                return {
+                    "versions": [],
+                    "has_more": False,
+                    "error_type": "ownership" if self._is_ownership_error(error_msg) else "fetch_failed",
+                    "error": error_msg,
+                    "repo_path": str(self.repo_path) if self.repo_path else ""
+                }
             
             latest_commit_result = self._run_git_command([
                 'rev-parse', f'origin/{current_branch}'
@@ -1081,10 +1120,17 @@ class GitManager:
                 
                 fetch_result = self._run_git_command(['fetch', 'origin', '--prune'])
                 if not fetch_result["success"]:
+                    # 关键：fetch 失败必须直接返回，绝不能往下走。
+                    # 以前只有 ownership 错误才返回，其他失败（超时、网络）
+                    # 继续执行 git tag -l 拿到本地旧引用，new_* 为空，于是走到
+                    # touch_cache_timestamp 把时间戳刷成"刚刚同步过"，之后整个
+                    # 缓存有效期（stable 24h / dev 6h）都不再尝试 fetch ——
+                    # 版本列表就此永久卡在旧版本，用户只能看到几个月前的版本。
                     error_msg = fetch_result.get('error', '')
-                    if self._is_ownership_error(error_msg):
-                        logger.warning(f"[GitManager] 后台更新失败（权限问题）: {error_msg}")
-                        return
+                    logger.warning(
+                        f"[GitManager] 后台更新失败（fetch 未成功，保留原缓存时间戳）: {error_msg}"
+                    )
+                    return
                 
                 latest_commit_result = self._run_git_command([
                     'rev-parse', f'origin/{branch}'

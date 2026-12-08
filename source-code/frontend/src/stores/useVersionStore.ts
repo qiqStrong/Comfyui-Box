@@ -327,6 +327,29 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               gitOwnershipError: false,
             })
             break
+
+          case 'fetch_failed':
+            // 拉取远端失败（超时或网络不可达）。
+            // 本地 tag 是上次同步的旧快照，绝不能当最新列表展示——
+            // 那会让用户以为已经是最新版，实际落后十几个版本。
+            set({
+              versions: {
+                ...get().versions,
+                [type]: page === 1 ? [] : get().versions[type],
+              },
+              pagination: {
+                ...get().pagination,
+                [type]: {
+                  page,
+                  hasMore: false,
+                  loading: false,
+                },
+              },
+              loading: false,
+              error: `网络连接失败，无法获取远端版本列表（本地版本信息可能已过期）。${response.error || ''}`.trim(),
+              gitOwnershipError: false,
+            })
+            break
             
           default:
             // 未知错误
