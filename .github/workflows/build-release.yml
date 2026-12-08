@@ -1,0 +1,82 @@
+name: Build Release Package
+
+# 为什么要有这个 workflow：
+# 国内网络上传 148MB 的发布包到 uploads.github.com 会随机返回 408
+# （直连 113KB/s 或代理 40KB/s 都不稳定，10MB 都可能超时）。
+# 本机打包 + 本机上传这条路在慢网下不可靠。
+#
+# 让 GitHub 的 Windows runner 自己构建并上传：构建产物在 GitHub 内网流转，
+# 上传是秒级，且构建环境固定可复现。
+#
+# 用法：
+#   1. 本地先创建 tag 和 release（gh release create，不带资产）
+#   2. gh workflow run build-release.yml -f tag=v1.0.12
+#   3. 构建完成后资产自动挂到该 release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag（例如 v1.0.12）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: 配置 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 安装后端依赖
+        working-directory: source-code
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install --upgrade pip
+          .venv\Scripts\pip.exe install -r backend\requirements.txt
+          .venv\Scripts\pip.exe install pyinstaller
+
+      - name: 构建安装包
+        working-directory: source-code
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.tag }}" -replace '^v', ''
+          Write-Host "构建版本: $version"
+          # 跳过测试：quality.yml 已覆盖代码检查，这里只负责产出包
+          .\build.ps1 -Version $version -SkipTests
+
+      - name: 校验产物
+        working-directory: source-code
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path "build_scripts" -Filter "*.zip" -Recurse | Select-Object -First 1
+          if (-not $zip) { throw "未找到 zip 产物" }
+          Write-Host "产物: $($zip.FullName)"
+          Write-Host "大小: $([math]::Round($zip.Length / 1MB, 2)) MB"
+          if ($zip.Length -lt 100MB) { throw "产物体积异常（小于 100MB），构建可能不完整" }
+
+      - name: 上传到 Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $zip = Get-ChildItem -Path "source-code/build_scripts" -Filter "*.zip" -Recurse | Select-Object -First 1
+          gh release upload "${{ inputs.tag }}" $zip.FullName --clobber
+          Write-Host "已上传: $($zip.Name)"
