@@ -227,6 +227,11 @@ export interface EnvironmentConfig {
   acceleration: {
     // 计算设备
     computeDevice: string       // "" | "nvidia:0" | "amd:0" | "intel:0" | "intel-arc:0" | "cpu"
+
+    // 当前生效的预设方案 ID（后端字段 current_preset_id）。
+    // 缺了它，应用预设后环境配置里没有"我是哪个预设"的记录，
+    // 重新打开设置页只能靠逐字段比对反推。
+    currentPresetId?: string
     
     // 极客模式配置
     geekMode?: GeekMode

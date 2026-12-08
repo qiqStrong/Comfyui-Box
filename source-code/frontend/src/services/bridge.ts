@@ -562,6 +562,23 @@ class BridgeService implements EnvironmentAPI {
   // ========== 预设管理 API ==========
 
   /**
+   * 应用预设方案到环境
+   */
+  async applyPreset(envId: string, presetId: string): Promise<{
+    success: boolean;
+    error_code?: string;
+    error_message?: string;
+  }> {
+    if (isDevelopment()) {
+      // 开发环境走内存 mock，不需要真实环境
+      const { applyPreset: mockApplyPreset } = await import('@/mocks/env');
+      await mockApplyPreset(envId, presetId);
+      return { success: true };
+    }
+    return this.callApi('apply_preset', envId, presetId);
+  }
+
+  /**
    * 导出当前环境配置为预设
    */
   async exportPreset(envId: string, name: string, description: string = '', vramRequirement: string = 'N/A'): Promise<{

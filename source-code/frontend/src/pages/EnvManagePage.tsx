@@ -240,6 +240,9 @@ export default function EnvManagePage() {
       acceleration: {
         ...currentConfig.acceleration,
         ...pendingPresetConfig,
+        // 记录本次应用的预设 ID：没有它，配置里只剩一堆散字段，
+        // 下次打开只能靠逐字段比对反推用的是哪个预设
+        currentPresetId: pendingPresetId,
         geekMode: currentConfig.acceleration?.geekMode
       }
     }

@@ -282,29 +282,24 @@ export const useEnvStore = create<EnvStore>((set, get) => ({
   applyPreset: async (envId: string, presetId: string) => {
     set({ loading: true, error: null })
     try {
-      // 检查是否在开发环境
-      const isDev = !window.pywebview || !window.pywebview.api
-      
-      if (isDev) {
-        // 使用 Mock 数据
-        const { applyPreset: mockApplyPreset } = await import('@/mocks/env')
-        await mockApplyPreset(envId, presetId)
-        
-        // 重新获取环境列表（强制刷新）
-        const response = await bridgeService.getEnvironments()
-        
-        if (!response.success) {
-          throw new Error(response.error_message || 'Failed to fetch environments')
-        }
-        
-        set({
-          environments: response.environments || [],
-          loading: false
-        })
-      } else {
-        // TODO: 后端需要实现预设方案API
-        throw new Error('预设方案功能尚未实现')
+      // 开发环境的 mock 由 bridgeService 内部处理，这里不再分支
+      const response = await bridgeService.applyPreset(envId, presetId)
+
+      if (!response.success) {
+        throw new Error(response.error_message || 'Failed to apply preset')
       }
+
+      // 重新获取环境列表（强制刷新）
+      const envResponse = await bridgeService.getEnvironments()
+
+      if (!envResponse.success) {
+        throw new Error(envResponse.error_message || 'Failed to fetch environments')
+      }
+
+      set({
+        environments: envResponse.environments || [],
+        loading: false
+      })
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : 'Failed to apply preset',
