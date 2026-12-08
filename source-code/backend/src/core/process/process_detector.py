@@ -188,61 +188,76 @@ class ProcessDetector:
             端口号，如果未指定则返回 8188（ComfyUI 默认端口）
         """
         default_port = 8188
-        
+
         try:
-            # 遍历命令行参数
-            for i, arg in enumerate(cmdline):
-                # 处理 --port 参数
-                if arg == "--port":
-                    # 格式: --port 8188
-                    if i + 1 < len(cmdline):
-                        try:
-                            port = int(cmdline[i + 1])
-                            logger.debug(f"从命令行提取端口: {port} (--port 格式)")
-                            return port
-                        except ValueError:
-                            logger.warning(f"无效的端口值: {cmdline[i + 1]}")
-                            continue
-                elif arg.startswith("--port="):
-                    # 格式: --port=8188
-                    try:
-                        port_str = arg.split("=", 1)[1]
-                        port = int(port_str)
-                        logger.debug(f"从命令行提取端口: {port} (--port= 格式)")
-                        return port
-                    except (ValueError, IndexError):
-                        logger.warning(f"无效的端口参数: {arg}")
-                        continue
-                
-                # 处理 --listen 参数
-                elif arg == "--listen":
-                    # 格式: --listen 0.0.0.0:8188
-                    if i + 1 < len(cmdline):
-                        listen_value = cmdline[i + 1]
-                        port = self._extract_port_from_listen(listen_value)
-                        if port:
-                            logger.debug(f"从命令行提取端口: {port} (--listen 格式)")
-                            return port
-                elif arg.startswith("--listen="):
-                    # 格式: --listen=0.0.0.0:8188
-                    try:
-                        listen_value = arg.split("=", 1)[1]
-                        port = self._extract_port_from_listen(listen_value)
-                        if port:
-                            logger.debug(f"从命令行提取端口: {port} (--listen= 格式)")
-                            return port
-                    except IndexError:
-                        logger.warning(f"无效的 listen 参数: {arg}")
-                        continue
-            
+            # 分两趟：--port 是 ComfyUI 的端口真源，--listen 里的端口只是兼容写法。
+            # 顺序扫会把 `--listen 0.0.0.0:8188 --port 8190` 解析成 8188，
+            # 实际监听的是 8190，探测会连错端口。
+            port = self._extract_from_port_arg(cmdline)
+            if port:
+                return port
+
+            port = self._extract_from_listen_arg(cmdline)
+            if port:
+                return port
+
             # 未找到端口参数，返回默认端口
             logger.debug(f"命令行中未指定端口，使用默认端口: {default_port}")
             return default_port
-            
+
         except Exception as e:
             # 发生异常，记录日志并返回默认端口
             logger.warning(f"提取端口时发生异常: {e}，使用默认端口: {default_port}")
             return default_port
+
+    def _extract_from_port_arg(self, cmdline: List[str]) -> Optional[int]:
+        """从 --port / --port= 中取端口。"""
+        for i, arg in enumerate(cmdline):
+            if arg == "--port":
+                # 格式: --port 8188；下一个参数是选项说明 --port 没带值
+                if i + 1 < len(cmdline) and not cmdline[i + 1].startswith("-"):
+                    try:
+                        port = int(cmdline[i + 1])
+                    except ValueError:
+                        logger.warning(f"无效的端口值: {cmdline[i + 1]}")
+                        continue
+                    logger.debug(f"从命令行提取端口: {port} (--port 格式)")
+                    return port
+            elif arg.startswith("--port="):
+                # 格式: --port=8188
+                try:
+                    port = int(arg.split("=", 1)[1])
+                except (ValueError, IndexError):
+                    logger.warning(f"无效的端口参数: {arg}")
+                    continue
+                logger.debug(f"从命令行提取端口: {port} (--port= 格式)")
+                return port
+        return None
+
+    def _extract_from_listen_arg(self, cmdline: List[str]) -> Optional[int]:
+        """从 --listen / --listen= 的值里取端口。"""
+        for i, arg in enumerate(cmdline):
+            if arg == "--listen":
+                # ComfyUI 的 --listen 值是可选的：`--listen --input-directory D:/x`
+                # 里 --listen 不带值（默认 0.0.0.0）。以前不看下一个参数是不是
+                # 另一个选项，把 --input-directory 当端口值解析失败，每轮扫描都
+                # 打一条 warning 刷屏。下一个参数以 - 开头就当 --listen 没带值。
+                if i + 1 < len(cmdline) and not cmdline[i + 1].startswith("-"):
+                    port = self._extract_port_from_listen(cmdline[i + 1])
+                    if port:
+                        logger.debug(f"从命令行提取端口: {port} (--listen 格式)")
+                        return port
+            elif arg.startswith("--listen="):
+                # 格式: --listen=0.0.0.0:8188
+                listen_value = arg.split("=", 1)[1]
+                if not listen_value:
+                    logger.warning(f"无效的 listen 参数: {arg}")
+                    continue
+                port = self._extract_port_from_listen(listen_value)
+                if port:
+                    logger.debug(f"从命令行提取端口: {port} (--listen= 格式)")
+                    return port
+        return None
     
     def _extract_port_from_listen(self, listen_value: str) -> Optional[int]:
         """
@@ -279,7 +294,9 @@ class ProcessDetector:
                 return None
                 
         except ValueError:
-            logger.warning(f"无法从 listen 值中提取端口: {listen_value}")
+            # 取不到端口是正常情况（--listen 可以是主机名或裸 IP），
+            # 调用方有默认端口兜底，不该按告警刷日志
+            logger.debug(f"--listen 值里没有端口，按默认端口处理: {listen_value}")
             return None
     
     def scan_comfyui_processes(self) -> List[Dict]:
