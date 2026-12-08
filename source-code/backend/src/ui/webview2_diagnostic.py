@@ -10,6 +10,36 @@ import sys
 from pathlib import Path
 
 
+def _diagnose_causes(error_info: str) -> list:
+    """
+    按导航错误码给出对应的可能原因。
+
+    写死一份「GPU 驱动不兼容」的清单会把排查方向带偏：
+    2026-12-08 那次白屏的真实原因是渲染进程被中止
+    （WebErrorStatus=ConnectionAborted），跟 GPU 一点关系都没有。
+    """
+    text = (error_info or "").lower()
+    if any(
+        key in text
+        for key in ("connectionaborted", "connectionreset", "connectionclosed", "connectionrefused")
+    ):
+        return [
+            "• 安全软件拦截了浏览器子进程",
+            "• 受限的进程沙箱禁止渲染进程启动",
+            "• 本地端口被代理或防火墙阻断",
+        ]
+    if "timeout" in text:
+        return [
+            "• 本地服务响应超时",
+            "• 代理未就绪或网络策略限制",
+        ]
+    return [
+        "• GPU 驱动不兼容或虚拟机环境",
+        "• 安全软件阻止了浏览器组件",
+        "• 运行时文件不完整",
+    ]
+
+
 def show_webview2_diagnostic(error_info: str = "") -> str:
     """
     弹出 WebView2 诊断窗口，返回用户选择的操作。
@@ -77,11 +107,7 @@ def show_webview2_diagnostic(error_info: str = "") -> str:
     tk.Label(root, text="可能的原因:", font=("Segoe UI", 10, "bold"),
              fg=FG, bg=BG).pack(pady=(4, 2))
 
-    causes = [
-        "• GPU 驱动不兼容或虚拟机环境",
-        "• 安全软件阻止了浏览器组件",
-        "• 运行时文件不完整",
-    ]
+    causes = _diagnose_causes(error_info)
     for cause in causes:
         tk.Label(root, text=cause, font=("Segoe UI", 9), fg=DIM, bg=BG,
                  anchor="w").pack(fill=tk.X, padx=40)

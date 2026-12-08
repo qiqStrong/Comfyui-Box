@@ -1303,6 +1303,14 @@ def main():
         except Exception as e:
             logger.warning(f"[on_webview_ready] OpenFolderDialog monkey-patch 失败: {e}")
 
+        # 订阅导航结果：健康检查只能看到「没有心跳」，看不到为什么。
+        # 把 WebErrorStatus 记下来，失败时才能区分「页面没加载」和「前端脚本没跑」。
+        try:
+            from backend.src.utils.webview_navigation_guard import attach_navigation_logger
+            attach_navigation_logger(window, logger)
+        except Exception as e:
+            logger.debug(f"[on_webview_ready] 导航日志订阅失败: {e}")
+
         # 修正任务栏/标题栏图标。
         # pywebview 6.2.1 的 edgechromium 后端未实现 webview.start(icon=...)，
         # 只有 winforms 后端会设置 Form.Icon，故这里手动写入窗口图标。
@@ -1351,7 +1359,12 @@ def main():
                 pass
             
             logger.warning("[健康检查] 10秒内未收到前端心跳，WebView2 可能未正常初始化")
-            
+
+            # 把导航失败的具体错误码带出来：没有它只能靠猜
+            from backend.src.utils.webview_navigation_guard import build_health_failure_message
+            failure_reason = build_health_failure_message()
+            logger.warning(f"[健康检查] 失败原因: {failure_reason}")
+
             try:
                 window.destroy()
                 time.sleep(0.5)
@@ -1359,7 +1372,7 @@ def main():
                 pass
             
             from backend.src.ui.webview2_diagnostic import show_webview2_diagnostic
-            action = show_webview2_diagnostic("WebView2 控件初始化失败")
+            action = show_webview2_diagnostic(failure_reason)
             
             if action == "safe_mode":
                 set_safe_mode(True)
