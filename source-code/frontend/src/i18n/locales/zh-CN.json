@@ -2550,6 +2550,7 @@
     "copyFailed": "复制失败，请重试",
     "aiAnalysisDev": "AI 分析功能开发中...",
     "translateDev": "翻译功能开发中...",
+    "translateFailed": "日志翻译失败，请检查 AI 配置后重试",
     "original": "原文",
     "log": "日志",
     "autoScroll": "自动滚动",

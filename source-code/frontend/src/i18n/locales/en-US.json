@@ -2447,6 +2447,7 @@
     "copyFailed": "Copy failed, please try again",
     "aiAnalysisDev": "AI analysis feature is under development...",
     "translateDev": "Translation feature is under development...",
+    "translateFailed": "Log translation failed. Check your AI configuration and retry.",
     "original": "Original",
     "log": "Log",
     "autoScroll": "Auto Scroll",

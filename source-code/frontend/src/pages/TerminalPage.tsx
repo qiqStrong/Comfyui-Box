@@ -23,6 +23,7 @@ import { useModelSelectorStore } from '@/stores/useModelSelectorStore'
 import { useAIStore } from '@/stores/useAIStore'
 import { useAPIConfigStore } from '@/stores/useAPIConfigStore'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { buildTranslatePrompt } from '@/lib/terminalTranslate'
 
 const MAX_LOG_LENGTH = 50000
 
@@ -112,6 +113,7 @@ export default function TerminalPage() {
   const [isLoading, setIsLoading] = useState(true) // 加载状态
   const [selectedText, setSelectedText] = useState<string>('') // 选中的文本
   const [isAIAnalyzing, setIsAIAnalyzing] = useState(false) // AI 分析状态
+  const [isTranslating, setIsTranslating] = useState(false) // 日志翻译状态
   const [noErrorConfirmOpen, setNoErrorConfirmOpen] = useState(false) // 无错误日志确认对话框
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false) // 分批推送确认对话框
   const [batchInfo, setBatchInfo] = useState<{ batchCount: number; totalLogs: number } | null>(null)
@@ -390,80 +392,93 @@ export default function TerminalPage() {
     return batches
   }, [])
 
+  /**
+   * 把一段文本发给 AI 助手。
+   *
+   * 日志分析和右键翻译共用同一条链路：选默认模型配置 → 建话题 → 绑系统提示词 →
+   * 发消息 → 跳到 AI 助手。传 existingTopicId 时复用已有话题（批量分析分片用）。
+   *
+   * Returns: 成功返回话题 ID；缺配置或建话题失败返回 undefined
+   */
+  const sendToAIAssistant = useCallback(async (
+    messageContent: string,
+    topicName: string,
+    existingTopicId?: string,
+    navigateToChat = true
+  ): Promise<string | undefined> => {
+    const presets = useSystemPromptStore.getState().presets
+    const comfyuiExpertPreset = presets.find(p => p.name === 'ComfyUI专家')
+
+    await useModelSelectorStore.getState().loadDefaultConfig()
+    const defaultConfigId = useModelSelectorStore.getState().defaultConfigId
+
+    if (!defaultConfigId) {
+      toast.error(t('terminal.noApiConfig'))
+      return undefined
+    }
+
+    let currentTopicId = existingTopicId
+
+    if (!currentTopicId) {
+      const newTopic = await useTopicStore.getState().createTopic(topicName)
+      if (!newTopic) {
+        toast.error(t('terminal.createTopicFailed'))
+        return undefined
+      }
+      currentTopicId = newTopic.id
+
+      if (comfyuiExpertPreset) {
+        await useSystemPromptStore.getState().setActivePreset(currentTopicId, comfyuiExpertPreset.id)
+      }
+
+      await useModelSelectorStore.getState().setActiveConfig(currentTopicId, defaultConfigId)
+    }
+
+    let provider = 'openai'
+    let model = 'gpt-3.5-turbo'
+    const config = await useAPIConfigStore.getState().getConfig(defaultConfigId)
+    if (config) {
+      provider = config.provider
+      model = config.model
+    }
+
+    useTopicStore.getState().setCurrentTopicId(currentTopicId)
+
+    if (navigateToChat) {
+      navigate('/ai-assistant')
+    }
+
+    useAIStore.getState().sendMessage(
+      messageContent,
+      currentTopicId,
+      provider,
+      model,
+      defaultConfigId || undefined,
+      false,
+      false,
+      comfyuiExpertPreset?.content || null
+    )
+
+    return currentTopicId
+  }, [t, navigate])
+
   const analyzeLogs = useCallback(async (logs: Log[], isBatch = false, batchIndex = 0, totalBatches = 1, topicId?: string) => {
     try {
       setIsAIAnalyzing(true)
-      
-      const presets = useSystemPromptStore.getState().presets
-      const comfyuiExpertPreset = presets.find(p => p.name === 'ComfyUI专家')
-      
-      await useModelSelectorStore.getState().loadDefaultConfig()
-      const defaultConfigId = useModelSelectorStore.getState().defaultConfigId
-      
-      if (!defaultConfigId) {
-        toast.error(t('terminal.noApiConfig'))
-        setIsAIAnalyzing(false)
-        return
-      }
-      
-      let currentTopicId = topicId
-      
-      if (!currentTopicId) {
-        const newTopic = await useTopicStore.getState().createTopic('日志分析')
-        if (!newTopic) {
-          toast.error(t('terminal.createTopicFailed'))
-          setIsAIAnalyzing(false)
-          return
-        }
-        currentTopicId = newTopic.id
-        
-        if (comfyuiExpertPreset) {
-          await useSystemPromptStore.getState().setActivePreset(currentTopicId, comfyuiExpertPreset.id)
-        }
-        
-        if (defaultConfigId) {
-          await useModelSelectorStore.getState().setActiveConfig(currentTopicId, defaultConfigId)
-        }
-      }
-      
-      let provider = 'openai'
-      let model = 'gpt-3.5-turbo'
-      if (defaultConfigId) {
-        const config = await useAPIConfigStore.getState().getConfig(defaultConfigId)
-        if (config) {
-          provider = config.provider
-          model = config.model
-        }
-      }
-      
+
       let promptPrefix = '以下是 ComfyUI 运行过程中的错误日志，请帮我分析原因并提供解决方案：\n\n'
       if (isBatch) {
         promptPrefix = `以下是 ComfyUI 运行过程中的错误日志（第 ${batchIndex + 1}/${totalBatches} 批），请帮我分析原因并提供解决方案：\n\n`
       }
-      
+
       const logsText = logs.map(log => `[${log.timestamp}] ${log.message}`).join('\n')
-      const messageContent = promptPrefix + logsText
-      
-      const systemPromptContent = comfyuiExpertPreset?.content || null
-      
-      useTopicStore.getState().setCurrentTopicId(currentTopicId)
-      
-      if (!isBatch || batchIndex === 0) {
-        navigate('/ai-assistant')
-      }
-      
-      useAIStore.getState().sendMessage(
-        messageContent,
-        currentTopicId,
-        provider,
-        model,
-        defaultConfigId || undefined,
-        false,
-        false,
-        systemPromptContent
+
+      return await sendToAIAssistant(
+        promptPrefix + logsText,
+        '日志分析',
+        topicId,
+        !isBatch || batchIndex === 0
       )
-      
-      return currentTopicId
     } catch (error) {
       console.error('AI 分析失败:', error)
       toast.error(t('terminal.aiAnalysisFailed'))
@@ -471,7 +486,7 @@ export default function TerminalPage() {
     } finally {
       setIsAIAnalyzing(false)
     }
-  }, [t, navigate])
+  }, [t, sendToAIAssistant])
 
   const handleAIAnalyze = useCallback(async () => {
     const errorLogs = allLogs.filter(log => log.level === 'ERROR')
@@ -542,11 +557,20 @@ export default function TerminalPage() {
   }
 
   // 右键菜单 - 翻译
-  const handleTranslate = (log: Log) => {
-    // TODO: 调用翻译接口
-    alert(`${t('terminal.translateDev')}\n${t('terminal.original')}: ${log.message}`)
+  const handleTranslate = useCallback(async (log: Log) => {
     setContextMenu(null)
-  }
+
+    if (isTranslating) return
+    setIsTranslating(true)
+    try {
+      await sendToAIAssistant(buildTranslatePrompt(log.message), '日志翻译')
+    } catch (error) {
+      console.error('日志翻译失败:', error)
+      toast.error(t('terminal.translateFailed'))
+    } finally {
+      setIsTranslating(false)
+    }
+  }, [isTranslating, sendToAIAssistant, t])
 
   // 右键菜单 - 日志分析
   const handleContextAIAnalyze = useCallback(async () => {
