@@ -12,6 +12,7 @@ import OperationButtons from './OperationButtons'
 import DependencyTable from './DependencyTable'
 import type { Dependency } from '@/types/dependency'
 import { DependencyStatus } from '@/types/dependency'
+import { isVersionSatisfied } from '@/lib/versionSpec'
 import { useToast } from '@/hooks/useToast'
 import { useEnvStore } from '@/stores/useEnvStore'
 import { Button } from '@/components/ui/Button'
@@ -172,11 +173,13 @@ export default function DependencyListTab() {
                   dep.installed = status.installed
                   dep.installedVersion = status.version
                   
-                  // 判断版本是否匹配
+                  // 判断版本是否匹配：装了但版本不满足约束，要标成「版本不匹配」，
+                  // 否则界面上永远是绿的，用户得自己去 pip list 里比对
                   if (status.installed && status.version && dep.versionSpec) {
-                    // 简单的版本匹配检查（可以后续优化）
-                    dep.versionMatch = true // 暂时标记为匹配，后续可以添加更精确的版本比较
-                    dep.status = DependencyStatus.INSTALLED
+                    dep.versionMatch = isVersionSatisfied(status.version, dep.versionSpec)
+                    dep.status = dep.versionMatch
+                      ? DependencyStatus.INSTALLED
+                      : DependencyStatus.VERSION_MISMATCH
                   } else if (status.installed) {
                     dep.status = DependencyStatus.INSTALLED
                     dep.versionMatch = true
