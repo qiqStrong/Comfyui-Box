@@ -89,22 +89,6 @@ const RECOMMENDED_CREATORS: Creator[] = [
     description: 'AI 模型和数据集平台',
     link: 'https://huggingface.co',
     platform: 'web'
-  },
-  {
-    id: 9,
-    name: 'Midjourney',
-    avatar: '/avatars/midjourney.jpg',
-    description: 'AI 图像生成社区',
-    link: 'https://www.midjourney.com',
-    platform: 'web'
-  },
-  {
-    id: 10,
-    name: 'Leonardo.AI',
-    avatar: '/avatars/leonardo.jpg',
-    description: 'AI 艺术创作平台',
-    link: 'https://leonardo.ai',
-    platform: 'web'
   }
 ]
 

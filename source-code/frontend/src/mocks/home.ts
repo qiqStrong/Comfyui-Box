@@ -5,8 +5,7 @@
 import type {
   SystemMonitorData,
   ComfyUIStatus,
-  FolderShortcut,
-  Creator
+  FolderShortcut
 } from '@/types/home'
 
 /**
@@ -104,60 +103,6 @@ export const mockFolderShortcuts: FolderShortcut[] = [
     icon: 'FolderCog',
     order: 2,
     isDefault: true
-  }
-]
-
-/**
- * Mock 创作者推荐列表
- */
-export const mockCreators: Creator[] = [
-  {
-    id: 1,
-    name: '诶-阿伟哥',
-    avatar: '/avatars/weige.jpg',
-    description: 'ComfyUI最好用的提示词插件作者',
-    link: 'https://space.bilibili.com/520680644',
-    platform: 'bilibili'
-  },
-  {
-    id: 2,
-    name: 'ComfyUI官方',
-    avatar: '/avatars/comfyui.jpg',
-    description: 'ComfyUI官方账号',
-    link: 'https://github.com/comfyanonymous/ComfyUI',
-    platform: 'github'
-  },
-  {
-    id: 3,
-    name: 'Stability AI',
-    avatar: '/avatars/stability.jpg',
-    description: 'Stable Diffusion开发团队',
-    link: 'https://stability.ai',
-    platform: 'web'
-  },
-  {
-    id: 4,
-    name: 'AI绘画教程',
-    avatar: '/avatars/tutorial.jpg',
-    description: '专注AI绘画教程分享',
-    link: 'https://space.bilibili.com/123456789',
-    platform: 'bilibili'
-  },
-  {
-    id: 5,
-    name: 'ComfyUI中文社区',
-    avatar: '/avatars/community.jpg',
-    description: 'ComfyUI中文用户交流社区',
-    link: 'https://github.com/comfyui-cn',
-    platform: 'github'
-  },
-  {
-    id: 6,
-    name: 'AI工具箱',
-    avatar: '/avatars/tools.jpg',
-    description: 'AI工具和插件推荐',
-    link: 'https://www.youtube.com/@aitools',
-    platform: 'youtube'
   }
 ]
 

@@ -1,8 +1,8 @@
 """一键替换应用图标
 
 用法：
-    python scripts/set_app_icon.py                              # 用默认的 v4 设计重新生成
-    python scripts/set_app_icon.py resource/img/icons/app/x.png # 换成指定图片
+    python scripts/set_app_icon.py                                  # 用默认的 v4 设计重新生成
+    python scripts/set_app_icon.py build_scripts/assets/x.png       # 换成指定图片
     python scripts/set_app_icon.py D:/design/new.png --no-transparent
 
 生成四份产物，全部落在 resource/img/logo/（随包只读资源，唯一来源）：
@@ -14,7 +14,11 @@
 默认会把纯白背景抠成透明（`--no-transparent` 可关闭）。AI 出图的图标基本都是
 不透明白底，不抠的话任务栏上会显示成一个白方块。
 
-若换了新设计并希望长期使用，把图片放进 resource/img/icons/app/ 并改 DEFAULT_SOURCE。
+若换了新设计并希望长期使用，把图片放进 build_scripts/assets/ 并改 DEFAULT_SOURCE。
+
+源图刻意放在 build_scripts/assets/ 而不是 resource/ 下：resource/ 会被 vite 的
+publicDir 全量复制进 dist，再被 PyInstaller 打进安装包，5MB 级设计稿放进去会让
+安装包凭空多背十几 MB，而运行时根本用不到（产物已在 resource/img/logo/）。
 """
 
 import argparse
@@ -27,7 +31,9 @@ sys.path.insert(0, str(SOURCE_ROOT))
 from backend.src.utils.icon_builder import build_app_icons, describe_ico  # noqa: E402
 
 RESOURCE_LOGO_DIR = SOURCE_ROOT / "resource" / "img" / "logo"
-DEFAULT_SOURCE = SOURCE_ROOT / "resource" / "img" / "icons" / "app" / "comfyui-box-v4.png"
+# 构建期素材目录：不随包、不参与 vite publicDir 复制，仅本脚本读取
+BUILD_ASSETS_DIR = SOURCE_ROOT / "build_scripts" / "assets"
+DEFAULT_SOURCE = BUILD_ASSETS_DIR / "comfyui-box-v4.png"
 ICO_PATH = RESOURCE_LOGO_DIR / "icon.ico"
 PNG_PATH = RESOURCE_LOGO_DIR / "icon.png"
 FAVICON_PATH = RESOURCE_LOGO_DIR / "favicon.ico"
