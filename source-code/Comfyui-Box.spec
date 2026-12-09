@@ -4,7 +4,8 @@
 - 入口: source-code/backend/main.py
 - exe 图标: source-code/resource/img/logo/icon.ico
 - 数据文件:
-    source-code/resource -> resource     (onedir 下落到 _internal/resource，含图标/模型/默认配置模板)
+    source-code/resource/{config,models,img/logo} -> 同名子目录
+        (onedir 下落到 _internal/resource，只含运行时必读的配置模板/模型/图标)
     source-code/dist     -> dist         (onedir 下落到 _internal/dist，main.py 已做 _internal 回退)
 - 依赖: pythonnet / webview 用 collect_all 收集 native 依赖
 """
@@ -24,7 +25,12 @@ a = Analysis(
     pathex=[BACKEND, ROOT],
     binaries=[*pythonnet_bins, *webview_bins],
     datas=[
-        (os.path.join(ROOT, 'resource'), 'resource'),
+        # 只收运行时真正会读的子目录：config 模板、NSFW 模型、窗口/托盘图标。
+        # img 下的 icons/avatars/qr 已由 vite publicDir 复制进 dist，这里再整包
+        # resource 会让同一批文件在 _internal 下出现两份。
+        (os.path.join(ROOT, 'resource', 'config'), 'resource/config'),
+        (os.path.join(ROOT, 'resource', 'models'), 'resource/models'),
+        (os.path.join(ROOT, 'resource', 'img', 'logo'), 'resource/img/logo'),
         (os.path.join(ROOT, 'dist'), 'dist'),
     ],
     hiddenimports=[

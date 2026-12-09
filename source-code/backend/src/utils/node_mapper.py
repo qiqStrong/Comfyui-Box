@@ -20,10 +20,12 @@ from dataclasses import dataclass, field
 
 from backend.src.utils.paths import get_data_dir, get_cache_dir, get_resource_config_dir
 from backend.src.utils.logger import app_logger as logger
+from backend.src.utils.remote_data_urls import COMFYUI_API_NODES_URL
 
 
 EXTENSION_NODE_MAP_URL = "https://raw.githubusercontent.com/ltdrdata/ComfyUI-Manager/main/extension-node-map.json"
-COMFYREGISTRY_API_URL = "https://raw.githubusercontent.com/qiqStrong/Comfyui-Box/main/comfyui_api_nodes.json"
+# 别名保留：外部模块按旧名引用，统一取值见 remote_data_urls
+COMFYREGISTRY_API_URL = COMFYUI_API_NODES_URL
 CACHE_FILE_NAME = "extension_node_map.json"
 CACHE_DURATION = 24 * 60 * 60
 CACHE_VERSION = 4

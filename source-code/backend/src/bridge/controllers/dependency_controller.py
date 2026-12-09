@@ -16,6 +16,7 @@ from pathlib import Path
 from datetime import datetime
 
 from ...utils.logger import app_logger as logger
+from ...utils.remote_data_urls import PYTORCH_MAPPING_URL as _PYTORCH_MAPPING_DATA_URL
 from ...utils.path_serializer import serialize_response
 from ...utils.python_command import PythonCommandBuilder
 from ...utils.subprocess_utils import popen_powershell, get_creation_flags
@@ -214,7 +215,7 @@ def _get_pypi_mirror_config(mirror_source: str) -> dict:
 class DependencyController:
     """依赖管理控制器"""
     
-    PYTORCH_MAPPING_URL = "https://raw.githubusercontent.com/qiqStrong/Comfyui-Box/refs/heads/main/pytorch_mapping.json"
+    PYTORCH_MAPPING_URL = _PYTORCH_MAPPING_DATA_URL
     _pytorch_mapping_cache = None
     _pytorch_mapping_cache_time = None
     _pytorch_mapping_cache_ttl = 86400

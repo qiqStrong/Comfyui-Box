@@ -7,8 +7,11 @@ block_cipher = None
 # 必需数据文件
 _datas = [
     ('dist', 'dist'),
-    # 随包只读资源（图标、模型、默认配置模板），由 get_resource_dir() 解析
-    ('resource', 'resource'),
+    # 随包只读资源，由 get_resource_dir() 解析为 _internal/resource。
+    # 只收 config 模板 / NSFW 模型 / 窗口图标；img 下其余子目录已在 dist 里，避免双份。
+    ('resource/config', 'resource/config'),
+    ('resource/models', 'resource/models'),
+    ('resource/img/logo', 'resource/img/logo'),
     ('comfyui_box_version.py', '.'),
     ('backend/__init__.py', 'backend'),
     (os.path.join('backend', 'src'), os.path.join('backend', 'src')),

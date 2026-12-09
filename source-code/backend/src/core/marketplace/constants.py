@@ -7,6 +7,8 @@
 from pathlib import Path
 import sys
 
+from backend.src.utils.remote_data_urls import COMFYUI_API_NODES_URL
+
 
 # ============================================================================
 # 数据源 URL
@@ -22,7 +24,8 @@ CUSTOM_NODE_LIST_URL = "https://raw.githubusercontent.com/Comfy-Org/ComfyUI-Mana
 NODE_MAP_URL = "https://raw.githubusercontent.com/Comfy-Org/ComfyUI-Manager/refs/heads/main/extension-node-map.json"
 
 # ComfyUI 官方 API 数据（由 Comfyui-Box 通过 GitHub Action 定期拉取）
-COMFYUI_API_URL = "https://raw.githubusercontent.com/qiqStrong/Comfyui-Box/main/comfyui_api_nodes.json"
+# 与 utils/node_mapper.py 共用同一常量，改地址只需改 remote_data_urls
+COMFYUI_API_URL = COMFYUI_API_NODES_URL
 
 
 # ============================================================================

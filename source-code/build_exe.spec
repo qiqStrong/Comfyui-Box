@@ -7,9 +7,13 @@ block_cipher = None
 # 必需数据文件
 _datas = [
     ('dist', 'dist'),
-    # 随包只读资源（图标、模型、默认配置模板），由 backend/src/utils/paths.py 的
-    # get_resource_dir() 解析为 _internal/resource
-    ('resource', 'resource'),
+    # 随包只读资源，由 backend/src/utils/paths.py 的 get_resource_dir() 解析为 _internal/resource。
+    # 只收运行时真正会读的三类：config 模板、NSFW 模型、窗口/托盘图标。
+    # 不整包 resource —— img 下的 icons/avatars/qr 已由 vite publicDir 复制进 dist，
+    # 再整包会让同一批文件在 _internal 下出现两份，安装包白白变大。
+    ('resource/config', 'resource/config'),
+    ('resource/models', 'resource/models'),
+    ('resource/img/logo', 'resource/img/logo'),
     ('comfyui_box_version.py', '.'),
     ('backend/__init__.py', 'backend'),
     (os.path.join('backend', 'src'), os.path.join('backend', 'src')),
