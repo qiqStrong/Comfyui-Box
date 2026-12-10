@@ -142,13 +142,6 @@ export function FloatingWindowApp() {
     })
     .filter(Boolean) as { id: string; label: string }[]
 
-  const opacity = settings.opacity / 100
-  
-  useEffect(() => {
-    console.log(`[FloatingWindow] settings.opacity: ${settings.opacity}, opacity: ${opacity}`)
-    console.log(`[FloatingWindow] background: color-mix(in srgb, hsl(var(--bg-surface)) ${settings.opacity}%, transparent)`)
-  }, [settings.opacity, opacity])
-
   return (
     <div
       className="floating-window"
