@@ -4,7 +4,7 @@
 管理 ComfyUI 版本列表的本地缓存，支持：
 - 按环境路径隔离缓存
 - 分页数据累积缓存
-- 不同版本类型的不同有效期（stable: 24h, dev: 1h）
+- 不同版本类型的不同有效期（stable: 24h, dev: 6h，见 STABLE_CACHE_DURATION / DEV_CACHE_DURATION）
 - 后台更新触发判断
 - 增量获取支持（标签详情、提交详情）
 """
@@ -115,10 +115,13 @@ class VersionCache:
     def _lock_file(self, file_obj, exclusive: bool = False):
         """
         锁定文件（跨平台）
-        
+
+        注意：Windows 的 msvcrt.locking 只有字节锁，LK_RLCK/LK_NBLCK 都是排他锁，
+        不存在真正的共享锁——读锁在 Windows 上同样互斥。失败被吞掉是可接受的：
+        本应用是单进程，缓存另有损坏恢复兜底，锁最坏只导致偶发缓存重建，不会损坏数据。
         Args:
             file_obj: 文件对象
-            exclusive: 是否为排他锁（默认为共享锁）
+            exclusive: 是否为排他锁（Windows 下两者等价，仅 Linux 有真正的共享锁）
         """
         if sys.platform == 'win32':
             if exclusive:

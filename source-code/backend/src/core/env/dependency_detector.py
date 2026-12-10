@@ -230,49 +230,25 @@ class DependencyDetector:
     
     def _detect_cuda_version(self, python_path: str, dependencies: Dict[str, str]) -> str:
         """
-        Detect CUDA version from system nvcc.
-        
+        Detect CUDA version from the installed PyTorch build tag.
+
+        CUDA 版本编码在 torch 的版本号里（如 ``2.12.0+cu130`` → ``13.0``）。
+        直接读已解析的 pip 版本串，不依赖系统 ``nvcc``——整合包通常不带
+        nvcc，调 nvcc 会返回空、误导 UI 显示"无 CUDA"。
+
         Args:
-            python_path: The path to the Python executable (not used, kept for compatibility)
-            dependencies: Dictionary of installed packages (not used, kept for compatibility)
-            
+            python_path: The path to the Python executable (unused, kept for compatibility)
+            dependencies: Dictionary of installed packages from pip list
+
         Returns:
-            CUDA version string
+            CUDA version string (e.g. "13.0"), or empty string if torch has no CUDA build tag
         """
-        try:
-            # Windows 平台需要隐藏控制台窗口
-            creation_flags = 0
-            if platform.system() == "Windows":
-                creation_flags = subprocess.CREATE_NO_WINDOW
-            
-            # Try to get CUDA version from nvcc --version
-            result = subprocess.run(
-                ["nvcc", "--version"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                creationflags=creation_flags
-            )
-            
-            if result.returncode == 0:
-                # Parse version from output like:
-                # "Cuda compilation tools, release 12.1, V12.1.105"
-                output = result.stdout
-                
-                # Look for "release X.Y" pattern
-                import re
-                match = re.search(r'release\s+(\d+\.\d+)', output, re.IGNORECASE)
-                if match:
-                    return match.group(1)
-                
-                # Alternative pattern: "V12.1.105"
-                match = re.search(r'V(\d+\.\d+)\.\d+', output)
-                if match:
-                    return match.group(1)
-            
-            return ""
-        except FileNotFoundError:
-            # nvcc not found in PATH
-            return ""
-        except Exception:
-            return ""
+        # shortcut: 解析 torch 版本串的 +cuNNN 后缀；若上游改用非 +cu 命名，
+        # 再改为向目标 python 查询 torch.version.cuda。
+        import re
+        torch_version = dependencies.get("torch", "")
+        match = re.search(r'\+cu(\d{3})', torch_version)
+        if match:
+            digits = match.group(1)
+            return f"{digits[:-1]}.{digits[-1]}"
+        return ""

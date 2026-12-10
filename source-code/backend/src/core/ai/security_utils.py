@@ -38,48 +38,6 @@ def mask_api_key(api_key: str) -> str:
     return f"{api_key[:4]}***{api_key[-4:]}"
 
 
-def ensure_https(url: str) -> str:
-    """
-    确保 URL 使用 HTTPS 协议（除了本地开发环境）
-    
-    自动将 http:// 升级为 https://，但允许本地开发环境使用 HTTP。
-    
-    Args:
-        url: 原始 URL
-        
-    Returns:
-        处理后的 URL（强制 HTTPS 或保持 HTTP for localhost）
-        
-    Examples:
-        >>> ensure_https("http://api.example.com/v1")
-        'https://api.example.com/v1'
-        >>> ensure_https("https://api.example.com/v1")
-        'https://api.example.com/v1'
-        >>> ensure_https("http://localhost:8080/api")
-        'http://localhost:8080/api'
-        >>> ensure_https("http://127.0.0.1:8080/api")
-        'http://127.0.0.1:8080/api'
-        
-    Note:
-        - 本地开发环境（localhost, 127.0.0.1, 0.0.0.0）允许使用 HTTP
-        - 生产环境强制使用 HTTPS
-        - 如果 URL 已经是 HTTPS，保持不变
-    """
-    if not url:
-        return url
-    
-    # 本地开发环境允许 HTTP
-    local_hosts = ["localhost", "127.0.0.1", "0.0.0.0"]
-    if any(host in url for host in local_hosts):
-        return url
-    
-    # 生产环境强制 HTTPS
-    if url.startswith("http://"):
-        return url.replace("http://", "https://", 1)
-    
-    return url
-
-
 def validate_config(config: Dict[str, Any]) -> None:
     """
     验证服务商配置参数的有效性
