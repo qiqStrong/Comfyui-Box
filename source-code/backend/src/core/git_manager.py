@@ -689,12 +689,17 @@ class GitManager:
         return "fetch_failed"
 
     def _describe_broken_repo(self, error_msg: str) -> str:
-        """仓库损坏时给用户可执行的说明，而不是甩一条 git 原文"""
+        """仓库损坏时给用户可执行的说明，而不是甩一条 git 原文
+
+        注意别把"重装核心"写成唯一出路：引用清理后 HEAD 仍可能未出生，
+        这时版本列表已经能正常拉取，切一个版本就能恢复，重装属于过度操作。
+        """
         return (
             "ComfyUI 仓库的 Git 引用已损坏，与网络无关，重试和改代理都不会恢复。\n"
             f"仓库路径：{self.repo_path}\n"
             f"Git 报错：{error_msg}\n"
-            "应用已尝试清理非法引用。若仍失败，请在「环境设置」中重新安装 ComfyUI 核心。"
+            "应用已清理非法引用。请点「刷新列表」重试：版本列表能出来就直接切换到目标版本即可恢复；"
+            "列表仍为空再考虑在「环境设置」中重新安装 ComfyUI 核心。"
         )
 
     def _git_dir(self) -> Optional[Path]:

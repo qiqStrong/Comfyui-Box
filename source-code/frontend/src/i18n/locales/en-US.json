@@ -3048,7 +3048,7 @@
   },
   "repoBroken": {
     "title": "ComfyUI Repository Corrupted",
-    "description": "A Git reference file is corrupted (for example, a branch ref with empty content), so Git refuses every fetch. This is not a network problem - retrying or changing proxy will not help. Invalid references have been cleaned automatically; click retry. If it still fails, reinstall the ComfyUI core from Environment Settings.",
+    "description": "A Git reference file is corrupted (for example, a branch ref with empty content), so Git refuses every fetch. This is not a network problem - retrying or changing proxy will not help. Invalid references have been cleaned automatically; click retry. If the version list appears, simply switch to the target version to recover; only reinstall the ComfyUI core when the list is still empty.",
     "hint": "Tip: Reinstalling the core keeps models and custom_nodes, it only rebuilds the Git repository."
   },
       "branchNotFound": {
