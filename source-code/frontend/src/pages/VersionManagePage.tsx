@@ -44,6 +44,7 @@ function VersionManagePageContent() {
     currentVersion,
     loading,
     error,
+    errorType,
     initialized,
     gitOwnershipError,
     isFixing,
@@ -214,22 +215,28 @@ function VersionManagePageContent() {
   }
   
   if (error && currentVersions.length === 0 && !loading) {
-    let errorType: 'network' | 'branch_not_found' | 'no_tags' | 'no_commits' | 'unknown' = 'unknown'
-    
-    if (error.includes('网络') || error.includes('连接')) {
-      errorType = 'network'
-    } else if (error.includes('分支') && error.includes('不存在')) {
-      errorType = 'branch_not_found'
-    } else if (error.includes('没有任何标签')) {
-      errorType = 'no_tags'
-    } else if (error.includes('没有任何提交')) {
-      errorType = 'no_commits'
+    // 错误类型由后端给出（repo_broken / network / fetch_failed ...），
+    // 不再从错误文案里猜关键词——猜错就会把"仓库损坏"报成"网络连接失败"。
+    let resolvedType: 'network' | 'branch_not_found' | 'no_tags' | 'no_commits' | 'repo_broken' | 'unknown' = 'unknown'
+
+    if (errorType === 'repo_broken') {
+      resolvedType = 'repo_broken'
+    } else if (errorType === 'network' || errorType === 'fetch_failed') {
+      resolvedType = 'network'
+    } else if (errorType === 'branch_not_found') {
+      resolvedType = 'branch_not_found'
+    } else if (errorType === 'no_tags') {
+      resolvedType = 'no_tags'
+    } else if (errorType === 'no_commits') {
+      resolvedType = 'no_commits'
+    } else if (error.includes('网络') || error.includes('连接')) {
+      resolvedType = 'network'
     }
-    
+
     return (
       <div className="h-full">
         <GitErrorAlert
-          errorType={errorType}
+          errorType={resolvedType}
           error={error}
           repoPath={currentEnv?.general?.comfyuiPath || ''}
           onRefresh={handleRefresh}

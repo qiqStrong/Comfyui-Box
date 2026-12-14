@@ -7,9 +7,9 @@
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/Button'
-import { AlertCircle, RefreshCw, ExternalLink, Network, GitBranch, Tag } from 'lucide-react'
+import { AlertCircle, AlertTriangle, RefreshCw, ExternalLink, Network, GitBranch, Tag } from 'lucide-react'
 
-type ErrorType = 'ownership' | 'network' | 'branch_not_found' | 'no_tags' | 'no_commits' | 'unknown'
+type ErrorType = 'ownership' | 'network' | 'branch_not_found' | 'no_tags' | 'no_commits' | 'repo_broken' | 'unknown'
 
 interface GitErrorAlertProps {
   errorType: ErrorType
@@ -50,6 +50,7 @@ export function GitErrorAlert({
           description: t('version.error.ownership.description'),
           variant: 'destructive' as const,
           showRepoPath: true,
+          showErrorDetail: false,
           actions: [
             {
               label: isFixing ? t('version.error.fixing') : t('version.error.fixNow'),
@@ -68,7 +69,27 @@ export function GitErrorAlert({
           ] as ErrorAction[],
           hint: t('version.error.ownership.hint'),
         }
-        
+
+      case 'repo_broken':
+        return {
+          icon: <AlertTriangle className="size-5" />,
+          title: t('version.error.repoBroken.title'),
+          description: t('version.error.repoBroken.description'),
+          variant: 'destructive' as const,
+          showRepoPath: true,
+          showErrorDetail: true,
+          actions: [
+            {
+              label: t('version.error.retry'),
+              onClick: onRefresh,
+              disabled: !onRefresh,
+              icon: <RefreshCw className="size-4" />,
+              variant: 'default' as const,
+            },
+          ] as ErrorAction[],
+          hint: t('version.error.repoBroken.hint'),
+        }
+
       case 'network':
         return {
           icon: <Network className="size-5" />,
@@ -76,6 +97,7 @@ export function GitErrorAlert({
           description: t('version.error.network.description'),
           variant: 'destructive' as const,
           showRepoPath: false,
+          showErrorDetail: false,
           actions: [
             {
               label: t('version.error.retry'),
@@ -95,6 +117,7 @@ export function GitErrorAlert({
           description: t('version.error.branchNotFound.description', { branch: branch || 'unknown' }),
           variant: 'default' as const,
           showRepoPath: false,
+          showErrorDetail: false,
           actions: [
             {
               label: t('version.error.refreshBranches'),
@@ -114,6 +137,7 @@ export function GitErrorAlert({
           description: t('version.error.noTags.description'),
           variant: 'default' as const,
           showRepoPath: false,
+          showErrorDetail: false,
           actions: [
             {
               label: t('version.error.viewDev'),
@@ -135,6 +159,7 @@ export function GitErrorAlert({
           description: t('version.error.noCommits.description', { branch: branch || 'unknown' }),
           variant: 'default' as const,
           showRepoPath: false,
+          showErrorDetail: false,
           actions: [
             {
               label: t('version.error.switchBranch'),
@@ -153,6 +178,7 @@ export function GitErrorAlert({
           description: error || t('version.error.unknown.description'),
           variant: 'destructive' as const,
           showRepoPath: false,
+          showErrorDetail: false,
           actions: [
             {
               label: t('version.error.retry'),
@@ -185,6 +211,12 @@ export function GitErrorAlert({
                 {t('version.error.repoPath')}{repoPath}
               </p>
             </div>
+          )}
+
+          {config.showErrorDetail && error && (
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 font-mono text-xs text-muted-foreground">
+              {error}
+            </pre>
           )}
           
           {config.actions.length > 0 && (

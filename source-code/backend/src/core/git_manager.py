@@ -8,6 +8,7 @@ import platform
 import re
 import os
 import threading
+import time
 from typing import Dict, List, Optional, Callable
 from pathlib import Path
 from datetime import datetime
@@ -21,6 +22,48 @@ from .version_cache import _parse_version
 # 数月的 commit），超时后拉不到新 tag，版本列表就永远停在旧版本。
 DEFAULT_GIT_TIMEOUT = 30
 FETCH_GIT_TIMEOUT = 180
+
+# 中断的 fetch 会在 objects/pack 留下 tmp_pack_*，单个可达数百 MB 且 Git 永不回收。
+# 只清理"明显已经没人写"的残片，避免和后台正在跑的 fetch 抢文件。
+TMP_PACK_MAX_AGE = 300
+
+# 引用文件里唯一合法的内容：完整对象 ID（sha1 / sha256）或符号引用。
+_REF_CONTENT_PATTERN = re.compile(r'^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$')
+
+# 这些错误说明仓库自身坏了，换镜像、重试网络都没用。
+_BROKEN_REPO_PATTERNS = (
+    'bad object refs/',
+    'badrefcontent',
+    'invalid sha1 pointer',
+    'did not send all necessary objects',
+    'not a git repository',
+    'does not have any commits yet',
+    'needed a single revision',
+    'bad revision',
+    'unknown revision',
+)
+
+# 只有这些错误才值得换下一个 GitHub 镜像重试。
+# 之前把 'fatal:' / 'repository' 也算镜像失败，导致任何真实错误
+# （引用损坏、路径不是仓库）都会把每个镜像完整跑一遍，最后返回最后一个镜像的报错。
+_MIRROR_FAILURE_PATTERNS = (
+    'could not resolve host',
+    'failed to connect',
+    'connection timed out',
+    'connection reset',
+    'operation timed out',
+    'network is unreachable',
+    'unable to access',
+    'the requested url returned error',
+    'ssl certificate',
+    'ssl error',
+    'early eof',
+    'rpc failed',
+    'recv failure',
+    'empty reply from server',
+    '404',
+    'not found',
+)
 
 
 def _is_fetch_command(args: List[str]) -> bool:
@@ -451,6 +494,11 @@ class GitManager:
                     "success": False,
                     "error": "未设置仓库路径"
                 }
+
+            # fetch 前先体检引用文件：损坏的引用会让 git 下载完整个 pack
+            # 才在更新引用阶段失败，一次白下载几百 MB。
+            if _is_fetch_command(args) and retry_on_ownership_error:
+                self._sanitize_refs()
             
             proxy_config = self._get_proxy_config()
             proxy_url = proxy_config.get('HTTP_PROXY', '')
@@ -545,7 +593,19 @@ class GitManager:
                             f"请尝试手动修复或联系管理员"
                         )
                     }
-            
+
+            # 引用文件损坏会让所有 fetch 直接 fatal，但对象库和工作区往往完好。
+            # 清理非法引用后重试一次，用户就不必手工修仓库。
+            if retry_on_ownership_error and self._is_broken_repo_error(last_error):
+                logger.warning(f"[GitManager] 检测到仓库引用异常，尝试自动清理: {last_error[:120]}")
+                removed = self._sanitize_refs()
+                if removed:
+                    logger.info(f"[GitManager] 已清理 {removed} 个损坏引用，重试命令...")
+                    return self._run_git_command(args, cwd, retry_on_ownership_error=False)
+
+            if _is_fetch_command(args):
+                self._cleanup_temp_packs()
+
             return {
                 "success": False,
                 "output": "",
@@ -598,18 +658,137 @@ class GitManager:
             return [None]
     
     def _is_mirror_failure(self, stderr: str) -> bool:
-        """检测是否为镜像源失败"""
-        failure_patterns = [
-            "not found",
-            "404",
-            "could not resolve host",
-            "connection timed out",
-            "repository",
-            "unable to access",
-            "fatal:",
-        ]
+        """检测是否为镜像源失败（仅限网络/镜像层错误）
+
+        只匹配真正的网络类错误。任何 git 报错都换镜像重试既慢又掩盖真因：
+        镜像全跑一遍后返回的是最后一个镜像的报错，用户看到的就是
+        "网络连接失败"，而实际问题可能是仓库引用损坏。
+        """
+        if not stderr:
+            return False
         stderr_lower = stderr.lower()
-        return any(pattern in stderr_lower for pattern in failure_patterns)
+        return any(pattern in stderr_lower for pattern in _MIRROR_FAILURE_PATTERNS)
+
+    def _is_broken_repo_error(self, error_msg: str) -> bool:
+        """检测是否为仓库自身损坏（引用非法 / HEAD 未出生 / 不是仓库）
+
+        这类错误跟网络无关，重试、换镜像、改代理都不会好，
+        必须走清理引用或重建仓库的路径。
+        """
+        if not error_msg:
+            return False
+        error_lower = error_msg.lower()
+        return any(pattern in error_lower for pattern in _BROKEN_REPO_PATTERNS)
+
+    def _classify_fetch_error(self, error_msg: str) -> str:
+        """把 fetch 失败归类成前端可处理的错误类型"""
+        if self._is_ownership_error(error_msg):
+            return "ownership"
+        if self._is_broken_repo_error(error_msg):
+            return "repo_broken"
+        return "fetch_failed"
+
+    def _describe_broken_repo(self, error_msg: str) -> str:
+        """仓库损坏时给用户可执行的说明，而不是甩一条 git 原文"""
+        return (
+            "ComfyUI 仓库的 Git 引用已损坏，与网络无关，重试和改代理都不会恢复。\n"
+            f"仓库路径：{self.repo_path}\n"
+            f"Git 报错：{error_msg}\n"
+            "应用已尝试清理非法引用。若仍失败，请在「环境设置」中重新安装 ComfyUI 核心。"
+        )
+
+    def _git_dir(self) -> Optional[Path]:
+        """定位仓库的 .git 目录（兼容 .git 为文件的 worktree）"""
+        if not self._repo_path_str:
+            return None
+
+        candidate = Path(self._repo_path_str) / '.git'
+        if candidate.is_dir():
+            return candidate
+
+        if candidate.is_file():
+            try:
+                content = candidate.read_text(encoding='utf-8', errors='replace').strip()
+            except OSError:
+                return None
+            if content.startswith('gitdir:'):
+                target = content[len('gitdir:'):].strip()
+                resolved = (Path(self._repo_path_str) / target).resolve()
+                return resolved if resolved.is_dir() else None
+
+        return None
+
+    @staticmethod
+    def _is_valid_ref_content(content: str) -> bool:
+        """引用文件内容是否合法（空文件 / 半截哈希都不合法）"""
+        content = content.strip()
+        if not content:
+            return False
+        if content.startswith('ref:'):
+            return True
+        return bool(_REF_CONTENT_PATTERN.match(content))
+
+    def _sanitize_refs(self) -> int:
+        """删除内容非法的引用文件，返回清理数量
+
+        Git 遇到内容为空的 refs/heads/xxx 会直接 fatal（bad object refs/xxx），
+        此后所有 fetch 都失败，而工作区文件和对象库可能完好无损。
+        空引用文件不可能是任何合法状态，删掉即可让仓库重新可用。
+        """
+        git_dir = self._git_dir()
+        if not git_dir:
+            return 0
+
+        removed = 0
+        for sub_dir in ('refs/heads', 'refs/tags', 'refs/remotes'):
+            base = git_dir / sub_dir
+            if not base.is_dir():
+                continue
+            for ref_file in base.rglob('*'):
+                if not ref_file.is_file():
+                    continue
+                try:
+                    content = ref_file.read_text(encoding='utf-8', errors='replace')
+                except OSError:
+                    continue
+                if self._is_valid_ref_content(content):
+                    continue
+                try:
+                    ref_file.unlink()
+                    removed += 1
+                    logger.warning(
+                        f"[GitManager] 已移除损坏的引用文件: "
+                        f"{ref_file.relative_to(git_dir).as_posix()}（内容: {content.strip()[:20]!r}）"
+                    )
+                except OSError as exc:
+                    logger.error(f"[GitManager] 清理引用文件失败: {ref_file} - {exc}")
+
+        return removed
+
+    def _cleanup_temp_packs(self) -> int:
+        """清理中断的 fetch 留下的 tmp_pack_* 残片，返回清理数量"""
+        git_dir = self._git_dir()
+        if not git_dir:
+            return 0
+
+        pack_dir = git_dir / 'objects' / 'pack'
+        if not pack_dir.is_dir():
+            return 0
+
+        deadline = time.time() - TMP_PACK_MAX_AGE
+        removed = 0
+        for leftover in pack_dir.glob('tmp_pack_*'):
+            try:
+                if leftover.stat().st_mtime > deadline:
+                    continue
+                leftover.unlink()
+                removed += 1
+            except OSError:
+                continue
+
+        if removed:
+            logger.info(f"[GitManager] 已清理 {removed} 个中断下载残留的临时包文件")
+        return removed
     
     def get_versions(self, version_type: str = 'stable', page: int = 1, page_size: int = 20, branch: str = None, force_refresh: bool = False) -> Dict:
         """
@@ -710,12 +889,13 @@ class GitManager:
                 # 本地引用是上次成功同步的结果，拿它当"最新版本"会让用户
                 # 以为已经是最新版，实际可能落后十几个版本。
                 error_msg = fetch_result.get('error', '')
-                logger.warning(f"[GitManager] 刷新版本列表失败（fetch 未成功）: {error_msg}")
+                error_type = self._classify_fetch_error(error_msg)
+                logger.warning(f"[GitManager] 刷新版本列表失败（fetch 未成功，{error_type}）: {error_msg}")
                 return {
                     "versions": [],
                     "has_more": False,
-                    "error_type": "ownership" if self._is_ownership_error(error_msg) else "fetch_failed",
-                    "error": error_msg,
+                    "error_type": error_type,
+                    "error": self._describe_broken_repo(error_msg) if error_type == "repo_broken" else error_msg,
                     "repo_path": str(self.repo_path) if self.repo_path else ""
                 }
             
@@ -736,6 +916,17 @@ class GitManager:
             all_tags = [t for t in all_tags if t]
             
             if not all_tags:
+                # 一个标签都没有，同时 HEAD 还没出生 —— 不是"没打标签"，
+                # 是仓库本身没内容，必须区分开。
+                head_check = self._run_git_command(['rev-parse', '--verify', 'HEAD'])
+                if not head_check["success"]:
+                    return {
+                        "versions": [],
+                        "has_more": False,
+                        "error_type": "repo_broken",
+                        "error": self._describe_broken_repo(head_check.get("error", "")),
+                        "repo_path": str(self.repo_path) if self.repo_path else ""
+                    }
                 return {
                     "versions": [],
                     "has_more": False,
@@ -1000,12 +1191,14 @@ class GitManager:
                 # 本地引用是上次成功同步的结果，拿它当"最新版本"会让用户
                 # 以为已经是最新版，实际可能落后十几个版本。
                 error_msg = fetch_result.get('error', '')
-                logger.warning(f"[GitManager] 刷新版本列表失败（fetch 未成功）: {error_msg}")
+                error_type = self._classify_fetch_error(error_msg)
+                logger.warning(f"[GitManager] 刷新版本列表失败（fetch 未成功，{error_type}）: {error_msg}")
                 return {
                     "versions": [],
                     "has_more": False,
-                    "error_type": "ownership" if self._is_ownership_error(error_msg) else "fetch_failed",
-                    "error": error_msg,
+                    "error_type": error_type,
+                    "error": self._describe_broken_repo(error_msg) if error_type == "repo_broken" else error_msg,
+                    "branch": current_branch,
                     "repo_path": str(self.repo_path) if self.repo_path else ""
                 }
             
@@ -1260,7 +1453,18 @@ class GitManager:
             if not fetch_result["success"]:
                 error_msg = fetch_result.get('error', '')
                 logger.warning(f"[GitManager] 拉取远程更新失败: {error_msg}")
-                
+
+                # 仓库损坏时继续读本地数据只会把旧快照当最新版本展示，
+                # 直接报错让用户知道要修仓库。
+                if self._is_broken_repo_error(error_msg):
+                    return {
+                        "versions": [],
+                        "has_more": False,
+                        "error_type": "repo_broken",
+                        "error": self._describe_broken_repo(error_msg),
+                        "repo_path": str(self.repo_path) if self.repo_path else ""
+                    }
+
                 # 检查是否为权限错误
                 if self._is_ownership_error(error_msg):
                     return {
@@ -1516,16 +1720,28 @@ class GitManager:
     def get_current_version(self) -> Dict:
         """
         获取当前版本信息
-        
+
         Returns:
-            dict: 当前版本信息
+            dict: 成功时返回 {"success": True, "id": ..., ...}；
+                  失败时返回 {"success": False, "error_type": ..., "error": ...}。
+                  失败绝不能伪造 id="unknown" 的"版本"——那会让界面把
+                  损坏的仓库显示成一个正常的开发版，用户根本看不出问题在哪。
         """
+        if not self._repo_path_str:
+            return {
+                "success": False,
+                "error_type": "no_repository",
+                "error": "未设置仓库路径"
+            }
+
         try:
             # 获取当前提交的 hash
             result = self._run_git_command(['rev-parse', '--short', 'HEAD'])
             if not result["success"]:
-                raise Exception(result["error"])
-            
+                error_msg = result.get("error", "")
+                logger.error(f"[GitManager] 获取当前版本失败: {error_msg}")
+                return self._current_version_failure(error_msg)
+
             short_hash = result["output"]
             
             # 获取完整 hash
@@ -1555,6 +1771,7 @@ class GitManager:
             version_type = "stable" if tag else "dev"
             
             return {
+                "success": True,
                 "id": short_hash,
                 "tag": tag,
                 "fullHash": full_hash,
@@ -1565,13 +1782,22 @@ class GitManager:
             }
         except Exception as e:
             logger.error(f"[GitManager] 获取当前版本失败: {str(e)}")
+            return self._current_version_failure(str(e))
+
+    def _current_version_failure(self, error_msg: str) -> Dict:
+        """构造当前版本读取失败的返回值"""
+        if self._is_broken_repo_error(error_msg):
             return {
-                "id": "unknown",
-                "timestamp": datetime.now().isoformat(),
-                "message": "无法获取版本信息",
-                "type": "dev",
-                "author": ""
+                "success": False,
+                "error_type": "repo_broken",
+                "error": self._describe_broken_repo(error_msg)
             }
+
+        return {
+            "success": False,
+            "error_type": "unknown",
+            "error": error_msg or "无法获取当前版本信息"
+        }
     
     def get_remote_info(self) -> Dict:
         """

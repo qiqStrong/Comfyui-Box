@@ -244,6 +244,16 @@ class VersionController:
             
             current = self._git_manager.get_current_version()
             
+            # 失败时不能把伪造的版本当成正常数据返回，
+            # 否则界面会把损坏的仓库显示成一个"unknown 开发版"。
+            if not current.get("success", True):
+                return {
+                    "success": False,
+                    "errorType": current.get("error_type", "unknown"),
+                    "error": current.get("error", "无法获取当前版本信息"),
+                    "version": None
+                }
+            
             return {
                 "success": True,
                 "version": current
@@ -251,6 +261,7 @@ class VersionController:
         except Exception as e:
             return {
                 "success": False,
+                "errorType": "unknown",
                 "error": str(e),
                 "version": None
             }

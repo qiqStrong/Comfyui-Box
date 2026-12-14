@@ -201,6 +201,43 @@ describe('VersionManagePage', () => {
     expect(screen.getByText('获取版本列表失败')).toBeInTheDocument()
   })
 
+  it('仓库损坏时应展示仓库修复引导，而不是网络错误', () => {
+    vi.mocked(useVersionStore).mockReturnValue({
+      ...mockVersionStore,
+      error: 'ComfyUI 仓库的 Git 引用已损坏，与网络无关',
+      errorType: 'repo_broken',
+      initialized: true,
+    })
+
+    render(
+      <BrowserRouter>
+        <VersionManagePage />
+      </BrowserRouter>
+    )
+
+    expect(screen.getByText('version.error.repoBroken.title')).toBeInTheDocument()
+    expect(screen.queryByText('version.error.network.title')).not.toBeInTheDocument()
+    // 原始 git 报错要能看到，方便判断是不是同一个问题
+    expect(screen.getByText(/引用已损坏/)).toBeInTheDocument()
+  })
+
+  it('网络类错误类型仍展示网络错误引导', () => {
+    vi.mocked(useVersionStore).mockReturnValue({
+      ...mockVersionStore,
+      error: 'Git 命令执行超时（180 秒）',
+      errorType: 'fetch_failed',
+      initialized: true,
+    })
+
+    render(
+      <BrowserRouter>
+        <VersionManagePage />
+      </BrowserRouter>
+    )
+
+    expect(screen.getByText('version.error.network.title')).toBeInTheDocument()
+  })
+
   it('应该显示稳定版和开发版标签页', () => {
     vi.mocked(useVersionStore).mockReturnValue({
       ...mockVersionStore,

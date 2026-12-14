@@ -14,6 +14,17 @@ import * as versionApi from '@/services/versionApi'
 import { toast } from '@/utils/toast'
 import { useEnvStore } from './useEnvStore'
 
+export type VersionErrorType =
+  | 'ownership'
+  | 'network'
+  | 'fetch_failed'
+  | 'repo_broken'
+  | 'branch_not_found'
+  | 'no_tags'
+  | 'no_commits'
+  | 'no_environment'
+  | 'unknown'
+
 interface VersionStore {
   // 状态
   versions: {
@@ -25,6 +36,8 @@ interface VersionStore {
   branches: BranchesData | null
   loading: boolean
   error: string | null
+  /** 错误类型由后端给出，页面据此决定展示哪套修复引导，不要靠猜错误文案 */
+  errorType: VersionErrorType | null
   initialized: boolean
   
   // Git 所有权错误状态
@@ -102,6 +115,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
   branches: null,
   loading: false,
   error: null,
+  errorType: null,
   initialized: false,
   gitOwnershipError: false,
   isFixing: false,
@@ -176,7 +190,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
     }
     
     // 不设置全局 loading，改为局部状态
-    set({ error: null })
+    set({ error: null, errorType: null })
     
     try {
       const pageSize = 35 // 默认每页35个
@@ -202,6 +216,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
           },
           loading: false,
           error: null,
+          errorType: null,
           gitOwnershipError: false,
           isBackgroundUpdating: {
             ...state.isBackgroundUpdating,
@@ -231,6 +246,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               loading: false,
               error: null,
+              errorType: null,
               gitOwnershipError: false,
             })
             return
@@ -241,6 +257,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               gitOwnershipError: true,
               loading: false,
               error: response.error || 'Git 权限问题',
+              errorType: 'ownership',
             })
             break
             
@@ -261,6 +278,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               loading: false,
               error: '仓库中没有任何标签（稳定版本）。稳定版本需要通过 Git 标签来标记。',
+              errorType: 'no_tags',
               gitOwnershipError: false,
             })
             break
@@ -282,6 +300,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               loading: false,
               error: response.error || '分支中没有任何提交',
+              errorType: 'no_commits',
               gitOwnershipError: false,
             })
             break
@@ -303,6 +322,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               loading: false,
               error: response.error || '远程分支不存在。请检查分支名称或拉取最新的远程更新。',
+              errorType: 'branch_not_found',
               gitOwnershipError: false,
             })
             break
@@ -324,6 +344,30 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               loading: false,
               error: '网络连接失败。请检查网络连接或远程仓库地址。',
+              errorType: 'network',
+              gitOwnershipError: false,
+            })
+            break
+
+          case 'repo_broken':
+            // 仓库 Git 引用损坏。跟网络无关，重试和改代理都没用，
+            // 必须先修仓库，所以给一套完全不同的引导。
+            set({
+              versions: {
+                ...get().versions,
+                [type]: page === 1 ? [] : get().versions[type],
+              },
+              pagination: {
+                ...get().pagination,
+                [type]: {
+                  page,
+                  hasMore: false,
+                  loading: false,
+                },
+              },
+              loading: false,
+              error: response.error || 'ComfyUI 仓库的 Git 引用已损坏，无法读取版本列表。',
+              errorType: 'repo_broken',
               gitOwnershipError: false,
             })
             break
@@ -347,6 +391,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               loading: false,
               error: `网络连接失败，无法获取远端版本列表（本地版本信息可能已过期）。${response.error || ''}`.trim(),
+              errorType: 'fetch_failed',
               gitOwnershipError: false,
             })
             break
@@ -368,6 +413,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               loading: false,
               error: response.error || '获取版本列表失败',
+              errorType: 'unknown',
               gitOwnershipError: false,
             })
         }
@@ -391,6 +437,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
         },
         loading: false,
         error: null,
+        errorType: null,
         gitOwnershipError: false,
         isBackgroundUpdating: {
           ...state.isBackgroundUpdating,
@@ -406,6 +453,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       set({ 
         loading: false, 
         error: '获取版本列表失败',
+        errorType: 'unknown',
         gitOwnershipError: false,
       })
     }
@@ -817,13 +865,13 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
   
   // 切换分支
   switchBranch: async (branchName: string) => {
-    set({ loading: true, error: null })
+    set({ loading: true, error: null, errorType: null })
     
     try {
       const result = await versionApi.switchBranch(branchName)
       
       if (!result.success) {
-        set({ loading: false, error: result.message })
+        set({ loading: false, error: result.message, errorType: null })
         toast.error(result.message)
         return
       }
@@ -850,13 +898,13 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
   
   // 更新远端地址
   updateRemoteUrl: async (url: string) => {
-    set({ loading: true, error: null })
+    set({ loading: true, error: null, errorType: null })
     
     try {
       const result = await versionApi.updateRemoteUrl(url)
       
       if (!result.success) {
-        set({ loading: false, error: result.message })
+        set({ loading: false, error: result.message, errorType: null })
         return
       }
       
@@ -916,6 +964,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       branches: null,
       loading: false,
       error: null,
+      errorType: null,
       initialized: false,
       pagination: {
         stable: { page: 1, hasMore: true, loading: false },
