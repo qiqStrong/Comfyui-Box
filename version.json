@@ -1,8 +1,8 @@
 {
-  "version": "v1.0.13",
-  "published_at": "2026-12-10T05:46:59Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.13/Comfyui-Box-v1.0.13-win64.zip",
-  "file_size": 118292629,
-  "file_hash": "ddd2bdd824336b8f0e76e014c6b680858f74b652d7dd42f5624d4a6b809d8753",
-  "release_notes": "## V1.0.13\n\n### 修复：整合包/无 nvcc 环境下 CUDA 版本显示为空\n\n环境设置中 CUDA 版本此前通过调用系统 `nvcc --version` 获取。ComfyUI 整合包通常不携带 nvcc，导致检测返回空值、界面误显示\"无 CUDA\"；且 nvcc 版本与 PyTorch 编译版本可能不一致。\n\n现在直接从已安装的 PyTorch 版本串解析 CUDA 构建标签（如 `2.12.0+cu130` → `13.0`），不再依赖系统工具链，并补充了单元测试覆盖。\n\n### 代码清理（无行为变化）\n\n- 移除 AI 控制器中 5 个被同名后定义覆盖的死方法（合并残留）\n- 移除全仓无调用点的 `ensure_https` 函数\n- 移除无路由引用的 ModelManagePage 与构建未使用的遗留 PyInstaller spec\n- 清理悬浮窗每秒打印的调试日志\n\n### 升级\n\n下载 `Comfyui-Box-v1.0.13-win64.zip`，解压覆盖到现有安装目录。请先退出 Comfyui-Box 主程序。\n\nV1.0.12 及更早版本可直接在应用内点「检查更新」升级。\n"
+  "version": "v1.0.14",
+  "published_at": "2026-12-14T09:59:52Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.14/Comfyui-Box-v1.0.14-win64.zip",
+  "file_size": 129005865,
+  "file_hash": "9649a533f076b1c36f98b461ff168a8272bedc71a0fab1649d334aab527357c5",
+  "release_notes": "## V1.0.14\n\n### 修复：核心管理报「网络连接失败」，实际是仓库引用损坏\n\nV1.0.13 仍然无法更新核心，界面显示「当前运行版本 unknown」和「网络连接失败」。真实原因是 ComfyUI 仓库的 `.git/refs/heads/main` 内容为空，git 对所有 fetch 直接返回 `fatal: bad object refs/heads/main`，与网络完全无关。\n\n三处缺陷：\n\n1. **错误归类错**：镜像失败判定把 `fatal:` 当成网络错误，于是每个镜像都被完整跑一遍，最后返回最后一个镜像的报错 —— 引用损坏被报成网络问题，用户一直在查网络和代理。\n2. **伪造版本号**：读取当前版本失败时返回 `id=\"unknown\"`、`type=\"dev\"`、时间戳为当前时刻的\"版本\"，界面把它当成正常的开发版渲染。\n3. **临时包不回收**：中断的 fetch 在 `objects/pack` 留下 `tmp_pack_*`，单个几十到上百 MB 且永不清理（实测累积 16 个）。\n\n改动：\n\n- 收紧镜像失败判定，只认真正的网络类错误；新增 `repo_broken` 错误类型，与网络错误彻底分开。\n- 新增引用自愈：清理内容非法（空文件 / 半截哈希）的引用文件。fetch 前主动体检，命令因引用损坏失败时清理并自动重试一次。\n- 当前版本读取失败时返回 `success=false` + 错误类型，不再伪造版本数据。\n- fetch 失败时清理 5 分钟以上的 `tmp_pack_*`，避免和进行中的 fetch 抢文件。\n- 前端直接使用后端给的错误类型，不再猜文案；新增「仓库已损坏」引导卡片，展示原始 git 报错与重装核心的出路。\n\n### 升级\n\n下载 `Comfyui-Box-v1.0.14-win64.zip`，解压覆盖到现有安装目录。请先退出 Comfyui-Box 主程序。\n\nV1.0.13 及更早版本可直接在应用内点「检查更新」升级。\n\n### 如果升级后仍显示仓库损坏\n\n进入「核心管理」点「刷新列表」。应用会自动清理损坏引用并重新同步远端标签；若仍失败，请到「环境设置」重新安装 ComfyUI 核心（models、custom_nodes 不会被删除）。\n"
 }
