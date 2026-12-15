@@ -1,17 +1,19 @@
 """
 下载管理器
-用于下载更新包，支持断点续传和本地文件检查
+用于下载更新包，支持分片并发、断点续传和本地文件检查
 """
 
 import os
 import json
+import time
 import hashlib
 import requests
-from typing import Dict, Optional, Callable, TYPE_CHECKING
+from typing import Dict, List, Optional, Callable, TYPE_CHECKING
 from pathlib import Path
 from datetime import datetime
 
 from backend.src.utils.logger import app_logger as logger
+from . import segmented_download
 
 if TYPE_CHECKING:
     from _hashlib import Hash as HashType
@@ -19,11 +21,29 @@ else:
     HashType = object
 
 
+class _PrecomputedDigest:
+    """把已经算好的 SHA256 伪装成 hashlib 对象，喂给 _finalize_download 复用校验逻辑。"""
+
+    def __init__(self, hexdigest: str):
+        self._hexdigest = hexdigest
+
+    def hexdigest(self) -> str:
+        return self._hexdigest
+
+
 class UpdateDownloader:
-    """更新包下载管理器，支持断点续传"""
+    """更新包下载管理器，支持分片并发与断点续传"""
     
-    CHUNK_SIZE = 8192
+    # 256KB：之前 8KB 一块，129MB 要读 16000 次并回调 16000 次，纯开销
+    CHUNK_SIZE = 256 * 1024
     REQUEST_TIMEOUT = 30
+    # 单文件分片并发数。GitHub release 单连接常被限到两三百 KB/s，
+    # 多连接才能吃满带宽；源不支持 Range 时会自动退回单连接
+    SEGMENT_CONNECTIONS = 4
+    SEGMENT_MIN_SIZE = 4 * 1024 * 1024
+    # 网络抖动时的自动续传次数（不清空已下载部分）
+    AUTO_RETRY = 2
+    PROGRESS_INTERVAL = 0.25
     
     def __init__(self, temp_dir: Optional[str] = None, settings_manager=None):
         """
@@ -220,14 +240,12 @@ class UpdateDownloader:
         try:
             partial_file = self._get_partial_file_path(filename)
             meta_file = self._get_metadata_path(filename)
+            seg_state = segmented_download.state_path(partial_file)
             
-            if os.path.exists(partial_file):
-                os.remove(partial_file)
-                logger.info(f"[UpdateDownloader] 已清理部分下载文件: {partial_file}")
-            
-            if os.path.exists(meta_file):
-                os.remove(meta_file)
-                logger.info(f"[UpdateDownloader] 已清理元数据文件: {meta_file}")
+            for path, label in ((partial_file, "部分下载文件"), (seg_state, "分片状态文件"), (meta_file, "元数据文件")):
+                if os.path.exists(path):
+                    os.remove(path)
+                    logger.info(f"[UpdateDownloader] 已清理{label}: {path}")
             
             return True
         except Exception as e:
@@ -277,7 +295,14 @@ class UpdateDownloader:
         
         result["has_partial"] = True
         result["partial_file"] = partial_file
-        result["downloaded_size"] = os.path.getsize(partial_file)
+        # 分片下载会预分配整文件，此时文件大小 == 总大小，但实际只下了一部分。
+        # 进度必须取元数据里记录的真实已下字节数，否则续传界面会显示 100%。
+        file_size = os.path.getsize(partial_file)
+        recorded = metadata.get("downloaded_size")
+        if isinstance(recorded, int) and 0 <= recorded < file_size:
+            result["downloaded_size"] = recorded
+        else:
+            result["downloaded_size"] = file_size
         result["total_size"] = metadata.get("expected_size", 0)
         result["version_match"] = metadata.get("version") == expected_version
         result["hash_match"] = metadata.get("expected_hash") == expected_hash
@@ -302,7 +327,7 @@ class UpdateDownloader:
         version: Optional[str] = None
     ) -> Dict:
         """
-        下载更新包，支持断点续传
+        下载更新包，支持分片并发与断点续传
         
         Args:
             url: 下载链接
@@ -337,6 +362,9 @@ class UpdateDownloader:
         if not filename.endswith(".zip"):
             filename = f"Comfyui-Box-update-{int(datetime.now().timestamp())}.zip"
         
+        partial_file = self._get_partial_file_path(filename)
+        final_file = os.path.join(self._temp_dir, filename)
+        
         try:
             local_check = self.check_local_file(file_hash, filename)
             if local_check["exists"] and local_check["hash_match"]:
@@ -350,38 +378,49 @@ class UpdateDownloader:
                 }
             
             partial_info = self.get_partial_download_info(filename, version or "", file_hash or "")
-            
+            existing_size = 0
             if partial_info["has_partial"] and partial_info["version_match"] and partial_info["hash_match"]:
-                logger.info(f"[UpdateDownloader] 发现有效的部分下载，尝试续传")
-                return self._download_with_resume(
-                    url=url,
-                    filename=filename,
-                    file_size=file_size,
-                    file_hash=file_hash,
-                    progress_callback=progress_callback,
-                    dev_token=dev_token,
-                    asset_id=asset_id,
-                    repo_owner=repo_owner,
-                    repo_name=repo_name,
-                    version=version,
-                    existing_size=partial_info["downloaded_size"]
-                )
-            
-            if partial_info["has_partial"]:
-                logger.info(f"[UpdateDownloader] 部分下载已过期，清理后重新下载")
+                existing_size = partial_info["downloaded_size"]
+                logger.info(f"[UpdateDownloader] 发现有效的部分下载，尝试续传: {existing_size} 字节")
+            elif partial_info["has_partial"]:
+                logger.info("[UpdateDownloader] 部分下载已过期，清理后重新下载")
                 self._cleanup_partial_download(filename)
             
-            return self._download_fresh(
-                url=url,
-                filename=filename,
-                file_size=file_size,
+            metadata = {
+                "url": url,
+                "filename": filename,
+                "expected_hash": file_hash,
+                "expected_size": file_size,
+                "downloaded_size": existing_size,
+                "started_at": datetime.now().isoformat(),
+                "version": version
+            }
+            self._save_download_metadata(metadata)
+            
+            candidates = self._build_candidates(url, dev_token, asset_id, repo_owner, repo_name)
+            fetched = self._fetch_to_partial(
+                candidates, partial_file, file_size, progress_callback, metadata
+            )
+            if not fetched["success"]:
+                return {"success": False, "error": fetched.get("error", "下载失败")}
+            
+            downloaded = fetched["downloaded"]
+            total_size = fetched["total_size"]
+            
+            sha256_hash = None
+            if file_hash:
+                # 分片是乱序写入的，拼不出增量哈希，收尾时整读一遍（129MB 约 0.3 秒）
+                sha256_hash = _PrecomputedDigest(self.calculate_file_hash(partial_file))
+            
+            return self._finalize_download(
+                partial_file=partial_file,
+                final_file=final_file,
+                downloaded=downloaded,
+                total_size=total_size,
                 file_hash=file_hash,
-                progress_callback=progress_callback,
-                dev_token=dev_token,
-                asset_id=asset_id,
-                repo_owner=repo_owner,
-                repo_name=repo_name,
-                version=version
+                sha256_hash=sha256_hash,
+                metadata=metadata,
+                resumed=fetched.get("resumed", False) or existing_size > 0
             )
             
         except Exception as e:
@@ -392,189 +431,203 @@ class UpdateDownloader:
             }
         finally:
             self._is_downloading = False
-    
-    def _download_fresh(
+
+    def _build_candidates(
         self,
         url: str,
-        filename: str,
-        file_size: int,
-        file_hash: Optional[str],
-        progress_callback: Optional[Callable[[int, int], None]],
         dev_token: Optional[str],
         asset_id: Optional[int],
         repo_owner: Optional[str],
-        repo_name: Optional[str],
-        version: Optional[str]
-    ) -> Dict:
-        """全新下载"""
-        logger.info(f"[UpdateDownloader] 开始全新下载: {url}")
+        repo_name: Optional[str]
+    ) -> List[tuple]:
+        """构造候选下载源列表 [(url, headers, label), ...]，按优先级排列
+
+        顺序：镜像主节点 → 镜像备用节点 → GitHub 直连。
+        参考 models_manager 的做法：源是一个列表而不是单个地址，前一个挂了
+        自动换下一个，而不是让用户自己去猜哪个镜像能用。
+        """
+        headers = {"User-Agent": "Comfyui-Box-UpdateDownloader"}
         
-        partial_file = self._get_partial_file_path(filename)
-        final_file = os.path.join(self._temp_dir, filename)
+        token = dev_token
+        if not token and self._settings_manager:
+            token = self._settings_manager.get_github_api_token()
         
-        metadata = {
-            "url": url,
-            "filename": filename,
-            "expected_hash": file_hash,
-            "expected_size": file_size,
-            "downloaded_size": 0,
-            "started_at": datetime.now().isoformat(),
-            "version": version
-        }
-        self._save_download_metadata(metadata)
+        if token and asset_id and repo_owner and repo_name:
+            api_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/releases/assets/{asset_id}"
+            logger.info(f"[UpdateDownloader] 使用 GitHub API 下载私有仓库资产 (asset_id={asset_id})")
+            return [(
+                api_url,
+                {**headers, "Authorization": f"token {token}", "Accept": "application/octet-stream"},
+                "GitHub API"
+            )]
         
-        download_url, headers = self._prepare_download_request(
-            url, dev_token, asset_id, repo_owner, repo_name
-        )
-        
-        proxies = self._get_proxy_config()
-        
+        candidates: List[tuple] = []
         try:
-            response = requests.get(
-                download_url, 
-                headers=headers, 
-                stream=True, 
-                timeout=self.REQUEST_TIMEOUT,
-                proxies=proxies
-            )
-            
-            if response.status_code != 200:
-                return {
-                    "success": False,
-                    "error": f"下载失败，HTTP 状态码: {response.status_code}"
-                }
-            
-            total_size = int(response.headers.get('content-length', file_size))
-            metadata["expected_size"] = total_size
-            
-            downloaded = 0
-            sha256_hash = hashlib.sha256() if file_hash else None
-            
-            with open(partial_file, 'wb') as f:
-                for chunk in response.iter_content(chunk_size=self.CHUNK_SIZE):
-                    if self._cancel_flag:
-                        logger.info("[UpdateDownloader] 下载已取消")
-                        metadata["downloaded_size"] = downloaded
-                        self._save_download_metadata(metadata)
-                        return {
-                            "success": False,
-                            "error": "下载已取消"
-                        }
-                    
-                    if chunk:
-                        f.write(chunk)
-                        downloaded += len(chunk)
-                        
-                        if sha256_hash:
-                            sha256_hash.update(chunk)
-                        
-                        metadata["downloaded_size"] = downloaded
-                        if downloaded % (self.CHUNK_SIZE * 100) == 0:
-                            self._save_download_metadata(metadata)
-                        
-                        if progress_callback:
-                            try:
-                                progress_callback(downloaded, total_size)
-                            except Exception as e:
-                                logger.warning(f"[UpdateDownloader] 进度回调失败: {e}")
-            
-            return self._finalize_download(
-                partial_file=partial_file,
-                final_file=final_file,
-                downloaded=downloaded,
-                total_size=total_size,
-                file_hash=file_hash,
-                sha256_hash=sha256_hash,
-                metadata=metadata,
-                resumed=False
-            )
-            
-        except requests.exceptions.Timeout:
-            metadata["downloaded_size"] = downloaded if 'downloaded' in locals() else 0
-            self._save_download_metadata(metadata)
-            logger.error("[UpdateDownloader] 下载超时")
-            return {
-                "success": False,
-                "error": "下载超时，请检查网络连接"
-            }
-        except requests.exceptions.ConnectionError:
-            metadata["downloaded_size"] = downloaded if 'downloaded' in locals() else 0
-            self._save_download_metadata(metadata)
-            logger.error("[UpdateDownloader] 网络连接失败")
-            return {
-                "success": False,
-                "error": "网络连接失败，请检查网络设置"
-            }
-    
-    def _download_with_resume(
+            from backend.src.utils.github_mirror import github_mirror_manager
+            if github_mirror_manager.is_enabled():
+                preset = github_mirror_manager.get_current_preset() or {}
+                mirrors = [preset.get("release")]
+                mirrors.extend(preset.get("fallback", {}).get("release", []) or [])
+                for mirror in dict.fromkeys(m for m in mirrors if m):
+                    transformed = github_mirror_manager._do_transform(url, mirror, "release")
+                    if transformed == url:
+                        continue
+                    mirror_headers = github_mirror_manager._get_recommended_headers(mirror, "release")
+                    candidates.append((transformed, {**headers, **mirror_headers}, f"镜像 {mirror}"))
+        except Exception as e:
+            logger.dev(f"[UpdateDownloader] 获取镜像设置失败: {e}")
+        
+        candidates.append((url, headers, "GitHub 直连"))
+        return candidates
+
+    def _fetch_to_partial(
         self,
-        url: str,
-        filename: str,
-        file_size: int,
-        file_hash: Optional[str],
+        candidates: List[tuple],
+        partial_file: str,
+        total_hint: int,
         progress_callback: Optional[Callable[[int, int], None]],
-        dev_token: Optional[str],
-        asset_id: Optional[int],
-        repo_owner: Optional[str],
-        repo_name: Optional[str],
-        version: Optional[str],
-        existing_size: int
+        metadata: Dict
     ) -> Dict:
-        """断点续传下载"""
-        logger.info(f"[UpdateDownloader] 开始断点续传，已下载: {existing_size} 字节")
-        
-        partial_file = self._get_partial_file_path(filename)
-        final_file = os.path.join(self._temp_dir, filename)
-        
-        metadata = self._load_download_metadata(filename)
-        if not metadata:
-            metadata = {
-                "url": url,
-                "filename": filename,
-                "expected_hash": file_hash,
-                "expected_size": file_size,
-                "downloaded_size": existing_size,
-                "started_at": datetime.now().isoformat(),
-                "version": version
-            }
-        
-        download_url, headers = self._prepare_download_request(
-            url, dev_token, asset_id, repo_owner, repo_name
-        )
-        
-        headers["Range"] = f"bytes={existing_size}-"
-        
+        """按候选源依次尝试下载到 .downloading，失败自动换源并续传
+
+        models_manager 的 AUTO_RETRY：一次网络抖动不该让 129MB 白下，
+        中断后从已落盘的字节继续，而不是从头再来。
+        """
         proxies = self._get_proxy_config()
+        last_error = "未知错误"
+        attempts = 0
+        source_index = 0
         
-        try:
-            response = requests.get(
-                download_url, 
-                headers=headers, 
-                stream=True, 
-                timeout=self.REQUEST_TIMEOUT,
-                proxies=proxies
-            )
+        while attempts <= self.AUTO_RETRY:
+            if self._cancel_flag:
+                return {"success": False, "error": "下载已取消"}
             
-            if response.status_code == 416:
-                logger.warning("[UpdateDownloader] Range 请求失败（范围无效），检查文件完整性")
-                if os.path.exists(partial_file):
-                    actual_size = os.path.getsize(partial_file)
-                    if actual_size >= metadata.get("expected_size", 0):
-                        return self._finalize_download(
-                            partial_file=partial_file,
-                            final_file=final_file,
-                            downloaded=actual_size,
-                            total_size=metadata.get("expected_size", 0),
-                            file_hash=file_hash,
-                            sha256_hash=None,
-                            metadata=metadata,
-                            resumed=True
-                        )
-                self._cleanup_partial_download(filename)
-                return self._download_fresh(
-                    url, filename, file_size, file_hash, progress_callback,
-                    dev_token, asset_id, repo_owner, repo_name, version
+            cand_url, cand_headers, label = candidates[source_index % len(candidates)]
+            logger.info(f"[UpdateDownloader] 下载源: {label}")
+            
+            result = self._download_from_source(
+                cand_url, cand_headers, partial_file, total_hint,
+                progress_callback, metadata, proxies
+            )
+            if result["success"]:
+                return result
+            if result.get("cancelled"):
+                return {"success": False, "error": "下载已取消"}
+            
+            last_error = result.get("error", last_error)
+            attempts += 1
+            source_index += 1
+            if attempts <= self.AUTO_RETRY:
+                logger.warning(
+                    f"[UpdateDownloader] 源 {label} 失败（{last_error}），"
+                    f"自动续传重试 {attempts}/{self.AUTO_RETRY}"
                 )
+                time.sleep(min(attempts, 3))
+        
+        return {"success": False, "error": last_error}
+
+    def _download_from_source(
+        self,
+        url: str,
+        headers: Dict,
+        partial_file: str,
+        total_hint: int,
+        progress_callback: Optional[Callable[[int, int], None]],
+        metadata: Dict,
+        proxies: Optional[Dict]
+    ) -> Dict:
+        """从单个源下载：能分片就分片并发，否则退回单连接流式"""
+        probe = segmented_download.probe(
+            url, headers, proxies, timeout=(10, self.REQUEST_TIMEOUT)
+        )
+        total = probe.total_size or total_hint
+        existing = os.path.getsize(partial_file) if os.path.exists(partial_file) else 0
+        
+        if probe.supports_range and total >= self.SEGMENT_MIN_SIZE and self.SEGMENT_CONNECTIONS > 1:
+            logger.info(
+                f"[UpdateDownloader] 启用分片下载: {total} 字节，{self.SEGMENT_CONNECTIONS} 连接"
+            )
+            try:
+                downloaded = segmented_download.download_segmented(
+                    url,
+                    partial_file,
+                    total,
+                    headers=headers,
+                    proxies=proxies,
+                    connections=self.SEGMENT_CONNECTIONS,
+                    chunk_size=self.CHUNK_SIZE,
+                    timeout=(10, self.REQUEST_TIMEOUT),
+                    progress_cb=progress_callback,
+                    should_cancel=lambda: self._cancel_flag,
+                    initial_done=existing
+                )
+                metadata["expected_size"] = total
+                metadata["downloaded_size"] = downloaded
+                self._save_download_metadata(metadata)
+                return {
+                    "success": True,
+                    "downloaded": downloaded,
+                    "total_size": total,
+                    "resumed": existing > 0
+                }
+            except segmented_download.RangeNotSupported:
+                logger.info("[UpdateDownloader] 源不支持分片，退回单连接下载")
+                # 分片会预分配整文件，留下的是带空洞的文件，单连接不能接着写
+                self._remove_partial(partial_file)
+            except segmented_download.SegmentedDownloadError as e:
+                metadata["downloaded_size"] = e.done
+                metadata["expected_size"] = total or metadata.get("expected_size", 0)
+                self._save_download_metadata(metadata)
+                if self._cancel_flag:
+                    return {"success": False, "error": "下载已取消", "cancelled": True}
+                return {"success": False, "error": str(e)}
+        
+        return self._stream_download(
+            url, headers, partial_file, total, progress_callback, metadata, proxies
+        )
+
+    def _stream_download(
+        self,
+        url: str,
+        headers: Dict,
+        partial_file: str,
+        total_hint: int,
+        progress_callback: Optional[Callable[[int, int], None]],
+        metadata: Dict,
+        proxies: Optional[Dict]
+    ) -> Dict:
+        """单连接流式下载（Range 断点续传）"""
+        # 分片下载会把文件预分配成总大小并乱序写入，文件里有空洞，
+        # 它的"大小"不能当连续前缀用来续传，否则会拿 416 直接当成下完。
+        if os.path.exists(segmented_download.state_path(partial_file)):
+            logger.info("[UpdateDownloader] 发现分片状态文件，单连接需从头下载")
+            self._remove_partial(partial_file)
+
+        existing = os.path.getsize(partial_file) if os.path.exists(partial_file) else 0
+        req_headers = dict(headers)
+        if existing > 0:
+            req_headers["Range"] = f"bytes={existing}-"
+        
+        try:
+            response = requests.get(
+                url,
+                headers=req_headers,
+                stream=True,
+                timeout=self.REQUEST_TIMEOUT,
+                proxies=proxies
+            )
+        except requests.RequestException as e:
+            logger.error(f"[UpdateDownloader] 请求失败: {e}")
+            return {"success": False, "error": f"网络连接失败: {e}"}
+        
+        with response:
+            if response.status_code == 416 and existing > 0:
+                return {
+                    "success": True,
+                    "downloaded": existing,
+                    "total_size": max(existing, total_hint),
+                    "resumed": True
+                }
             
             if response.status_code not in (200, 206):
                 return {
@@ -582,133 +635,77 @@ class UpdateDownloader:
                     "error": f"下载失败，HTTP 状态码: {response.status_code}"
                 }
             
-            is_resuming = response.status_code == 206
-            total_size = int(response.headers.get('content-length', 0))
-            
-            if is_resuming:
-                total_size += existing_size
+            if existing > 0 and response.status_code == 206:
+                mode, downloaded = "ab", existing
+                total = total_hint or (existing + int(response.headers.get("Content-Length") or 0))
             else:
-                logger.warning("[UpdateDownloader] 服务器不支持 Range，重新下载")
-                self._cleanup_partial_download(filename)
-                return self._download_fresh(
-                    url, filename, file_size, file_hash, progress_callback,
-                    dev_token, asset_id, repo_owner, repo_name, version
-                )
+                if existing > 0:
+                    logger.warning("[UpdateDownloader] 服务器不支持 Range，重新下载")
+                mode, downloaded = "wb", 0
+                total = int(response.headers.get("Content-Length") or 0) or total_hint
             
-            metadata["expected_size"] = total_size
+            metadata["expected_size"] = total
+            last_report = 0.0
+            last_meta_save = time.monotonic()
             
-            downloaded = existing_size
-            sha256_hash = hashlib.sha256() if file_hash else None
-            
-            if sha256_hash and os.path.exists(partial_file):
-                logger.info("[UpdateDownloader] 正在计算已下载部分的 hash...")
-                with open(partial_file, "rb") as f:
-                    for chunk in iter(lambda: f.read(self.CHUNK_SIZE), b""):
-                        sha256_hash.update(chunk)
-            
-            with open(partial_file, 'ab') as f:
-                for chunk in response.iter_content(chunk_size=self.CHUNK_SIZE):
-                    if self._cancel_flag:
-                        logger.info("[UpdateDownloader] 下载已取消")
-                        metadata["downloaded_size"] = downloaded
-                        self._save_download_metadata(metadata)
-                        return {
-                            "success": False,
-                            "error": "下载已取消"
-                        }
-                    
-                    if chunk:
+            try:
+                with open(partial_file, mode) as f:
+                    for chunk in response.iter_content(chunk_size=self.CHUNK_SIZE):
+                        if self._cancel_flag:
+                            logger.info("[UpdateDownloader] 下载已取消")
+                            metadata["downloaded_size"] = downloaded
+                            self._save_download_metadata(metadata)
+                            return {"success": False, "error": "下载已取消", "cancelled": True}
+                        
+                        if not chunk:
+                            continue
+                        
                         f.write(chunk)
                         downloaded += len(chunk)
                         
-                        if sha256_hash:
-                            sha256_hash.update(chunk)
-                        
-                        metadata["downloaded_size"] = downloaded
-                        if downloaded % (self.CHUNK_SIZE * 100) == 0:
-                            self._save_download_metadata(metadata)
-                        
-                        if progress_callback:
+                        now = time.monotonic()
+                        if progress_callback and now - last_report >= self.PROGRESS_INTERVAL:
+                            last_report = now
                             try:
-                                progress_callback(downloaded, total_size)
+                                progress_callback(downloaded, total)
                             except Exception as e:
                                 logger.warning(f"[UpdateDownloader] 进度回调失败: {e}")
+                        
+                        if now - last_meta_save >= 1.0:
+                            last_meta_save = now
+                            metadata["downloaded_size"] = downloaded
+                            self._save_download_metadata(metadata)
+            except requests.RequestException as e:
+                metadata["downloaded_size"] = downloaded
+                self._save_download_metadata(metadata)
+                logger.warning(f"[UpdateDownloader] 下载中断: {e}")
+                return {"success": False, "error": f"下载中断: {e}"}
             
-            return self._finalize_download(
-                partial_file=partial_file,
-                final_file=final_file,
-                downloaded=downloaded,
-                total_size=total_size,
-                file_hash=file_hash,
-                sha256_hash=sha256_hash,
-                metadata=metadata,
-                resumed=True
-            )
+            metadata["downloaded_size"] = downloaded
+            self._save_download_metadata(metadata)
             
-        except requests.exceptions.Timeout:
-            metadata["downloaded_size"] = downloaded if 'downloaded' in locals() else existing_size
-            self._save_download_metadata(metadata)
-            logger.error("[UpdateDownloader] 下载超时")
+            if total > 0 and downloaded < total:
+                return {
+                    "success": False,
+                    "error": f"下载不完整 {downloaded}/{total} 字节"
+                }
+            
             return {
-                "success": False,
-                "error": "下载超时，请检查网络连接"
+                "success": True,
+                "downloaded": downloaded,
+                "total_size": total or downloaded,
+                "resumed": existing > 0 and mode == "ab"
             }
-        except requests.exceptions.ConnectionError:
-            metadata["downloaded_size"] = downloaded if 'downloaded' in locals() else existing_size
-            self._save_download_metadata(metadata)
-            logger.error("[UpdateDownloader] 网络连接失败")
-            return {
-                "success": False,
-                "error": "网络连接失败，请检查网络设置"
-            }
-    
-    def _prepare_download_request(
-        self,
-        url: str,
-        dev_token: Optional[str],
-        asset_id: Optional[int],
-        repo_owner: Optional[str],
-        repo_name: Optional[str]
-    ) -> tuple:
-        """准备下载请求的 URL 和 headers"""
-        download_url = url
-        headers = {
-            "User-Agent": "Comfyui-Box-UpdateDownloader"
-        }
-        
-        if dev_token and asset_id and repo_owner and repo_name:
-            api_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/releases/assets/{asset_id}"
-            download_url = api_url
-            headers["Authorization"] = f"token {dev_token}"
-            headers["Accept"] = "application/octet-stream"
-            logger.info(f"[UpdateDownloader] 使用 GitHub API 下载私有仓库资产 (asset_id={asset_id})")
-        elif self._settings_manager:
-            token = self._settings_manager.get_github_api_token()
-            if token and asset_id and repo_owner and repo_name:
-                api_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/releases/assets/{asset_id}"
-                download_url = api_url
-                headers["Authorization"] = f"token {token}"
-                headers["Accept"] = "application/octet-stream"
-                logger.info(f"[UpdateDownloader] 使用 GitHub API 下载私有仓库资产 (asset_id={asset_id})")
-        
-        if download_url == url:
+
+    def _remove_partial(self, partial_file: str) -> None:
+        """删除 .downloading 及其分片状态文件"""
+        for path in (partial_file, segmented_download.state_path(partial_file)):
             try:
-                from backend.src.utils.github_mirror import github_mirror_manager
-                if github_mirror_manager.is_enabled():
-                    mirror = github_mirror_manager.get_mirror_for_type("release")
-                    if mirror:
-                        transformed_url, extra_headers = github_mirror_manager.transform_url(
-                            url, "release"
-                        )
-                        if transformed_url != url:
-                            download_url = transformed_url
-                            headers.update(extra_headers)
-                            logger.dev(f"[UpdateDownloader] 使用 release 镜像源: {mirror}")
-            except Exception as e:
-                logger.dev(f"[UpdateDownloader] 获取镜像设置失败: {e}")
-        
-        return download_url, headers
-    
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError as e:
+                logger.warning(f"[UpdateDownloader] 删除临时文件失败: {path} - {e}")
+
     def _finalize_download(
         self,
         partial_file: str,
@@ -825,6 +822,10 @@ class UpdateDownloader:
                     partial_path = self._get_partial_file_path(file)
                     if os.path.exists(partial_path):
                         os.remove(partial_path)
+                    
+                    seg_state = segmented_download.state_path(partial_path)
+                    if os.path.exists(seg_state):
+                        os.remove(seg_state)
         except Exception as e:
             logger.warning(f"[UpdateDownloader] 清理旧缓存失败: {e}")
     
