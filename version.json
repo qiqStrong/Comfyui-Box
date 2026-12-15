@@ -1,8 +1,8 @@
 {
-  "version": "v1.0.16",
-  "published_at": "2026-12-15T01:41:36Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.16/Comfyui-Box-v1.0.16-win64.zip",
-  "file_size": 129028029,
-  "file_hash": "cd260a5599b610f12a9e35a7a6a98ede73f73afefba896bbb6e4dfceab1864f4",
-  "release_notes": "## V1.0.16\n\n### 优化：更新包下载改为多连接分片，中断自动续传\n\nV1.0.15 的更新包下载慢且容易中断：日志显示直连 GitHub 下到 89.6MB 用了 8 分 17 秒（约 180KB/s），最后以 `IncompleteRead` 失败，只能手动重下。\n\n参考 models_manager 的下载实现后，重写了更新下载器：\n\n- **多连接 Range 分片**（models_manager 也没有）：同一个文件按 4 条连接并发拉取，源不支持 Range 时自动退回单连接。实测 129MB 从约 180KB/s 提升到约 1.7MB/s，**71.9 秒**下完且 SHA256 校验通过。\n- **自动续传重试**：网络中断不再直接判死，最多重试 2 次，从已落盘字节继续。\n- **多源候选链**：镜像主节点 → 镜像备用节点 → GitHub 直连，前一个失败自动换下一个。\n- **大 chunk + 进度节流**：8KB → 256KB，进度回调 0.25 秒节流（之前 129MB 要回调 16000 次）。\n- 分片完成区间落盘，跨进程可续传；预分配文件时续传进度取真实字节数，不再显示 100%。\n\n### 升级\n\n下载 `Comfyui-Box-v1.0.16-win64.zip`，解压覆盖到现有安装目录。请先退出 Comfyui-Box 主程序。\n\nV1.0.15 及更早版本可直接在应用内点「检查更新」升级。若之前下到一半中断，重新点下载会自动续传。\n"
+  "version": "v1.0.17",
+  "published_at": "2026-12-15T03:40:31Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.17/Comfyui-Box-v1.0.17-win64.zip",
+  "file_size": 129033416,
+  "file_hash": "45ab95e459a5d2b104305dc829c1cf587023c01fd346f53714f9355efd30daec",
+  "release_notes": "## V1.0.17\n\n### 修复：版本切换后依赖安装失败会留下「假新版」状态\n\n切换到新版本时，Git 已经切过去了，但 pip 装依赖失败（例如镜像缺包）。此前回退依赖前端保存的原始 commit，一旦取不到（仓库引用损坏时 `rev-parse HEAD` 直接失败），流程就停在「Git 已切到新版、环境配置也写成新版号，但 ComfyUI 起不来」的状态。\n\n- 版本切换的原始 commit 由后端记录，依赖安装失败时**后端自动回退** Git 并同步环境版本信息，返回 `rolled_back` 给前端恢复显示。\n- 切换现场带 30 分钟过期时间和 HEAD 校验，之后手动切了别的版本不会被误回退。\n- `get_current_commit` 在分支引用损坏时会先清理非法引用重试，仍失败则从 `.git/logs/HEAD` reflog 取最后一次 commit，不再出现「无法获取当前版本，回退功能不可用」。\n\n### 修复：镜像同步延迟导致依赖装不上\n\n使用清华等镜像安装 ComfyUI 依赖时，镜像尚未收录的新包（实测 `comfyui-workflow-templates-media-assets-02==0.1.36` 在清华源 404、官方源正常）会让整条 `pip install` 直接失败，ComfyUI 启动时报 `ModuleNotFoundError`。\n\n- 指定非官方镜像时自动追加 `--extra-index-url https://pypi.org/simple`，镜像没有的包自动回官方源取。\n\n### 升级\n\n下载 `Comfyui-Box-v1.0.17-win64.zip`，解压覆盖到现有安装目录。请先退出 Comfyui-Box 主程序。\n\nV1.0.16 及更早版本可直接在应用内点「检查更新」升级（V1.0.16 起更新包下载改为多连接分片 + 中断自动续传）。\n"
 }
