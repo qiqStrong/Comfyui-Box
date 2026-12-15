@@ -338,6 +338,12 @@ class PythonCommandBuilder:
         
         if index_url:
             cmd.extend(['--index-url', index_url])
+            # 镜像同步有延迟：新版本 ComfyUI 要求的包可能还没被镜像收录（实测
+            # comfyui-workflow-templates-media-assets-02 在清华源 404、官方源正常），
+            # 只给 --index-url 时 pip 直接报 No matching distribution 失败。
+            # 补一个官方源兜底，镜像没有的包自动回官方源取。
+            if "pypi.org" not in index_url:
+                cmd.extend(['--extra-index-url', 'https://pypi.org/simple'])
         
         if extra_args:
             cmd.extend(extra_args)

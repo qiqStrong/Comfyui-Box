@@ -313,3 +313,96 @@ class _EmptyCache:
 
     def clear_cache(self, repo_path, version_type=None):
         return True
+
+
+# ------------------------------------------------------------ 切换前取 HEAD
+
+
+def test_get_current_commit_falls_back_to_reflog_when_head_unreadable(tmp_path, monkeypatch):
+    """refs/heads/main 损坏时 rev-parse HEAD 失败，但 reflog 还留着上次的 commit。
+
+    取不到 originalCommit 就没有回退能力，依赖安装失败后界面会停在"新版已生效"
+    的假状态，所以必须能从 reflog 兜底。
+    """
+    manager = _make_manager(tmp_path, monkeypatch)
+    git_dir = _init_git_dir(tmp_path)
+    (git_dir / "logs").mkdir(parents=True, exist_ok=True)
+    (git_dir / "logs" / "HEAD").write_text(
+        f"{'0' * 40} {_VALID_SHA} A <a@b.c> 1700000000 +0800\tclone: from x\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        manager,
+        "_run_git_command",
+        lambda args, **kwargs: {"success": False, "output": "", "error": "fatal: Needed a single revision"},
+    )
+
+    assert manager.get_current_commit() == _VALID_SHA
+
+
+def test_get_current_commit_retries_after_sanitizing_broken_ref(tmp_path, monkeypatch):
+    manager = _make_manager(tmp_path, monkeypatch)
+    git_dir = _init_git_dir(tmp_path)
+    broken_ref = git_dir / "refs" / "heads" / "main"
+    broken_ref.write_text("", encoding="utf-8")
+
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            return {"success": False, "output": "", "error": "fatal: Needed a single revision"}
+        return {"success": True, "output": _VALID_SHA, "error": ""}
+
+    monkeypatch.setattr(manager, "_run_git_command", fake_run)
+
+    assert manager.get_current_commit() == _VALID_SHA
+    assert len(calls) == 2
+    assert not broken_ref.exists()
+
+
+def test_get_current_commit_returns_none_without_reflog(tmp_path, monkeypatch):
+    manager = _make_manager(tmp_path, monkeypatch)
+    _init_git_dir(tmp_path)
+    monkeypatch.setattr(
+        manager,
+        "_run_git_command",
+        lambda args, **kwargs: {"success": False, "output": "", "error": "fatal: Needed a single revision"},
+    )
+
+    assert manager.get_current_commit() is None
+
+
+def test_get_current_commit_skips_all_zero_reflog_entry(tmp_path, monkeypatch):
+    manager = _make_manager(tmp_path, monkeypatch)
+    git_dir = _init_git_dir(tmp_path)
+    (git_dir / "logs").mkdir(parents=True, exist_ok=True)
+    (git_dir / "logs" / "HEAD").write_text(
+        f"{'0' * 40} {'0' * 40} A <a@b.c> 1700000000 +0800\tbranch: Created from HEAD\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        manager,
+        "_run_git_command",
+        lambda args, **kwargs: {"success": False, "output": "", "error": "fatal: Needed a single revision"},
+    )
+
+    assert manager.get_current_commit() is None
+
+
+def test_resolve_commit_returns_hash_or_none(tmp_path, monkeypatch):
+    manager = _make_manager(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        manager,
+        "_run_git_command",
+        lambda args, **kwargs: {"success": True, "output": _VALID_SHA, "error": ""},
+    )
+    assert manager.resolve_commit("v0.49.0") == _VALID_SHA
+
+    monkeypatch.setattr(
+        manager,
+        "_run_git_command",
+        lambda args, **kwargs: {"success": False, "output": "", "error": "fatal: bad revision"},
+    )
+    assert manager.resolve_commit("v0.49.0") is None
+    assert manager.resolve_commit("") is None

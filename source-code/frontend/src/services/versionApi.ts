@@ -203,6 +203,8 @@ export async function updateDependencies(): Promise<DependencyUpdateResult> {
       success: response.success,
       message: response.message,
       logFile: response.log_file,
+      rolledBack: response.rolled_back === true,
+      rollbackMessage: response.rollback_message,
     }
   } catch (error) {
     console.error('更新依赖失败:', error)

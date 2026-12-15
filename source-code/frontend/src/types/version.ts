@@ -39,6 +39,9 @@ export interface DependencyUpdateResult {
   success: boolean
   message: string
   logFile?: string
+  /** 依赖安装失败后，后端是否已自动把 Git 回退到切换前的版本 */
+  rolledBack?: boolean
+  rollbackMessage?: string
 }
 
 // 进程状态类型

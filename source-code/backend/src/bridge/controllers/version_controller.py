@@ -4,6 +4,7 @@
 """
 
 import json
+import time
 from typing import Dict, List, Optional
 from pathlib import Path
 
@@ -28,6 +29,12 @@ class VersionController:
         self._environment_manager = environment_manager
         self._comfyui_process = comfyui_process
         self._callback_registered = False
+        # 版本切换后依赖尚未装完的现场：{"original_commit", "target_commit", "created_at"}
+        # 依赖安装失败时靠它自动回退，不再依赖前端记住 originalCommit。
+        self._pending_switch: Optional[Dict] = None
+
+    # 切换现场超过这个时间就作废，避免很久以后一次无关的依赖更新失败被误回退
+    PENDING_SWITCH_TTL = 30 * 60
     
     def set_window(self, window):
         """设置窗口引用"""
@@ -317,6 +324,8 @@ class VersionController:
         if error:
             return {"success": False, "needDependencyUpdate": False, "message": error}
 
+        self._pending_switch = None
+
         try:
             logger.info(f"[VersionController] 开始切换版本: {version_id} ({version_type}), force={force}")
             self._init_managers()
@@ -344,22 +353,20 @@ class VersionController:
             
             logger.info(f"[VersionController] Git 切换成功")
             
-            if self._environment_manager:
-                try:
-                    current_env = self._get_current_environment()
-                    if current_env:
-                        env_id = current_env.get("id")
-                        comfyui_path = current_env.get("general", {}).get("comfyuiPath", "")
-                        
-                        if env_id and comfyui_path:
-                            self._environment_manager._update_version_info(env_id, comfyui_path)
-                            logger.info(f"[VersionController] 已更新环境 {env_id} 的版本信息")
-                except Exception as e:
-                    logger.warning(f"[VersionController] 更新版本信息失败: {e}")
+            self._refresh_environment_version_info()
             
             logger.info(f"[VersionController] 步骤 3: 检查依赖变更")
             need_update = self._dependency_manager.check_dependency_changes()
             logger.info(f"[VersionController] 依赖检查结果: needDependencyUpdate={need_update}")
+
+            # 需要装依赖时记住切换现场：依赖安装失败后由后端自己回退，
+            # 不能只指望前端拿着 originalCommit 来兜底。
+            if need_update:
+                self._pending_switch = {
+                    "original_commit": original_commit,
+                    "target_commit": self._git_manager.resolve_commit(version_id),
+                    "created_at": time.time(),
+                }
             
             return {
                 "success": True,
@@ -369,12 +376,14 @@ class VersionController:
             }
         except Exception as e:
             logger.error(f"[VersionController] 版本切换异常: {str(e)}", exc_info=True)
+            self._pending_switch = None
             
             if original_commit:
                 logger.warning(f"[VersionController] 尝试回退到原始版本: {original_commit[:8]}")
                 rollback_result = self._git_manager.rollback_to_commit(original_commit)
                 if rollback_result.get("success"):
                     logger.info(f"[VersionController] 回退成功")
+                    self._refresh_environment_version_info()
                 else:
                     logger.error(f"[VersionController] 回退失败: {rollback_result.get('message')}")
             
@@ -411,20 +420,10 @@ class VersionController:
                 return rollback_result
             
             logger.info(f"[VersionController] 回退成功")
-            
-            if self._environment_manager:
-                try:
-                    current_env = self._get_current_environment()
-                    if current_env:
-                        env_id = current_env.get("id")
-                        comfyui_path = current_env.get("general", {}).get("comfyuiPath", "")
-                        
-                        if env_id and comfyui_path:
-                            self._environment_manager._update_version_info(env_id, comfyui_path)
-                            logger.info(f"[VersionController] 已更新环境 {env_id} 的版本信息")
-                except Exception as e:
-                    logger.warning(f"[VersionController] 更新版本信息失败: {e}")
-            
+
+            self._pending_switch = None
+            self._refresh_environment_version_info()
+
             return {
                 "success": True,
                 "message": "版本回退成功"
@@ -435,6 +434,70 @@ class VersionController:
                 "success": False,
                 "message": f"版本回退失败: {str(e)}"
             }
+
+    def _refresh_environment_version_info(self) -> None:
+        """把环境配置里记录的版本信息同步成当前 Git HEAD 对应的版本"""
+        if not self._environment_manager:
+            return
+        try:
+            current_env = self._get_current_environment()
+            if not current_env:
+                return
+            env_id = current_env.get("id")
+            comfyui_path = current_env.get("general", {}).get("comfyuiPath", "")
+            if env_id and comfyui_path:
+                self._environment_manager._update_version_info(env_id, comfyui_path)
+                logger.info(f"[VersionController] 已更新环境 {env_id} 的版本信息")
+        except Exception as e:
+            logger.warning(f"[VersionController] 更新版本信息失败: {e}")
+
+    def _consume_pending_switch(self) -> Optional[Dict]:
+        """消费版本切换现场并执行回退；没有可回退的现场时返回 None"""
+        pending = self._pending_switch
+        self._pending_switch = None
+        if not pending or not self._git_manager:
+            return None
+
+        original_commit = pending.get("original_commit")
+        if not original_commit:
+            logger.warning("[VersionController] 切换现场缺少原始 commit，无法自动回退")
+            return None
+
+        if time.time() - pending.get("created_at", 0) > self.PENDING_SWITCH_TTL:
+            logger.info("[VersionController] 切换现场已过期，跳过自动回退")
+            return None
+
+        target_commit = pending.get("target_commit")
+        current_commit = self._git_manager.get_current_commit()
+        if target_commit and current_commit and current_commit != target_commit:
+            logger.info(
+                f"[VersionController] 当前 HEAD {current_commit[:8]} 已不是切换目标 "
+                f"{target_commit[:8]}，跳过自动回退"
+            )
+            return None
+
+        logger.warning(f"[VersionController] 依赖安装失败，自动回退到: {original_commit[:8]}")
+        rollback_result = self._git_manager.rollback_to_commit(original_commit)
+        if not rollback_result.get("success"):
+            message = rollback_result.get("message", "回退失败")
+            logger.error(f"[VersionController] 自动回退失败: {message}")
+            return {"success": False, "message": message}
+
+        self._refresh_environment_version_info()
+        logger.info(f"[VersionController] 自动回退成功: {original_commit[:8]}")
+        return {"success": True, "message": "版本已自动回退到切换前的状态", "commit": original_commit}
+
+    def _attach_rollback_result(self, result: Dict) -> Dict:
+        """依赖安装失败后尝试回退，并把回退结果附加到返回字典"""
+        rollback = self._consume_pending_switch()
+        if not rollback:
+            return result
+        enriched = dict(result)
+        enriched["rolled_back"] = bool(rollback.get("success"))
+        enriched["rollback_message"] = rollback.get("message", "")
+        if rollback.get("commit"):
+            enriched["rollback_commit"] = rollback["commit"]
+        return enriched
     
     def update_dependencies(self) -> Dict:
         """
@@ -453,13 +516,18 @@ class VersionController:
             self._init_managers()
             
             result = self._dependency_manager.update_dependencies()
-            
-            return result
+            if result.get("success"):
+                self._pending_switch = None
+                return result
+
+            # 依赖安装失败时后端自己收尾：Git 已经切到新版本，但环境跑不起来，
+            # 必须回退并同步环境版本信息，否则界面显示的是没装成功的新版本。
+            return self._attach_rollback_result(result)
         except Exception as e:
-            return {
+            return self._attach_rollback_result({
                 "success": False,
                 "message": f"依赖更新失败: {str(e)}"
-            }
+            })
     
     def restart_process(self) -> Dict:
         """

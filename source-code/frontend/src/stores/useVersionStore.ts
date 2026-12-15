@@ -672,6 +672,27 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
           // 依赖安装失败，尝试回退
           console.error('[useVersionStore] 依赖安装失败，开始回退')
           
+          if (updateResult.rolledBack) {
+            // 后端已经完成回退并同步了环境版本信息，不用再调一次 rollback
+            console.log('[useVersionStore] 后端已自动回退:', updateResult.rollbackMessage)
+            set({
+              switchProgress: {
+                ...get().switchProgress,
+                currentStep: 'complete',
+                steps: {
+                  ...get().switchProgress.steps,
+                  dependencyInstall: { status: 'error', message: '安装失败' },
+                },
+                success: false,
+                message: '版本已自动回退到切换前的状态。请查看安装日志了解详情，检查依赖配置后重试。',
+                logFile: updateResult.logFile,
+              },
+              currentVersion: originalVersion, // 恢复原始版本信息
+            })
+            useEnvStore.getState().fetchEnvironments(true)
+            return
+          }
+
           if (originalCommit) {
             console.log('[useVersionStore] 回退到原始版本:', originalCommit)
             const rollbackResult = await versionApi.rollbackVersion(originalCommit)
@@ -692,6 +713,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
                 },
                 currentVersion: originalVersion, // 恢复原始版本信息
               })
+              useEnvStore.getState().fetchEnvironments(true)
             } else {
               console.error('[useVersionStore] 回退失败:', rollbackResult.message)
               set({

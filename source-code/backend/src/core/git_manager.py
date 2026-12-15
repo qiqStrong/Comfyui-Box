@@ -1851,7 +1851,11 @@ class GitManager:
     def get_current_commit(self) -> Optional[str]:
         """
         获取当前 commit hash
-        
+
+        分支引用文件损坏时 rev-parse HEAD 会直接失败（HEAD 指向的 ref 为空/不存在），
+        但仓库里其实还留着上一次的 commit。先清理非法引用重试，仍失败再从
+        .git/logs/HEAD 的 reflog 末条记录里取，避免"回退功能不可用"。
+
         Returns:
             str: 当前 commit 的完整 hash，失败返回 None
         """
@@ -1859,10 +1863,62 @@ class GitManager:
             result = self._run_git_command(['rev-parse', 'HEAD'])
             if result["success"] and result["output"]:
                 return result["output"].strip()
+
+            removed = self._sanitize_refs()
+            if removed:
+                result = self._run_git_command(['rev-parse', 'HEAD'], retry_on_ownership_error=False)
+                if result["success"] and result["output"]:
+                    return result["output"].strip()
+
+            reflog_commit = self._read_head_reflog_commit()
+            if reflog_commit:
+                logger.warning(f"[GitManager] HEAD 无法解析，从 reflog 恢复当前 commit: {reflog_commit[:8]}")
+                return reflog_commit
+
             return None
         except Exception as e:
             logger.error(f"[GitManager] 获取当前 commit 失败: {str(e)}")
             return None
+
+    def resolve_commit(self, ref: str) -> Optional[str]:
+        """把分支名 / 标签 / 短哈希解析成完整 commit hash，解析失败返回 None"""
+        if not ref:
+            return None
+        try:
+            result = self._run_git_command(['rev-parse', f'{ref}^{{commit}}'])
+            if result["success"] and result["output"]:
+                return result["output"].strip()
+            return None
+        except Exception as e:
+            logger.error(f"[GitManager] 解析引用 {ref} 失败: {str(e)}")
+            return None
+
+    def _read_head_reflog_commit(self) -> Optional[str]:
+        """读取 .git/logs/HEAD 最后一条记录里的 commit hash
+
+        reflog 是独立于 refs/ 的文件，refs 被清掉后它仍然保留最后已知的 HEAD。
+        """
+        git_dir = self._git_dir()
+        if not git_dir:
+            return None
+
+        reflog_file = git_dir / 'logs' / 'HEAD'
+        try:
+            lines = [line.strip() for line in reflog_file.read_text(encoding='utf-8', errors='replace').splitlines() if line.strip()]
+        except OSError:
+            return None
+
+        if not lines:
+            return None
+
+        # 格式：<old> <new> <author> <timestamp> <tz>\t<message>
+        parts = lines[-1].split()
+        if len(parts) < 2:
+            return None
+        for candidate in (parts[1], parts[0]):
+            if candidate and candidate.strip('0') and _REF_CONTENT_PATTERN.match(candidate):
+                return candidate
+        return None
     
     def switch_version(self, version_id: str, force: bool = False) -> Dict:
         """

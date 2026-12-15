@@ -369,6 +369,8 @@ export interface PyWebViewAPI {
     success: boolean
     message: string
     log_file?: string  // 日志文件路径（后端使用 snake_case）
+    rolled_back?: boolean
+    rollback_message?: string
   }>;
   restart_process: () => Promise<{
     success: boolean
