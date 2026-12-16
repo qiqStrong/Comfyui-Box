@@ -1,8 +1,8 @@
 {
-  "version": "v1.0.17",
-  "published_at": "2026-12-15T03:40:31Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.17/Comfyui-Box-v1.0.17-win64.zip",
-  "file_size": 129033416,
-  "file_hash": "45ab95e459a5d2b104305dc829c1cf587023c01fd346f53714f9355efd30daec",
-  "release_notes": "## V1.0.17\n\n### 修复：版本切换后依赖安装失败会留下「假新版」状态\n\n切换到新版本时，Git 已经切过去了，但 pip 装依赖失败（例如镜像缺包）。此前回退依赖前端保存的原始 commit，一旦取不到（仓库引用损坏时 `rev-parse HEAD` 直接失败），流程就停在「Git 已切到新版、环境配置也写成新版号，但 ComfyUI 起不来」的状态。\n\n- 版本切换的原始 commit 由后端记录，依赖安装失败时**后端自动回退** Git 并同步环境版本信息，返回 `rolled_back` 给前端恢复显示。\n- 切换现场带 30 分钟过期时间和 HEAD 校验，之后手动切了别的版本不会被误回退。\n- `get_current_commit` 在分支引用损坏时会先清理非法引用重试，仍失败则从 `.git/logs/HEAD` reflog 取最后一次 commit，不再出现「无法获取当前版本，回退功能不可用」。\n\n### 修复：镜像同步延迟导致依赖装不上\n\n使用清华等镜像安装 ComfyUI 依赖时，镜像尚未收录的新包（实测 `comfyui-workflow-templates-media-assets-02==0.1.36` 在清华源 404、官方源正常）会让整条 `pip install` 直接失败，ComfyUI 启动时报 `ModuleNotFoundError`。\n\n- 指定非官方镜像时自动追加 `--extra-index-url https://pypi.org/simple`，镜像没有的包自动回官方源取。\n\n### 升级\n\n下载 `Comfyui-Box-v1.0.17-win64.zip`，解压覆盖到现有安装目录。请先退出 Comfyui-Box 主程序。\n\nV1.0.16 及更早版本可直接在应用内点「检查更新」升级（V1.0.16 起更新包下载改为多连接分片 + 中断自动续传）。\n"
+  "version": "v1.0.18",
+  "published_at": "2026-12-16T02:50:33Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.18/Comfyui-Box-v1.0.18-win64.zip",
+  "file_size": 129042192,
+  "file_hash": "4baaf4b6125a9a49de8a214356f0e560820cf61e59c1c7ae34c536d5c3804c15",
+  "release_notes": "## V1.0.18\n\n### 修复：V1.0.17 打包版启动失败（点击无反应）\n\nV1.0.17 在部分机器上启动即退出：日志停在 `[主窗口] 准备启动 WebView2 窗口...`，约 5 秒后进程消失。\n\n根因是**打包顺序错误**：\n\n- CI 构建使用全新虚拟环境，`pywebview` 的 `winforms.py` 是 PyPI 原版（未打 .NET 8 兼容补丁）。\n- 旧 `build_exe.spec` 在 `Analysis()` 之后才 patch 源文件；而 `Analysis` 阶段导入 backend 模块时会先触发 `init_dotnet()`，它把 `winforms.py` 改写并打上 `PATCHED_FOR_DOTNET8` 标记，spec 的 patch 段看到 \"already patched\" 直接跳过 —— 但 `winforms` 的字节码早已被收集。\n- 产物里留下未打补丁的 `winforms`（`OpenFolderDialog` 用 `FileDialogNative` 反射访问 .NET Framework 内部类型，.NET 8 下不存在），启动时 `webview.start()` 抛异常，进程 5 秒后退出。\n- 本地开发机的 venv 早被打过补丁，所以本地构建从未复现，只有 CI 构建的包会中招。\n\n修复内容：\n\n- `build_exe.spec` 把 .NET 8 处理段（WebView2 DLL 替换 + `winforms.py` 补丁）整体移到 `Analysis()` 之前，保证收集到的是补丁后字节码。\n- `Analysis` 之后新增构建期校验：`winforms.py` 必须含 `FolderBrowserDialog` 且不含 `FileDialogNative`，否则直接中止构建。\n- spec 的 `OpenFolderDialog` 替换实现与 `dotnet_runtime` 对齐（`Invoke` 封送到 UI 线程）。\n- 新增 `test_build_spec_patch_order.py` 锁定上述顺序与校验。\n\n### 升级\n\n下载 `Comfyui-Box-v1.0.18-win64.zip`，解压覆盖到现有安装目录（先退出 Comfyui-Box 主程序）。\n"
 }
