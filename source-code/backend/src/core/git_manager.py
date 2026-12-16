@@ -40,7 +40,6 @@ _BROKEN_REPO_PATTERNS = (
     'does not have any commits yet',
     'needed a single revision',
     'bad revision',
-    'unknown revision',
 )
 
 # 只有这些错误才值得换下一个 GitHub 镜像重试。
@@ -71,6 +70,36 @@ def _is_fetch_command(args: List[str]) -> bool:
     return bool(args) and args[0] == "fetch"
 
 
+# 同一仓库的 fetch 必须串行：多个后台更新 / 页面加载会同时触发 fetch，
+# 两个 git 进程并发更新 refs/remotes/origin/* 会互相撞锁，报
+# "cannot lock ref ... is at X but expected Y"，两个 fetch 都失败。
+_FETCH_LOCKS: Dict[str, threading.RLock] = {}
+_FETCH_LOCKS_GUARD = threading.Lock()
+
+
+def _get_fetch_lock(repo_path: Optional[str]) -> threading.RLock:
+    """获取某个仓库的 fetch 互斥锁（按规范化路径区分仓库）。"""
+    key = os.path.normcase(os.path.abspath(str(repo_path))) if repo_path else ""
+    with _FETCH_LOCKS_GUARD:
+        lock = _FETCH_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _FETCH_LOCKS[key] = lock
+        return lock
+
+
+def _is_ref_lock_conflict_error(error_msg: str) -> bool:
+    """判断是否为并发 fetch 撞锁导致的 ref 更新失败。"""
+    if not error_msg:
+        return False
+    lowered = error_msg.lower()
+    return (
+        'cannot lock ref' in lowered
+        or 'unable to update local ref' in lowered
+        or (' is at ' in lowered and ' but expected ' in lowered)
+    )
+
+
 class GitManager:
     """Git 操作管理器"""
     
@@ -88,6 +117,8 @@ class GitManager:
         self._version_cache = None
         self._background_update_callbacks: Dict[str, Callable] = {}
         self._background_update_lock = threading.Lock()
+        # 正在执行的后台更新任务（version_type -> bool），避免同一列表被重复触发 fetch
+        self._background_running: Dict[str, bool] = {}
     
     @property
     def repo_path(self) -> Path:
@@ -377,7 +408,7 @@ class GitManager:
     
     def _is_fetch_ref_error(self, error_msg: str) -> bool:
         """
-        判断是否为 fetch ref 错误（远程分支被 force push 导致）
+        判断是否为 fetch ref 错误（远程分支被 force push / 并发撞锁）
         
         Args:
             error_msg: 错误信息
@@ -388,7 +419,65 @@ class GitManager:
         if not error_msg:
             return False
         
-        return 'incorrect old value provided' in error_msg.lower()
+        return (
+            'incorrect old value provided' in error_msg.lower()
+            or _is_ref_lock_conflict_error(error_msg)
+        )
+
+    def _remote_branch_exists(self, branch_name: str) -> bool:
+        """判断 refs/remotes/origin/<branch_name> 是否存在（不产生 fatal 报错）。"""
+        if not branch_name:
+            return False
+        result = self._run_git_command(
+            ['show-ref', '--verify', '--quiet', f'refs/remotes/origin/{branch_name}']
+        )
+        return bool(result.get('success'))
+
+    def _current_branch_name(self) -> str:
+        """当前 HEAD 指向的短分支名，失败时回退 master。"""
+        result = self._run_git_command(['rev-parse', '--abbrev-ref', 'HEAD'])
+        if result.get('success') and result.get('output') and result['output'] != 'HEAD':
+            return result['output']
+        return 'master'
+
+    def _resolve_remote_branch(self, branch: Optional[str] = None) -> str:
+        """把本地分支名解析成远端存在的分支名。
+
+        本地分支名不一定在远端存在：仓库被重新初始化后本地分支可能是 main，
+        而 ComfyUI 远端默认分支是 master，此时 `origin/main` 永远解析失败，
+        开发版列表就会一直报「远程分支不存在」。解析顺序：
+        传入分支 → 本地分支的 upstream → origin/HEAD 指向的默认分支 → master/main。
+        只有传入的是「非当前分支的显式分支名」时才不回退，保留真实的 branch_not_found。
+        """
+        current_branch = self._current_branch_name()
+        candidate = branch or current_branch
+
+        if self._remote_branch_exists(candidate):
+            return candidate
+
+        # 用户显式指定了另一个分支，且远端确实没有，就如实报错
+        if branch and branch != current_branch:
+            return candidate
+
+        upstream = self._run_git_command(
+            ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}']
+        )
+        if upstream.get('success') and upstream.get('output', '').startswith('origin/'):
+            upstream_branch = upstream['output'][len('origin/'):].strip()
+            if self._remote_branch_exists(upstream_branch):
+                return upstream_branch
+
+        head_ref = self._run_git_command(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
+        if head_ref.get('success') and head_ref.get('output', '').startswith('origin/'):
+            default_branch = head_ref['output'][len('origin/'):].strip()
+            if self._remote_branch_exists(default_branch):
+                return default_branch
+
+        for fallback in ('master', 'main'):
+            if self._remote_branch_exists(fallback):
+                return fallback
+
+        return candidate
     
     def _fix_fetch_ref_error(self) -> bool:
         """
@@ -475,6 +564,26 @@ class GitManager:
             return False
     
     def _run_git_command(self, args: List[str], cwd: Optional[Path] = None, retry_on_ownership_error: bool = True, timeout: Optional[int] = None) -> Dict:
+        """执行 Git 命令；fetch 类命令按仓库串行，并自动重试并发撞锁。
+
+        多个后台任务 / 页面请求会同时触发 `fetch origin --prune`。并发 fetch
+        会争抢 refs/remotes/origin/* 的锁，报 "cannot lock ref ... is at X but
+        expected Y" 后双双失败。这里用仓库级 RLock 串行化，并对残留的外部并发
+        冲突重试一次。
+        """
+        if not _is_fetch_command(args):
+            return self._run_git_command_inner(args, cwd, retry_on_ownership_error, timeout)
+
+        fetch_lock = _get_fetch_lock(str(cwd or self.repo_path or ""))
+        with fetch_lock:
+            result = self._run_git_command_inner(args, cwd, retry_on_ownership_error, timeout)
+            if not result.get("success") and _is_ref_lock_conflict_error(result.get("error", "")):
+                logger.warning("[GitManager] fetch 引用锁冲突，等待后重试一次")
+                time.sleep(0.5)
+                result = self._run_git_command_inner(args, cwd, retry_on_ownership_error, timeout)
+            return result
+
+    def _run_git_command_inner(self, args: List[str], cwd: Optional[Path] = None, retry_on_ownership_error: bool = True, timeout: Optional[int] = None) -> Dict:
         """
         执行 Git 命令（带镜像源 fallback 机制）
         
@@ -1121,7 +1230,15 @@ class GitManager:
                     
             except Exception as e:
                 logger.error(f"[GitManager] 后台更新任务异常: {str(e)}")
+            finally:
+                with self._background_update_lock:
+                    self._background_running.pop('stable', None)
         
+        with self._background_update_lock:
+            if self._background_running.get('stable'):
+                logger.debug("[GitManager] 已有 stable 后台更新任务在运行，跳过重复触发")
+                return
+            self._background_running['stable'] = True
         thread = threading.Thread(target=_update_task, daemon=True)
         thread.start()
     
@@ -1143,11 +1260,9 @@ class GitManager:
         """
         from .version_cache import DEV_CACHE_DURATION
         
-        if branch is None:
-            branch_result = self._run_git_command(['rev-parse', '--abbrev-ref', 'HEAD'])
-            current_branch = branch_result["output"] if branch_result["success"] else "master"
-        else:
-            current_branch = branch
+        # 本地分支名可能不存在于远端（例如本地 main / 远端 master），
+        # 统一解析为远端存在的分支，否则 origin/<branch> 永远解析失败。
+        current_branch = self._resolve_remote_branch(branch)
         
         if not force_refresh:
             cached_commits, cached_latest = cache.get_cached_commits(self._repo_path_str, current_branch)
@@ -1315,6 +1430,7 @@ class GitManager:
         def _update_task():
             try:
                 logger.debug(f"[GitManager] 后台更新 dev 版本开始，分支: {branch}")
+                resolved_branch = self._resolve_remote_branch(branch)
                 
                 fetch_result = self._run_git_command(['fetch', 'origin', '--prune'])
                 if not fetch_result["success"]:
@@ -1331,7 +1447,7 @@ class GitManager:
                     return
                 
                 latest_commit_result = self._run_git_command([
-                    'rev-parse', f'origin/{branch}'
+                    'rev-parse', f'origin/{resolved_branch}'
                 ])
                 
                 if not latest_commit_result["success"]:
@@ -1339,13 +1455,13 @@ class GitManager:
                     return
                 
                 latest_commit = latest_commit_result["output"]
-                cached_commits, cached_latest = cache.get_cached_commits(self._repo_path_str, branch)
+                cached_commits, cached_latest = cache.get_cached_commits(self._repo_path_str, resolved_branch)
                 
                 new_commits = []
                 if not cached_latest:
                     result = self._run_git_command([
                         'log',
-                        f'origin/{branch}',
+                        f'origin/{resolved_branch}',
                         f'--max-count={500}',
                         '--pretty=format:%H|%h|%ai|%an|%s'
                     ])
@@ -1357,7 +1473,7 @@ class GitManager:
                     
                     result = self._run_git_command([
                         'log',
-                        f'origin/{branch}',
+                        f'origin/{resolved_branch}',
                         f'^{cached_latest}',
                         '--pretty=format:%H|%h|%ai|%an|%s'
                     ])
@@ -1368,7 +1484,7 @@ class GitManager:
                 if new_commits:
                     cache.set_commit_details(
                         self._repo_path_str,
-                        branch,
+                        resolved_branch,
                         new_commits,
                         latest_commit
                     )
@@ -1376,7 +1492,7 @@ class GitManager:
                     with self._background_update_lock:
                         callbacks = self._background_update_callbacks.copy()
                     
-                    cached_commits, _ = cache.get_cached_commits(self._repo_path_str, branch)
+                    cached_commits, _ = cache.get_cached_commits(self._repo_path_str, resolved_branch)
                     start_idx = (page - 1) * page_size
                     end_idx = start_idx + page_size
                     page_commits = cached_commits[start_idx:end_idx]
@@ -1386,7 +1502,7 @@ class GitManager:
                         "has_more": end_idx < len(cached_commits),
                         "totalCached": len(cached_commits),
                         "newCommitsCount": len(new_commits),
-                        "branch": branch
+                        "branch": resolved_branch
                     }
                     
                     for callback in callbacks.values():
@@ -1402,7 +1518,15 @@ class GitManager:
                     
             except Exception as e:
                 logger.error(f"[GitManager] 后台更新任务异常: {str(e)}")
+            finally:
+                with self._background_update_lock:
+                    self._background_running.pop('dev', None)
         
+        with self._background_update_lock:
+            if self._background_running.get('dev'):
+                logger.debug("[GitManager] 已有 dev 后台更新任务在运行，跳过重复触发")
+                return
+            self._background_running['dev'] = True
         thread = threading.Thread(target=_update_task, daemon=True)
         thread.start()
     
@@ -1565,6 +1689,7 @@ class GitManager:
                     current_branch = branch_result["output"] if branch_result["success"] else "master"
                 else:
                     current_branch = branch
+                current_branch = self._resolve_remote_branch(current_branch)
                 
                 logger.debug(f"[GitManager] 获取开发版本列表，分支: {current_branch}")
                 
