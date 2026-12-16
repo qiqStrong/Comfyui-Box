@@ -10,7 +10,7 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 
 from ..utils.logger import app_logger as logger
 from ..utils.python_command import PythonCommandBuilder
@@ -31,6 +31,8 @@ class DependencyManager:
         self._comfyui_path_str = str(Path(comfyui_path)) if comfyui_path else None
         self._python_path_str = str(Path(python_path)) if python_path else None
         self._builder = None
+        # 当前（或最近一次）依赖更新的日志文件，供前端切换弹窗实时读取
+        self._current_update_log_file: Optional[Path] = None
     
     @property
     def comfyui_path(self) -> Path:
@@ -224,6 +226,7 @@ class DependencyManager:
             
             timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M_%S")
             log_file = log_dir / f"requirements_log_{timestamp}.log"
+            self._current_update_log_file = log_file
             
             # 获取 PyPI 镜像配置
             index_url = None
@@ -291,6 +294,25 @@ class DependencyManager:
                 "message": f"依赖更新失败: {str(e)}"
             }
     
+    def get_current_update_log(self) -> Dict:
+        """
+        读取当前（或最近一次）依赖更新的日志内容。
+
+        依赖安装进行中也可以调用：日志文件按行 flush，前端轮询后追加展示。
+        """
+        try:
+            if not self._current_update_log_file:
+                return {"success": False, "content": "", "log_file": None}
+
+            log_path = Path(self._current_update_log_file)
+            if not log_path.exists():
+                return {"success": False, "content": "", "log_file": str(log_path)}
+
+            content = log_path.read_text(encoding='utf-8', errors='replace')
+            return {"success": True, "content": content, "log_file": str(log_path)}
+        except Exception as e:
+            return {"success": False, "content": "", "error": str(e)}
+
     def get_dependency_info(self) -> Dict:
         """
         获取依赖信息

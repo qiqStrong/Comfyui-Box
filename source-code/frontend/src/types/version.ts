@@ -135,6 +135,8 @@ export interface SwitchProgress {
   message: string;
   /** 日志文件路径 */
   logFile?: string;
+  /** 版本切换日志（仅本流程的阶段记录 + 依赖安装输出） */
+  logs?: string[];
   /** 是否需要强制切换（本地有修改） */
   requiresForce?: boolean;
   /** 是否已暂存本地文件到 stash */

@@ -4,7 +4,7 @@
  * 版本切换进度卡片，显示切换过程的各个阶段和结果
  */
 
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import {
@@ -51,6 +51,16 @@ export const VersionSwitchCard: React.FC<VersionSwitchCardProps> = ({
 }) => {
   const { t } = useTranslation()
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
+  const logs = progress.logs ?? []
+  const logBoxRef = useRef<HTMLDivElement>(null)
+
+  // 日志更新时自动滚动到底部
+  useEffect(() => {
+    const el = logBoxRef.current
+    if (el) {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [logs.length])
 
   const handleViewLog = () => {
     if (progress.logFile && window.pywebview?.api?.open_log_file) {
@@ -73,7 +83,7 @@ export const VersionSwitchCard: React.FC<VersionSwitchCardProps> = ({
   return (
     <>
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("common.title.versionSwitch")}</DialogTitle>
           <DialogDescription>{t("version.switchCoreVersion")}</DialogDescription>
@@ -82,6 +92,25 @@ export const VersionSwitchCard: React.FC<VersionSwitchCardProps> = ({
           <VersionInfo current={currentVersion} target={targetVersion} />
 
           {progress.currentStep !== 'idle' && <ProgressSteps progress={progress} />}
+
+          {(progress.currentStep !== 'idle' || logs.length > 0) && (
+            <div className="rounded-lg border border-border bg-muted/30">
+              <div className="border-b border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                切换日志
+              </div>
+              <div
+                ref={logBoxRef}
+                data-testid="switch-log-box"
+                className="h-40 overflow-y-auto whitespace-pre-wrap break-all px-3 py-2 font-mono text-xs leading-5 text-muted-foreground"
+              >
+                {logs.length > 0 ? (
+                  logs.map((line, index) => <div key={index}>{line}</div>)
+                ) : (
+                  <div className="text-muted-foreground/70">等待切换日志...</div>
+                )}
+              </div>
+            </div>
+          )}
 
           <ResultDisplay progress={progress} onViewLog={handleViewLog} />
           

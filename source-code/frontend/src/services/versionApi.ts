@@ -216,6 +216,30 @@ export async function updateDependencies(): Promise<DependencyUpdateResult> {
 }
 
 /**
+ * 读取当前（或最近一次）依赖更新的日志内容（版本切换弹窗实时显示）
+ */
+export async function getDependencyUpdateLog(): Promise<{
+  success: boolean
+  content: string
+  logFile?: string
+}> {
+  if (isDevelopment()) {
+    return { success: false, content: '' }
+  }
+
+  try {
+    const response = await window.pywebview.api.get_dependency_update_log()
+    return {
+      success: response.success === true,
+      content: response.content || '',
+      logFile: response.log_file,
+    }
+  } catch (error) {
+    return { success: false, content: '' }
+  }
+}
+
+/**
  * 重启进程
  */
 export async function restartProcess(): Promise<{ success: boolean; message: string }> {

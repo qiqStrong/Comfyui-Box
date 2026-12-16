@@ -102,6 +102,30 @@ const initialProgress: SwitchProgress = {
   },
   success: null,
   message: '',
+  logs: [],
+}
+
+// 切换日志上限，避免依赖安装输出过多导致数组无限增长
+const MAX_SWITCH_LOG_LINES = 500
+
+const formatLogTimestamp = (): string => {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `[${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}]`
+}
+
+/** 追加带时间戳的切换阶段日志 */
+const appendSwitchLogs = (progress: SwitchProgress, ...messages: string[]): SwitchProgress => {
+  const prev = progress.logs ?? []
+  const lines = [...prev, ...messages.map((m) => `${formatLogTimestamp()} ${m}`)]
+  return { ...progress, logs: lines.slice(-MAX_SWITCH_LOG_LINES) }
+}
+
+/** 追加原始日志行（依赖安装的 pip 输出，保留原始格式） */
+const appendSwitchRawLogs = (progress: SwitchProgress, rawLines: string[]): SwitchProgress => {
+  const prev = progress.logs ?? []
+  const lines = [...prev, ...rawLines]
+  return { ...progress, logs: lines.slice(-MAX_SWITCH_LOG_LINES) }
 }
 
 export const useVersionStore = create<VersionStore>((set, get) => ({
@@ -532,12 +556,12 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       
       if (processStatus.hasTask) {
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             currentStep: 'complete',
             success: false,
             message: '请等待当前任务完成',
-          },
+          }, '存在正在运行的任务，已中止版本切换'),
         })
         return
       }
@@ -545,14 +569,14 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       // 步骤 2: Git 切换
       console.log('[useVersionStore] 步骤 2: Git 切换')
       set({
-        switchProgress: {
+        switchProgress: appendSwitchLogs({
           ...get().switchProgress,
           currentStep: 'git',
           steps: {
             ...get().switchProgress.steps,
             git: { status: 'running', message: '正在切换版本...' },
           },
-        },
+        }, `开始切换版本: ${currentVersion?.tag || currentVersion?.id || '当前版本'} → ${switchingVersion.tag || switchingVersion.id}`, `目标提交: ${switchingVersion.id}${force ? '（强制切换）' : ''}`),
       })
       
       const switchResult = await versionApi.switchVersion({
@@ -572,7 +596,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       if (!switchResult.success && switchResult.requiresForce) {
         console.log('[useVersionStore] 检测到本地修改，需要强制切换')
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             currentStep: 'idle', // 回到初始状态，等待用户确认强制切换
             steps: {
@@ -585,14 +609,14 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
             success: null,
             message: switchResult.message,
             requiresForce: true, // 标记需要强制切换
-          },
+          }, `Git 切换被阻止: ${switchResult.message}`),
         })
         return
       }
       
       if (!switchResult.success) {
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             currentStep: 'complete',
             steps: {
@@ -601,13 +625,13 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
             },
             success: false,
             message: `Git 切换失败: ${switchResult.message}`,
-          },
+          }, `Git 切换失败: ${switchResult.message}`),
         })
         return
       }
       
       set({
-        switchProgress: {
+        switchProgress: appendSwitchLogs({
           ...get().switchProgress,
           steps: {
             ...get().switchProgress.steps,
@@ -619,27 +643,27 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
             },
           },
           stashed: switchResult.stashed,
-        },
+        }, `Git 切换成功: ${switchResult.stashed ? '本地修改已暂存' : '工作区干净'}`),
       })
       
       // 步骤 3: 依赖检测
       console.log('[useVersionStore] 步骤 3: 依赖检测')
       set({
-        switchProgress: {
+        switchProgress: appendSwitchLogs({
           ...get().switchProgress,
           currentStep: 'dependency-check',
           steps: {
             ...get().switchProgress.steps,
             dependencyCheck: { status: 'running', message: '正在检测依赖...' },
           },
-        },
+        }, '开始检测依赖变化'),
       })
       
       const needUpdate = switchResult.needDependencyUpdate
       console.log('[useVersionStore] 是否需要更新依赖:', needUpdate)
       
       set({
-        switchProgress: {
+        switchProgress: appendSwitchLogs({
           ...get().switchProgress,
           steps: {
             ...get().switchProgress.steps,
@@ -648,24 +672,57 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               message: needUpdate ? '检测到依赖变更' : '依赖无变更' 
             },
           },
-        },
+        }, needUpdate ? '检测到依赖变更，需要安装依赖' : '依赖无变更，跳过安装'),
       })
       
       // 步骤 4: 依赖安装（如需要）
       if (needUpdate) {
         console.log('[useVersionStore] 步骤 4: 依赖安装')
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             currentStep: 'dependency-install',
             steps: {
               ...get().switchProgress.steps,
               dependencyInstall: { status: 'running', message: '正在安装依赖...' },
             },
-          },
+          }, '开始安装依赖 (pip install -r requirements.txt)'),
         })
-        
-        const updateResult = await versionApi.updateDependencies()
+
+        // 轮询依赖安装日志文件，把 pip 输出实时追加到弹窗日志框
+        let installLogSeenLines = 0
+        let pollInFlight = false
+        const pollInstallLog = async () => {
+          if (pollInFlight) return
+          pollInFlight = true
+          try {
+            if (typeof versionApi.getDependencyUpdateLog !== 'function') return
+            const logResult = await versionApi.getDependencyUpdateLog()
+            if (!logResult?.success || !logResult.content) return
+            const rawLines = logResult.content.split(/\r?\n/)
+            // 末尾没有换行的半行先不展示，避免下次轮询重复追加
+            if (!logResult.content.endsWith('\n')) rawLines.pop()
+            if (rawLines.length > installLogSeenLines) {
+              const newLines = rawLines.slice(installLogSeenLines)
+              installLogSeenLines = rawLines.length
+              set({ switchProgress: appendSwitchRawLogs(get().switchProgress, newLines) })
+            }
+          } catch (logError) {
+            // 读取日志失败不影响安装流程
+          } finally {
+            pollInFlight = false
+          }
+        }
+        const pollTimer = setInterval(pollInstallLog, 1000)
+
+        let updateResult: Awaited<ReturnType<typeof versionApi.updateDependencies>>
+        try {
+          updateResult = await versionApi.updateDependencies()
+        } finally {
+          clearInterval(pollTimer)
+        }
+        // 安装结束后再补读一次，拿到最后一段输出
+        await pollInstallLog()
         console.log('[useVersionStore] 依赖安装结果:', updateResult)
         
         if (!updateResult.success) {
@@ -676,7 +733,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
             // 后端已经完成回退并同步了环境版本信息，不用再调一次 rollback
             console.log('[useVersionStore] 后端已自动回退:', updateResult.rollbackMessage)
             set({
-              switchProgress: {
+              switchProgress: appendSwitchLogs({
                 ...get().switchProgress,
                 currentStep: 'complete',
                 steps: {
@@ -686,7 +743,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
                 success: false,
                 message: '版本已自动回退到切换前的状态。请查看安装日志了解详情，检查依赖配置后重试。',
                 logFile: updateResult.logFile,
-              },
+              }, '依赖安装失败，已自动回退到切换前的版本'),
               currentVersion: originalVersion, // 恢复原始版本信息
             })
             useEnvStore.getState().fetchEnvironments(true)
@@ -700,7 +757,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
             if (rollbackResult.success) {
               console.log('[useVersionStore] 回退成功')
               set({
-                switchProgress: {
+                switchProgress: appendSwitchLogs({
                   ...get().switchProgress,
                   currentStep: 'complete',
                   steps: {
@@ -710,14 +767,14 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
                   success: false,
                   message: '版本已自动回退到切换前的状态。请查看安装日志了解详情，检查依赖配置后重试。',
                   logFile: updateResult.logFile,
-                },
+                }, '依赖安装失败，已回退到切换前的版本'),
                 currentVersion: originalVersion, // 恢复原始版本信息
               })
               useEnvStore.getState().fetchEnvironments(true)
             } else {
               console.error('[useVersionStore] 回退失败:', rollbackResult.message)
               set({
-                switchProgress: {
+                switchProgress: appendSwitchLogs({
                   ...get().switchProgress,
                   currentStep: 'complete',
                   steps: {
@@ -727,14 +784,14 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
                   success: false,
                   message: '⚠️ 版本回退失败，系统可能处于不一致状态。请查看安装日志，并手动检查当前版本。',
                   logFile: updateResult.logFile,
-                },
+                }, `依赖安装失败，回退也失败: ${rollbackResult.message}`),
               })
             }
           } else {
             // 没有原始 commit 信息，无法回退
             console.warn('[useVersionStore] 无原始版本信息，无法回退')
             set({
-              switchProgress: {
+              switchProgress: appendSwitchLogs({
                 ...get().switchProgress,
                 currentStep: 'complete',
                 steps: {
@@ -744,33 +801,33 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
                 success: false,
                 message: '⚠️ 无法自动回退版本。请查看安装日志，并手动检查当前版本。',
                 logFile: updateResult.logFile,
-              },
+              }, '依赖安装失败，且缺少原始版本信息，无法自动回退'),
             })
           }
           return
         }
         
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             steps: {
               ...get().switchProgress.steps,
               dependencyInstall: { status: 'success', message: '依赖安装成功' },
             },
             logFile: updateResult.logFile,
-          },
+          }, '依赖安装成功'),
         })
       } else {
         // 跳过依赖安装
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             currentStep: 'dependency-install',
             steps: {
               ...get().switchProgress.steps,
               dependencyInstall: { status: 'skipped', message: '无需安装依赖' },
             },
-          },
+          }, '依赖无变更，跳过依赖安装'),
         })
       }
       
@@ -778,14 +835,14 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       console.log('[useVersionStore] 步骤 5: 进程重启')
       if (processStatus.isRunning) {
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             currentStep: 'restart',
             steps: {
               ...get().switchProgress.steps,
               restart: { status: 'running', message: '正在重启进程...' },
             },
-          },
+          }, '正在重启 ComfyUI 进程'),
         })
         
         const restartResult = await versionApi.restartProcess()
@@ -793,7 +850,7 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
         
         if (!restartResult.success) {
           set({
-            switchProgress: {
+            switchProgress: appendSwitchLogs({
               ...get().switchProgress,
               currentStep: 'complete',
               steps: {
@@ -802,42 +859,42 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
               },
               success: false,
               message: '版本切换成功，但进程重启失败，请手动重启',
-            },
+            }, `进程重启失败: ${restartResult.message}`),
           })
           return
         }
         
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             steps: {
               ...get().switchProgress.steps,
               restart: { status: 'success', message: '进程重启成功' },
             },
-          },
+          }, '进程重启成功'),
         })
       } else {
         // 跳过重启
         set({
-          switchProgress: {
+          switchProgress: appendSwitchLogs({
             ...get().switchProgress,
             currentStep: 'restart',
             steps: {
               ...get().switchProgress.steps,
               restart: { status: 'skipped', message: '进程未运行，无需重启' },
             },
-          },
+          }, 'ComfyUI 进程未运行，无需重启'),
         })
       }
       
       // 完成
       set({
-        switchProgress: {
+        switchProgress: appendSwitchLogs({
           ...get().switchProgress,
           currentStep: 'complete',
           success: true,
           message: '版本切换成功',
-        },
+        }, '版本切换完成'),
         currentVersion: switchingVersion,
       })
       
@@ -859,12 +916,12 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
           if (rollbackResult.success) {
             console.log('[useVersionStore] 回退成功')
             set({
-              switchProgress: {
+              switchProgress: appendSwitchLogs({
                 ...get().switchProgress,
                 currentStep: 'complete',
                 success: false,
                 message: '版本切换过程中出现异常，已自动回退到切换前的状态。',
-              },
+              }, '版本切换过程中出现异常，已自动回退到切换前的状态'),
               currentVersion: originalVersion,
             })
             return
@@ -875,12 +932,12 @@ export const useVersionStore = create<VersionStore>((set, get) => ({
       }
       
       set({
-        switchProgress: {
+        switchProgress: appendSwitchLogs({
           ...get().switchProgress,
           currentStep: 'complete',
           success: false,
           message: '版本切换失败。请检查网络连接和系统状态后重试。',
-        },
+        }, `版本切换失败: ${error instanceof Error ? error.message : String(error)}`),
       })
     }
   },

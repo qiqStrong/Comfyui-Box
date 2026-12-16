@@ -59,7 +59,7 @@ export const StepItem: React.FC<StepItemProps> = ({ label, status, isActive }) =
   return (
     <div
       className={cn(
-        'flex items-center gap-3 p-3 rounded-lg transition-colors',
+        'flex min-w-0 flex-col items-center gap-1.5 rounded-lg p-2 text-center transition-colors',
         isActive && 'bg-muted/50'
       )}
     >
@@ -67,9 +67,9 @@ export const StepItem: React.FC<StepItemProps> = ({ label, status, isActive }) =
       <div className="shrink-0">{getIcon()}</div>
 
       {/* 步骤信息 */}
-      <div className="min-w-0 flex-1">
-        <div className={cn('text-sm font-medium', getTextColor())}>{label}</div>
-        <div className="truncate text-xs text-muted-foreground">
+      <div className="min-w-0 w-full">
+        <div className={cn('truncate text-sm font-medium', getTextColor())} title={label}>{label}</div>
+        <div className="truncate text-xs text-muted-foreground" title={status.message}>
           {status.message}
         </div>
       </div>

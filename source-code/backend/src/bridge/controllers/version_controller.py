@@ -529,6 +529,21 @@ class VersionController:
                 "message": f"依赖更新失败: {str(e)}"
             })
     
+    def get_dependency_update_log(self) -> Dict:
+        """
+        读取当前（或最近一次）依赖更新的日志内容，供版本切换弹窗实时显示。
+
+        Returns:
+            dict: {"success": bool, "content": str, "log_file": str | None}
+        """
+        try:
+            self._init_managers()
+            if not self._dependency_manager:
+                return {"success": False, "content": "", "log_file": None}
+            return self._dependency_manager.get_current_update_log()
+        except Exception as e:
+            return {"success": False, "content": "", "error": str(e)}
+
     def restart_process(self) -> Dict:
         """
         重启进程

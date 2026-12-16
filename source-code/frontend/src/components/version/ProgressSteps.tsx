@@ -25,7 +25,7 @@ export const ProgressSteps: React.FC<ProgressStepsProps> = ({ progress }) => {
   ];
 
   return (
-    <div className="space-y-2">
+    <div className="grid grid-cols-4 gap-2">
       {steps.map((step) => (
         <StepItem
           key={step.key}

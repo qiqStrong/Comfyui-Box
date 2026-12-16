@@ -372,6 +372,11 @@ export interface PyWebViewAPI {
     rolled_back?: boolean
     rollback_message?: string
   }>;
+  get_dependency_update_log: () => Promise<{
+    success: boolean
+    content: string
+    log_file?: string
+  }>;
   restart_process: () => Promise<{
     success: boolean
     message: string

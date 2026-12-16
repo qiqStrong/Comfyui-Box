@@ -3525,6 +3525,15 @@ class Api:
         """
         return self._version_controller.update_dependencies()
     
+    def get_dependency_update_log(self):
+        """
+        读取当前（或最近一次）依赖更新的日志内容（供版本切换弹窗实时显示）
+        
+        Returns:
+            dict: {"success": bool, "content": str, "log_file": str | None}
+        """
+        return self._version_controller.get_dependency_update_log()
+    
     def restart_process(self):
         """
         重启进程
