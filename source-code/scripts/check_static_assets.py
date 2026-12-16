@@ -135,11 +135,81 @@ def check_orphans(referenced_names: set[str]) -> list[str]:
     return orphans
 
 
+def validate_packaged_resources(internal_or_exe_dir: Path) -> Tuple[bool, list]:
+    """
+    打包产物验证：检查 _internal/resource 下必需文件
+
+    Args:
+        internal_or_exe_dir: exe 所在目录 或 _internal 目录本身
+
+    Returns:
+        (通过, 检查结果列表)，失败时结果列表包含错误描述
+    """
+    # 识别目录
+    if internal_or_exe_dir.name == "Comfyui-Box":
+        internal = internal_or_exe_dir / "_internal"
+    else:
+        internal = internal_or_exe_dir
+
+    errors = []
+
+    # 检查 _internal 本身存在
+    if not internal.is_dir():
+        return False, [f"_internal 目录不存在: {internal}"]
+
+    # 必需资源清单（格式：相对路径 → 描述）
+    required = {
+        "dist": "前端构建产物目录",
+        "resource/config": "配置模板目录",
+        "resource/models": "模型目录",
+        "resource/img/logo": "品牌标识目录（icon.ico、favicon.ico）",
+    }
+
+    for rel_path, desc in required.items():
+        full_path = internal / rel_path
+        if not full_path.exists():
+            errors.append(f"缺失 {rel_path:<35} ({desc})")
+
+    # 检查前端构建产物
+    index_html = internal / "dist" / "index.html"
+    if not index_html.exists():
+        errors.append(f"缺失 dist/index.html                   (前端主入口)")
+
+    # 检查必要图标
+    for icon_file in ["icon.ico", "favicon.ico"]:
+        icon_path = internal / "resource" / "img" / "logo" / icon_file
+        if not icon_path.exists():
+            errors.append(f"缺失 resource/img/logo/{icon_file:<20} (窗口/网页图标)")
+
+    return len(errors) == 0, errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="校验静态资源断链与孤儿")
     parser.add_argument("--verbose", action="store_true", help="同时打印通过项")
+    parser.add_argument("--packaged", type=str, default=None,
+                        help="检查打包产物：传入 exe 目录或 _internal 目录路径")
     args = parser.parse_args()
 
+    # 模式 1：打包产物验证
+    if args.packaged:
+        packaged_path = Path(args.packaged).resolve()
+        ok, errors = validate_packaged_resources(packaged_path)
+
+        print("=" * 60)
+        print(f"[打包产物验证] {packaged_path}")
+        print("=" * 60)
+
+        if errors:
+            for err in errors:
+                print(f"  [FAIL] {err}")
+            print("\n打包产物资源不完整，退出")
+            return 1
+
+        print("  [✓] 所有必需资源已打包")
+        return 0
+
+    # 模式 2：源码资源校验（原有逻辑）
     if not IMG_ROOT.is_dir():
         print(f"[FAIL] 资源根目录不存在: {IMG_ROOT}")
         return 1

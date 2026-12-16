@@ -481,6 +481,42 @@ CI 用它回写 `version.json` 的 `download_url` / `file_size` / `file_hash`；
 原因：`_internal/version.json` 在构建时复制。
 解决：改完版本号再打包。
 
+### 8.2.1 打包后验证清单（防护方案 B/C）
+
+新增打包产物自动验证，可提前发现资源丢失问题。
+
+**本地验证（开发时）**：
+
+```bash
+# 打包完成后手动运行
+python source-code/scripts/check_static_assets.py --packaged "build_scripts/打包产物_*/dist/Comfyui-Box/_internal"
+```
+
+**CI 自动检查**：
+
+1. **源码检查**（每次 push）
+   - `scripts/check_static_assets.py`：检查前端源码中的资源断链与孤儿文件
+   - `scripts/check_spec_annotations.py`：检查 `build_exe.spec` 中的 `[必需]` 标注与 `validate_packaged_resources` 一致性
+
+2. **必需资源清单**（发版前强制检查）
+
+   | 资源 | 用途 | 生效点 |
+   |---|---|---|
+   | `resource/img/logo/icon.ico` | 窗口图标 | `main.py:1411` |
+   | `resource/img/logo/favicon.ico` | 网页 favicon | `dist/index.html` |
+   | `resource/config/` | 配置模板 | `core/config/` 加载 |
+   | `resource/models/` | NSFW 分类器等 | `gallery/nsfw/` 加载 |
+   | `dist/index.html` | 前端主入口 | WebView2 加载 |
+
+3. **改动规则**：若需调整上表中的资源，**必须同步更新**：
+   - `source-code/build_exe.spec` 的 `_datas` 中对应行的 `[必需]` 标注
+   - `source-code/scripts/check_static_assets.py` 的 `validate_packaged_resources()` 函数中的 `required` 字典
+
+4. **排查卡死问题**：若打包后应用启动卡住无任何日志，优先检查：
+   - WebView2 用户数据目录是否损坏：删除 `webview2/EBWebView/` 重建
+   - 打包产物资源是否齐全：运行上述验证脚本
+   - 系统 WebView2 Runtime 版本：检查 Edge 浏览器版本
+
 ### 8.3 Git
 
 **应用提示"Git 不可用"**
@@ -530,6 +566,8 @@ CI 用它回写 `version.json` 的 `download_url` / `file_size` / `file_hash`；
 |---|---|---|
 | `security_utils.py` | `backend/src/utils/` | 日志脱敏 |
 | `check_log_security.py` | `source-code/scripts/` | 日志安全检查 |
+| `check_static_assets.py` | `source-code/scripts/` | 资源断链、孤儿、打包产物验证（`--packaged` 检查 _internal/resource） |
+| `check_spec_annotations.py` | `source-code/scripts/` | spec 注解与 validation 规则一致性检查（防止资源漂移） |
 | `dev_fixtures.py` | `source-code/scripts/` | dev/test 假数据生成（`list` / `seed` / `clean` / `status`） |
 | `sync_version.py` | `source-code/scripts/` | 版本号同步（仅覆盖 2 处） |
 | `generate_version_json.py` | `source-code/scripts/` | 生成 `version.json` |

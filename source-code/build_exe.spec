@@ -6,14 +6,16 @@ block_cipher = None
 
 # 必需数据文件
 _datas = [
-    ('dist', 'dist'),
-    # 随包只读资源，由 backend/src/utils/paths.py 的 get_resource_dir() 解析为 _internal/resource。
-    # 只收运行时真正会读的三类：config 模板、NSFW 模型、窗口/托盘图标。
-    # 不整包 resource —— img 下的 icons/avatars/qr 已由 vite publicDir 复制进 dist，
-    # 再整包会让同一批文件在 _internal 下出现两份，安装包白白变大。
-    ('resource/config', 'resource/config'),
-    ('resource/models', 'resource/models'),
-    ('resource/img/logo', 'resource/img/logo'),
+    ('dist', 'dist'),                           # [必需] 前端构建产物（dist/index.html）
+    # 只打必需子目录，避免重复打包（img/icons 等已在 dist 里）
+    # 若改动了哪些目录需要随包，务必同步更新 scripts/check_static_assets.py 的 required 字典
+    # 参考 AGENTS.md 6.3 / 8.2.1
+    ('resource/config', 'resource/config'),       # [必需] 配置模板（AGENTS.md 5.3、core/config）
+    ('resource/models', 'resource/models'),       # [必需] NSFW 分类器与其他模型
+    ('resource/img/logo', 'resource/img/logo'),   # [必需] icon.ico + favicon.ico（main.py:1411）
+    # --- 以下从 dist 复制而来，不再随包（避免二份安装包体积）：
+    #  - resource/img/icons, avatars, qr （Vite publicDir: '../resource/img' 已复制进 dist）
+    #  - resource/screenshots, design 等设计稿（前端不引用，不入包）
     ('comfyui_box_version.py', '.'),
     ('backend/__init__.py', 'backend'),
     (os.path.join('backend', 'src'), os.path.join('backend', 'src')),
@@ -38,6 +40,124 @@ for _src, _dst in [
         _datas.append((_src, _dst))
     else:
         print(f"[spec] 跳过可选数据目录（不存在）: {_src}")
+
+# ============================================
+# .NET 8 coreclr: 确保 pywebview lib 目录里是 netcoreapp3.0 版本的 WebView2 DLL
+# 直接替换源文件，让 PyInstaller hook 自然收集正确的版本
+# ============================================
+import shutil as _shutil
+
+_netcore_dir = os.path.join('backend', 'lib', 'webview2_netcore')
+_webview_lib = os.path.join(os.path.abspath('.'), '.venv', 'Lib', 'site-packages', 'webview', 'lib')
+
+if os.path.isdir(_webview_lib) and os.path.isdir(_netcore_dir):
+    for _dll in ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll']:
+        _src = os.path.join(_netcore_dir, _dll)
+        _dst = os.path.join(_webview_lib, _dll)
+        if os.path.exists(_src):
+            _shutil.copy2(_src, _dst)
+            print(f"[spec] .NET 8: copied netcoreapp3.0 {_dll} to pywebview lib")
+
+    # 清理 .bak 备份文件
+    for _f in os.listdir(_webview_lib):
+        if _f.endswith('.bak'):
+            os.remove(os.path.join(_webview_lib, _f))
+            print(f"[spec] .NET 8: removed {_f}")
+
+# 排除 .bak 文件（以防万一）
+
+# ============================================
+# .NET 8 coreclr: 直接 patch venv 中 pywebview 的 winforms.py
+# 该类的 OpenFolderDialog 使用反射访问 .NET Framework 内部类型，在 .NET 8 下不存在
+# 必须在打包前 patch 源文件，因为 PyInstaller 会编译 .pyc 打包进去
+# ============================================
+import site
+_winforms_candidates = [
+    os.path.join(os.path.abspath('.'), '.venv', 'Lib', 'site-packages', 'webview', 'platforms', 'winforms.py'),
+]
+# 也搜索 site-packages
+for sp in site.getsitepackages() if hasattr(site, 'getsitepackages') else []:
+    _winforms_candidates.append(os.path.join(sp, 'webview', 'platforms', 'winforms.py'))
+
+for _wf_path in _winforms_candidates:
+    if os.path.exists(_wf_path):
+        with open(_wf_path, 'r', encoding='utf-8') as _f:
+            _wf_content = _f.read()
+        
+        if '# PATCHED_FOR_DOTNET8' in _wf_content:
+            print(f"[spec] .NET 8: winforms.py already patched: {_wf_path}")
+            _pycache = os.path.join(os.path.dirname(_wf_path), '__pycache__')
+            if os.path.exists(_pycache):
+                import shutil
+                shutil.rmtree(_pycache, ignore_errors=True)
+            break
+        
+        _modified = False
+
+        # Patch 1: 修复 _is_chromium 检测（精简版 Windows 没有 .NET Framework 注册表键）
+        _old_is_chromium = "is_chromium = not is_cef and _is_chromium() and forced_gui_ != 'mshtml'"
+        _new_is_chromium = "is_chromium = not is_cef and (forced_gui_ == 'edgechromium' or _is_chromium()) and forced_gui_ != 'mshtml'  # PATCHED_FOR_DOTNET8"
+        if _old_is_chromium in _wf_content:
+            _wf_content = _wf_content.replace(_old_is_chromium, _new_is_chromium)
+            _modified = True
+            print(f"[spec] .NET 8: Patched _is_chromium detection")
+
+        # Patch 2: 替换 OpenFolderDialog
+        if 'FileDialogNative+IFileDialog' in _wf_content:
+            _marker = "class OpenFolderDialog:"
+            if _marker in _wf_content:
+                _idx = _wf_content.index(_marker)
+                _rest = _wf_content[_idx:]
+                _lines = _rest.split('\n')
+                _end = len(_lines)
+                for _li, _ln in enumerate(_lines[1:], 1):
+                    _s = _ln.strip()
+                    if _ln and not _ln[0].isspace() and _s and not _s.startswith('#'):
+                        _end = _li
+                        break
+                
+                # 与 backend/src/utils/dotnet_runtime.py::_patch_winforms_compat 保持同一份实现：
+                # 用 Invoke 封送到 UI 线程（STA），避免 FolderBrowserDialog 在 MTA 线程上 COM 初始化失败
+                _repl = '''class OpenFolderDialog:  # PATCHED_FOR_DOTNET8
+    """Folder dialog compatible with .NET 8"""
+    foldersFilter = 'Folders|\\n'
+
+    @classmethod
+    def show(cls, parent=None, initialDirectory=None, allow_multiple=False, title=None):
+        dialog = WinForms.FolderBrowserDialog()
+        if initialDirectory:
+            dialog.SelectedPath = initialDirectory
+        if title:
+            dialog.Description = title
+
+        def _show_dialog():
+            return dialog.ShowDialog(parent)
+
+        if parent and parent.InvokeRequired:
+            result = parent.Invoke(Func[Type](_show_dialog))
+        elif parent:
+            result = _show_dialog()
+        else:
+            result = dialog.ShowDialog()
+
+        if result == WinForms.DialogResult.OK:
+            return (dialog.SelectedPath,)
+        return None
+
+'''
+                _wf_content = _wf_content[:_idx] + _repl + '\n'.join(_lines[_end:])
+                _modified = True
+                print(f"[spec] .NET 8: Patched OpenFolderDialog")
+
+        if _modified:
+            with open(_wf_path, 'w', encoding='utf-8') as _f:
+                _f.write(_wf_content)
+            _pycache = os.path.join(os.path.dirname(_wf_path), '__pycache__')
+            if os.path.exists(_pycache):
+                import shutil
+                shutil.rmtree(_pycache, ignore_errors=True)
+            print(f"[spec] .NET 8: winforms.py patched: {_wf_path}")
+        break
 
 a = Analysis(
     ['backend/main.py'],
@@ -185,109 +305,22 @@ def filter_bloat(items_list, item_type='datas'):
 a.datas = filter_bloat(a.datas, 'datas')
 a.binaries = filter_bloat(a.binaries, 'binaries')
 
-# ============================================
-# .NET 8 coreclr: 确保 pywebview lib 目录里是 netcoreapp3.0 版本的 WebView2 DLL
-# 直接替换源文件，让 PyInstaller hook 自然收集正确的版本
-# ============================================
-import shutil as _shutil
-
-_netcore_dir = os.path.join('backend', 'lib', 'webview2_netcore')
-_webview_lib = os.path.join(os.path.abspath('.'), '.venv', 'Lib', 'site-packages', 'webview', 'lib')
-
-if os.path.isdir(_webview_lib) and os.path.isdir(_netcore_dir):
-    for _dll in ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll']:
-        _src = os.path.join(_netcore_dir, _dll)
-        _dst = os.path.join(_webview_lib, _dll)
-        if os.path.exists(_src):
-            _shutil.copy2(_src, _dst)
-            print(f"[spec] .NET 8: copied netcoreapp3.0 {_dll} to pywebview lib")
-
-    # 清理 .bak 备份文件
-    for _f in os.listdir(_webview_lib):
-        if _f.endswith('.bak'):
-            os.remove(os.path.join(_webview_lib, _f))
-            print(f"[spec] .NET 8: removed {_f}")
-
-# 排除 .bak 文件（以防万一）
 a.binaries = [item for item in a.binaries if not item[0].endswith('.bak')]
 a.datas = [item for item in a.datas if not item[0].endswith('.bak')]
 
-# ============================================
-# .NET 8 coreclr: 直接 patch venv 中 pywebview 的 winforms.py
-# 该类的 OpenFolderDialog 使用反射访问 .NET Framework 内部类型，在 .NET 8 下不存在
-# 必须在打包前 patch 源文件，因为 PyInstaller 会编译 .pyc 打包进去
-# ============================================
-import site
-_winforms_candidates = [
-    os.path.join(os.path.abspath('.'), '.venv', 'Lib', 'site-packages', 'webview', 'platforms', 'winforms.py'),
-]
-# 也搜索 site-packages
-for sp in site.getsitepackages() if hasattr(site, 'getsitepackages') else []:
-    _winforms_candidates.append(os.path.join(sp, 'webview', 'platforms', 'winforms.py'))
-
+# 构建校验：winforms.py 必须已应用 .NET 8 补丁。
+# CI 全新 venv 中 init_dotnet() 在 Analysis 期间才执行 patch，补丁会晚于字节码收集，
+# 产物里留下未打补丁的 winforms（OpenFolderDialog 用 FileDialogNative 反射，
+# .NET 8 下不存在），启动时 webview.start() 直接抛异常。此处必须拦住。
+_wf_check = None
 for _wf_path in _winforms_candidates:
     if os.path.exists(_wf_path):
         with open(_wf_path, 'r', encoding='utf-8') as _f:
-            _wf_content = _f.read()
-        
-        if '# PATCHED_FOR_DOTNET8' in _wf_content:
-            print(f"[spec] .NET 8: winforms.py already patched: {_wf_path}")
-            break
-        
-        _modified = False
-
-        # Patch 1: 修复 _is_chromium 检测（精简版 Windows 没有 .NET Framework 注册表键）
-        _old_is_chromium = "is_chromium = not is_cef and _is_chromium() and forced_gui_ != 'mshtml'"
-        _new_is_chromium = "is_chromium = not is_cef and (forced_gui_ == 'edgechromium' or _is_chromium()) and forced_gui_ != 'mshtml'  # PATCHED_FOR_DOTNET8"
-        if _old_is_chromium in _wf_content:
-            _wf_content = _wf_content.replace(_old_is_chromium, _new_is_chromium)
-            _modified = True
-            print(f"[spec] .NET 8: Patched _is_chromium detection")
-
-        # Patch 2: 替换 OpenFolderDialog
-        if 'FileDialogNative+IFileDialog' in _wf_content:
-            _marker = "class OpenFolderDialog:"
-            if _marker in _wf_content:
-                _idx = _wf_content.index(_marker)
-                _rest = _wf_content[_idx:]
-                _lines = _rest.split('\n')
-                _end = len(_lines)
-                for _li, _ln in enumerate(_lines[1:], 1):
-                    _s = _ln.strip()
-                    if _ln and not _ln[0].isspace() and _s and not _s.startswith('#'):
-                        _end = _li
-                        break
-                
-                _repl = '''class OpenFolderDialog:  # PATCHED_FOR_DOTNET8
-    """Folder dialog compatible with .NET 8"""
-    foldersFilter = 'Folders|\\n'
-
-    @classmethod
-    def show(cls, parent=None, initialDirectory=None, allow_multiple=False, title=None):
-        dialog = WinForms.FolderBrowserDialog()
-        if initialDirectory:
-            dialog.SelectedPath = initialDirectory
-        if title:
-            dialog.Description = title
-        result = dialog.ShowDialog()
-        if result == WinForms.DialogResult.OK:
-            return (dialog.SelectedPath,)
-        return None
-
-'''
-                _wf_content = _wf_content[:_idx] + _repl + '\n'.join(_lines[_end:])
-                _modified = True
-                print(f"[spec] .NET 8: Patched OpenFolderDialog")
-
-        if _modified:
-            with open(_wf_path, 'w', encoding='utf-8') as _f:
-                _f.write(_wf_content)
-            _pycache = os.path.join(os.path.dirname(_wf_path), '__pycache__')
-            if os.path.exists(_pycache):
-                import shutil
-                shutil.rmtree(_pycache, ignore_errors=True)
-            print(f"[spec] .NET 8: winforms.py patched: {_wf_path}")
+            _wf_check = _f.read()
         break
+if _wf_check is None or 'FolderBrowserDialog' not in _wf_check or 'FileDialogNative' in _wf_check:
+    raise SystemExit('[spec] 错误: pywebview winforms.py 未应用 .NET 8 补丁，打包产物将无法启动')
+print('[spec] .NET 8: winforms.py 补丁校验通过')
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 

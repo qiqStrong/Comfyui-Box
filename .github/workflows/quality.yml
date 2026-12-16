@@ -15,6 +15,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  static-resources:
+    name: Static resources & build spec validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check source static resources (断链 & 孤儿)
+        working-directory: source-code
+        run: python scripts/check_static_assets.py
+
+      - name: Check build spec annotations consistency
+        working-directory: source-code
+        run: python scripts/check_spec_annotations.py build_exe.spec
+
   frontend:
     name: Frontend (typecheck 阻断 / lint + unit 报告)
     runs-on: ubuntu-latest
