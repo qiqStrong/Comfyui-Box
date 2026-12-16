@@ -1,8 +1,8 @@
 {
-  "version": "v1.0.19",
-  "published_at": "2026-12-16T07:36:49Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.19/Comfyui-Box-v1.0.19-win64.zip",
-  "file_size": 129041062,
-  "file_hash": "9ab5984f0a77a1e3e58c0e3d28ca20f8edb2f63f2f4545d911f80406a022bac8",
-  "release_notes": "## V1.0.19\n\n### 修复：核心管理页面仍报错\n\n- **开发版列表恒报「远程分支 'origin/main' 不存在」**：本地分支名（如 main）在远端不存在时，改为按 upstream → origin/HEAD → master/main 解析远端分支，不再假设本地分支名等于远端分支名。\n- **后台更新 fetch 撞锁**：同一仓库的 `git fetch` 按仓库路径串行执行，并对并发撞锁（`cannot lock ref ... is at X but expected Y`）自动重试一次；stable / dev 后台更新任务去重，避免页面加载时多个 fetch 互相打架。\n- **误判仓库损坏**：`rev-parse origin/main` 的正常 `unknown revision` 不再被当成仓库损坏触发引用清理。\n\n### 测试\n\n- 新增 `test_git_manager_branch_resolution.py`（7 项）覆盖分支回退、fetch 串行、撞锁重试、后台任务去重。\n- 后端全量单测 468 passed / 2 skipped。\n"
+  "version": "v1.0.20",
+  "published_at": "2026-12-16T09:15:30Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.20/Comfyui-Box-v1.0.20-win64.zip",
+  "file_size": 129044460,
+  "file_hash": "d4610af3d3593434ae8b793e56fa9b50abf3de82f4408a7e5b9474b661e5dff7",
+  "release_notes": "## V1.0.20\n\n### 优化：版本切换弹窗\n\n- **四步进度横向放平**：Git 切换 → 依赖检测 → 依赖安装 → 进程重启 改为一行四列展示，图标/配色保持不变。\n- **新增切换日志框**：弹窗下方固定高度（160px）可滚动日志框，只显示版本切换日志：\n  - 各阶段记录（开始切换、Git 切换结果、依赖检测、依赖安装、进程重启、完成/回滚等）；\n  - 依赖安装期间实时追加已有依赖安装日志文件（requirements_log_*.log）的输出，每秒刷新，安装结束补读最后一段；复用原日志文件，不新建日志文件。\n  - 日志自动滚动到底部，最多保留 500 行。\n- 弹窗增加 max-h-[90vh]，小窗口下不会溢出。\n\n### 测试\n\n- 新增前端 ProgressSteps/VersionSwitchCard 日志框测试与 useVersionStore 切换日志测试。\n- 新增后端 DependencyManager 日志读取与 VersionController 代理测试。\n- 前端 tsc 零错误；后端全量单测 473 passed / 2 skipped。\n- 开发环境（vite dev + 模拟切换流程）已实测并截图确认布局与日志框。\n"
 }
