@@ -441,24 +441,14 @@ class DependencyManager:
             try:
                 package_spec = f"{package}{version}" if version else package
                 
-                # 获取 PyPI 镜像配置
-                mirror_index_url = None
+                # 获取 PyPI 镜像配置（未启用镜像时固定官方源）
+                index_url = 'https://pypi.org/simple'
                 try:
                     from ...utils.pypi_mirror import pypi_mirror_manager
-                    if pypi_mirror_manager.is_enabled():
-                        source = pypi_mirror_manager.get_current_source()
-                        if source:
-                            mirror_index_url = source.get('pip_index')
-                            logger.dev(f"[PyPI Mirror] 插件依赖安装使用镜像: {mirror_index_url}")
-                    else:
-                        logger.dev(f"[PyPI Mirror] 插件依赖安装镜像加速未启用，使用官方源")
+                    index_url = pypi_mirror_manager.get_pip_index_url()
+                    logger.dev(f"[PyPI Mirror] 插件依赖安装使用索引: {index_url}")
                 except Exception as e:
                     logger.dev(f"[PyPI Mirror] 获取镜像配置失败: {e}，使用官方源")
-                
-                if mirror_index_url:
-                    if pip_options is None:
-                        pip_options = []
-                    pip_options.extend(['-i', mirror_index_url])
                 
                 project_root = get_project_root()
                 
@@ -469,7 +459,7 @@ class DependencyManager:
                 safe_package_name = sanitize_filename(package)
                 log_file = log_dir / f"dependency_install_{safe_package_name}_{timestamp}.log"
                 
-                cmd = self.builder.pip_install(package, version=version, extra_args=pip_options)
+                cmd = self.builder.pip_install(package, version=version, index_url=index_url, extra_args=pip_options)
                 
                 logger.info(f"[DependencyManager] 开始安装 {package_spec}")
                 logger.info(f"[DependencyManager] 执行命令: {' '.join(cmd)}")

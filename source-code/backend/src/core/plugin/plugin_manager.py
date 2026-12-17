@@ -462,17 +462,12 @@ class PluginManager:
         # 2. 检查并安装每个依赖
         builder = PythonCommandBuilder(python_path)
         
-        # 获取 PyPI 镜像配置
-        mirror_index_url = None
+        # 获取 PyPI 镜像配置（未启用镜像时固定官方源）
+        mirror_index_url = 'https://pypi.org/simple'
         try:
             from ...utils.pypi_mirror import pypi_mirror_manager
-            if pypi_mirror_manager.is_enabled():
-                source = pypi_mirror_manager.get_current_source()
-                if source:
-                    mirror_index_url = source.get('pip_index')
-                    logger.dev(f"[PyPI Mirror] 插件静默安装使用镜像: {mirror_index_url}")
-            else:
-                logger.dev(f"[PyPI Mirror] 插件静默安装镜像加速未启用，使用官方源")
+            mirror_index_url = pypi_mirror_manager.get_pip_index_url()
+            logger.dev(f"[PyPI Mirror] 插件静默安装使用索引: {mirror_index_url}")
         except Exception as e:
             logger.dev(f"[PyPI Mirror] 获取镜像配置失败: {e}，使用官方源")
         
@@ -491,8 +486,7 @@ class PluginManager:
             package_spec = f"{dep.package}{dep.version}" if dep.version else dep.package
             
             try:
-                extra_args = ['-i', mirror_index_url] if mirror_index_url else None
-                cmd = builder.pip_install(package_spec, extra_args=extra_args)
+                cmd = builder.pip_install(package_spec, index_url=mirror_index_url)
                 result = builder.run(cmd, timeout=300, use_proxy=True)
                 
                 if result.returncode == 0:

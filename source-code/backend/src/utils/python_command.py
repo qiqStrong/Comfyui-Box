@@ -308,14 +308,28 @@ class PythonCommandBuilder:
         """
         package_spec = f"{package}{version}" if version else package
         cmd = [str(self.python_exe), '-m', 'pip', 'install', package_spec]
-        
+
         if index_url:
-            cmd.extend(['--index-url', index_url])
-        
+            self._append_pypi_index(cmd, index_url)
+
         if extra_args:
             cmd.extend(extra_args)
-            
+
         return cmd
+
+    @staticmethod
+    def _append_pypi_index(cmd: List[str], index_url: Optional[str]) -> None:
+        """追加 PyPI 索引参数。
+
+        始终显式传 --index-url：不传时 pip 会读用户全局 pip.ini（实测本机配了清华源），
+        界面/日志写着「官方源」实际却走了旧镜像，新包未同步直接 No matching distribution。
+        使用镜像时再补官方源兜底：新版本 ComfyUI 要求的包可能还没被镜像收录（实测
+        comfyui-workflow-templates-media-assets-02/03 在清华源 404、官方源正常）。
+        """
+        resolved_index = index_url or 'https://pypi.org/simple'
+        cmd.extend(['--index-url', resolved_index])
+        if "pypi.org" not in resolved_index:
+            cmd.extend(['--extra-index-url', 'https://pypi.org/simple'])
     
     def pip_install_requirements(
         self,
@@ -336,17 +350,8 @@ class PythonCommandBuilder:
         """
         cmd = [str(self.python_exe), '-m', 'pip', 'install', '-r', str(requirements_path)]
 
-        # 必须显式给 --index-url：不传时 pip 会读用户全局 pip.ini（实测本机配了清华源），
-        # 界面/日志写着「官方源」实际却走了旧镜像，新包未同步直接 No matching distribution。
-        resolved_index = index_url or 'https://pypi.org/simple'
-        cmd.extend(['--index-url', resolved_index])
-        # 镜像同步有延迟：新版本 ComfyUI 要求的包可能还没被镜像收录（实测
-        # comfyui-workflow-templates-media-assets-02/03 在清华源 404、官方源正常），
-        # 只给 --index-url 时 pip 直接报 No matching distribution 失败。
-        # 补一个官方源兜底，镜像没有的包自动回官方源取。
-        if "pypi.org" not in resolved_index:
-            cmd.extend(['--extra-index-url', 'https://pypi.org/simple'])
-        
+        self._append_pypi_index(cmd, index_url)
+
         if extra_args:
             cmd.extend(extra_args)
             

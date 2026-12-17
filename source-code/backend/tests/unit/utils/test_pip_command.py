@@ -65,3 +65,18 @@ def test_extra_args_still_appended(tmp_path):
     )
 
     assert cmd[-1] == "--no-cache-dir"
+
+
+def test_pip_install_mirror_gets_official_extra_index(tmp_path):
+    """单包安装走镜像时同样补官方源兜底。"""
+    cmd = _builder(tmp_path).pip_install("numpy", index_url=_TUNA)
+
+    assert cmd[cmd.index("--index-url") + 1] == _TUNA
+    assert cmd[cmd.index("--extra-index-url") + 1] == _OFFICIAL
+
+
+def test_pip_install_official_index_does_not_duplicate(tmp_path):
+    cmd = _builder(tmp_path).pip_install("numpy", index_url=_OFFICIAL)
+
+    assert cmd[cmd.index("--index-url") + 1] == _OFFICIAL
+    assert "--extra-index-url" not in cmd

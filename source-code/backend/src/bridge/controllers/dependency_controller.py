@@ -198,18 +198,39 @@ def _get_pypi_mirror_config(mirror_source: str) -> dict:
                         'pypi': source['pypi'],
                         'pip_index': source['pip_index'],
                     }
-                else:
-                    logger.dev(f"[PyPI Mirror] Auto 模式 -> 镜像加速已启用但无可用源，回退到 tuna")
+                logger.dev(f"[PyPI Mirror] Auto 模式 -> 镜像加速已启用但无可用源，回退到官方源")
             else:
-                logger.dev(f"[PyPI Mirror] Auto 模式 -> 镜像加速未启用，回退到 tuna")
+                # 镜像加速开关关闭时 Auto 必须回到官方源，不能偷偷用 tuna，
+                # 否则设置页的开关形同虚设。
+                logger.dev(f"[PyPI Mirror] Auto 模式 -> 镜像加速未启用，使用官方源")
         except Exception as e:
-            logger.dev(f"[PyPI Mirror] Auto 模式 -> 获取镜像配置异常: {e}，回退到 tuna")
-        return MIRROR_SOURCES['tuna']
+            logger.dev(f"[PyPI Mirror] Auto 模式 -> 获取镜像配置异常: {e}，回退到官方源")
+        return MIRROR_SOURCES['official']
     
     config = MIRROR_SOURCES.get(mirror_source, MIRROR_SOURCES['official'])
     logger.dev(f"[PyPI Mirror] 使用指定镜像源: {mirror_source}")
     logger.dev(f"[PyPI Mirror] pip index URL: {config['pip_index']}")
     return config
+
+
+def _resolve_pytorch_mirror_source(mirror_source: str) -> str:
+    """解析 PyTorch 安装使用的镜像源。
+
+    auto 模式下镜像加速未启用时必须回官方源，不能偷偷用 tuna，
+    否则设置页的 PyPI 镜像开关形同虚设。
+    """
+    if mirror_source != 'auto':
+        return mirror_source
+    try:
+        from backend.src.utils.pypi_mirror import pypi_mirror_manager
+        if pypi_mirror_manager.is_enabled():
+            resolved = pypi_mirror_manager.get_current_source_name() or 'official'
+            logger.dev(f"[PyPI Mirror] PyTorch 安装 Auto 模式 -> 使用镜像: {resolved}")
+            return resolved
+        logger.dev(f"[PyPI Mirror] PyTorch 安装 Auto 模式 -> 镜像加速未启用，使用官方源")
+    except Exception as e:
+        logger.dev(f"[PyPI Mirror] PyTorch 安装 Auto 模式 -> 异常: {e}，使用官方源")
+    return 'official'
 
 
 class DependencyController:
@@ -944,19 +965,7 @@ class DependencyController:
             log_file = log_dir / f"pytorch_install_{timestamp}.log"
             
             # 构造 index-url（PyTorch 有自己的索引）
-            resolved_mirror = mirror_source
-            if mirror_source == 'auto':
-                try:
-                    from backend.src.utils.pypi_mirror import pypi_mirror_manager
-                    if pypi_mirror_manager.is_enabled():
-                        resolved_mirror = pypi_mirror_manager.get_current_source_name()
-                        logger.dev(f"[PyPI Mirror] PyTorch 安装 Auto 模式 -> 使用镜像: {resolved_mirror}")
-                    else:
-                        resolved_mirror = 'tuna'
-                        logger.dev(f"[PyPI Mirror] PyTorch 安装 Auto 模式 -> 镜像加速未启用，回退到 tuna")
-                except Exception as e:
-                    resolved_mirror = 'tuna'
-                    logger.dev(f"[PyPI Mirror] PyTorch 安装 Auto 模式 -> 异常: {e}，回退到 tuna")
+            resolved_mirror = _resolve_pytorch_mirror_source(mirror_source)
 
             if cuda_version and cuda_version.lower() != "cpu":
                 cuda_ver = cuda_version.replace(".", "")
@@ -1422,15 +1431,11 @@ class DependencyController:
             builder = PythonCommandBuilder(python_path)
             
             extra_args = []
-            if mirror_source != 'official':
-                extra_args.extend(['-i', pip_index])
-                logger.dev(f"[PyPI Mirror] pip install 使用镜像: {pip_index}")
-            else:
-                logger.dev(f"[PyPI Mirror] pip install 使用官方源")
+            logger.dev(f"[PyPI Mirror] pip install 使用索引: {pip_index}")
             if mode == 'dry-run':
                 extra_args.append('--dry-run')
             
-            cmd = builder.pip_install(package_name, version=f'=={version}', extra_args=extra_args)
+            cmd = builder.pip_install(package_name, version=f'=={version}', index_url=pip_index, extra_args=extra_args)
             
             logger.info(f"[DependencyController] 执行命令: {' '.join(cmd)}")
             logger.info(f"[DependencyController] 日志文件: {log_file}")
@@ -2479,17 +2484,12 @@ class DependencyController:
             
             builder = PythonCommandBuilder(python_path)
             
-            # 获取 PyPI 镜像配置
-            whl_index_url = None
+            # 获取 PyPI 镜像配置（未启用镜像时固定官方源）
+            whl_index_url = 'https://pypi.org/simple'
             try:
                 from backend.src.utils.pypi_mirror import pypi_mirror_manager
-                if pypi_mirror_manager.is_enabled():
-                    source = pypi_mirror_manager.get_current_source()
-                    if source:
-                        whl_index_url = source.get('pip_index')
-                        logger.dev(f"[PyPI Mirror] WHL 安装使用镜像: {whl_index_url}")
-                else:
-                    logger.dev(f"[PyPI Mirror] WHL 安装镜像加速未启用，使用官方源")
+                whl_index_url = pypi_mirror_manager.get_pip_index_url()
+                logger.dev(f"[PyPI Mirror] WHL 安装使用索引: {whl_index_url}")
             except Exception as e:
                 logger.dev(f"[PyPI Mirror] 获取镜像配置失败: {e}，使用官方源")
             
@@ -4111,26 +4111,23 @@ class DependencyController:
             mirror_config = _get_pypi_mirror_config(mirror_source)
             pip_index = mirror_config['pip_index']
             
-            if mirror_source != 'official':
-                logger.dev(f"[PyPI Mirror] 依赖修复使用镜像: {pip_index}")
-            else:
-                logger.dev(f"[PyPI Mirror] 依赖修复使用官方源")
+            logger.dev(f"[PyPI Mirror] 依赖修复使用索引: {pip_index}")
             
             if conflict_type == 'missing_dependency':
                 if required_version and required_version not in ['Any', '?', 'none']:
                     version_spec = required_version.strip()
-                    cmd = builder.pip_install(package_name, version=version_spec, extra_args=['-i', pip_index] if mirror_source != 'official' else None)
+                    cmd = builder.pip_install(package_name, version=version_spec, index_url=pip_index)
                 else:
-                    cmd = builder.pip_install(package_name, extra_args=['-i', pip_index] if mirror_source != 'official' else None)
+                    cmd = builder.pip_install(package_name, index_url=pip_index)
                 
                 action = '安装'
             
             elif conflict_type == 'version_mismatch':
                 if required_version and required_version not in ['Any', '?', 'none']:
                     version_spec = required_version.strip()
-                    cmd = builder.pip_install(package_name, version=version_spec, extra_args=['--upgrade', '-i', pip_index] if mirror_source != 'official' else ['--upgrade'])
+                    cmd = builder.pip_install(package_name, version=version_spec, index_url=pip_index, extra_args=['--upgrade'])
                 else:
-                    cmd = builder.pip_install(package_name, extra_args=['--upgrade', '-i', pip_index] if mirror_source != 'official' else ['--upgrade'])
+                    cmd = builder.pip_install(package_name, index_url=pip_index, extra_args=['--upgrade'])
                 
                 action = '升级'
             
