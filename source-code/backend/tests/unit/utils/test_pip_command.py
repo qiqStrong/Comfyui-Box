@@ -44,10 +44,18 @@ def test_official_index_does_not_duplicate_itself(tmp_path):
     assert "--extra-index-url" not in cmd
 
 
-def test_no_index_url_keeps_default_pip_behaviour(tmp_path):
+def test_no_index_url_pins_official_index(tmp_path):
+    """不传 index_url 也必须显式指定官方源。
+
+    2026-12-17 实测：本机 %APPDATA%/pip/pip.ini 配了清华源，官方源模式下不传
+    --index-url 时 pip 会读全局配置走镜像，日志写着「官方源 (pypi.org)」实际
+    走清华源；清华未同步 comfyui-workflow-templates-media-assets-03==0.1.19
+    直接 404 失败。
+    """
     cmd = _builder(tmp_path).pip_install_requirements(tmp_path / "requirements.txt")
 
-    assert "--index-url" not in cmd
+    assert "--index-url" in cmd
+    assert cmd[cmd.index("--index-url") + 1] == _OFFICIAL
     assert "--extra-index-url" not in cmd
 
 

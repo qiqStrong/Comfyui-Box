@@ -335,15 +335,17 @@ class PythonCommandBuilder:
             命令列表
         """
         cmd = [str(self.python_exe), '-m', 'pip', 'install', '-r', str(requirements_path)]
-        
-        if index_url:
-            cmd.extend(['--index-url', index_url])
-            # 镜像同步有延迟：新版本 ComfyUI 要求的包可能还没被镜像收录（实测
-            # comfyui-workflow-templates-media-assets-02 在清华源 404、官方源正常），
-            # 只给 --index-url 时 pip 直接报 No matching distribution 失败。
-            # 补一个官方源兜底，镜像没有的包自动回官方源取。
-            if "pypi.org" not in index_url:
-                cmd.extend(['--extra-index-url', 'https://pypi.org/simple'])
+
+        # 必须显式给 --index-url：不传时 pip 会读用户全局 pip.ini（实测本机配了清华源），
+        # 界面/日志写着「官方源」实际却走了旧镜像，新包未同步直接 No matching distribution。
+        resolved_index = index_url or 'https://pypi.org/simple'
+        cmd.extend(['--index-url', resolved_index])
+        # 镜像同步有延迟：新版本 ComfyUI 要求的包可能还没被镜像收录（实测
+        # comfyui-workflow-templates-media-assets-02/03 在清华源 404、官方源正常），
+        # 只给 --index-url 时 pip 直接报 No matching distribution 失败。
+        # 补一个官方源兜底，镜像没有的包自动回官方源取。
+        if "pypi.org" not in resolved_index:
+            cmd.extend(['--extra-index-url', 'https://pypi.org/simple'])
         
         if extra_args:
             cmd.extend(extra_args)

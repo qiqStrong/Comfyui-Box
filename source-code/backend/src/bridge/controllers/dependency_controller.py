@@ -1683,14 +1683,15 @@ class DependencyController:
             
             extra_args = []
             if mirror_source != 'official':
-                extra_args.extend(['-i', pip_index])
                 logger.dev(f"[PyPI Mirror] pip install -r 使用镜像: {pip_index}")
             else:
                 logger.dev(f"[PyPI Mirror] pip install -r 使用官方源")
             if mode == 'dry-run':
                 extra_args.append('--dry-run')
             
-            cmd = builder.pip_install_requirements(req_file, extra_args=extra_args)
+            # 统一走 index_url：官方源也要显式指定，避免被本机 pip.ini 劫持；
+            # 镜像源会自动追加官方源兜底。
+            cmd = builder.pip_install_requirements(req_file, index_url=pip_index, extra_args=extra_args)
             
             logger.info(f"[DependencyController] 执行命令: {' '.join(cmd)}")
             logger.info(f"[DependencyController] 日志文件: {log_file}")
