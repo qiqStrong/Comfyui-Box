@@ -1,8 +1,8 @@
 {
   "version": "v1.0.22",
-  "published_at": "2026-12-17T13:36:21Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.21/Comfyui-Box-v1.0.21-win64.zip",
-  "file_size": 116738207,
-  "file_hash": "9b7cec5c847468deed0110b610883739197f1e8c6133ef98190cf28e89b3067b",
-  "release_notes": "## V1.0.21\r\n\r\n### 修复：依赖更新提示\"官方源\"却走了本机旧镜像，导致安装失败\r\n\r\n- **现象**：依赖更新日志写着「PyPI 镜像源: 官方源 (pypi.org)」，实际 `Looking in indexes` 是清华源，随后报 `No matching distribution found for comfyui-workflow-templates-media-assets-03==0.1.19`。\r\n- **原因**：官方源模式下未显式传 `--index-url`，pip 回落到用户全局 `pip.ini` 中配置的清华源；清华源尚未同步该新包（官方 PyPI 已有，清华源 404）。\r\n- **修复**：\r\n  - `pip_install_requirements` 始终显式传 `--index-url`，未指定时固定官方源；使用镜像时继续追加官方源兜底，镜像缺包自动回官方取。\r\n  - 依赖管理页安装 requirements 统一走 `index_url` 参数，不再用 `-i` 拼 extra_args。\r\n- **测试**：更新 `tests/unit/utils/test_pip_command.py` 断言；后端全量单测 492 passed / 2 skipped；前端 tsc 零错误；打包产物静态资源校验通过。\r\n\r\n### 构建信息\r\n\r\n- 发布包: Comfyui-Box-v1.0.21-win64.zip (111.33 MB)\r\n- SHA256: 9b7cec5c847468deed0110b610883739197f1e8c6133ef98190cf28e89b3067b\r\n"
+  "published_at": "2026-12-17T13:47:31Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.22/Comfyui-Box-v1.0.22-win64.zip",
+  "file_size": 116740133,
+  "file_hash": "471a9b78cc1ef04da3d3c0f58bb05420c9e37fa02f66deb2199f576c2fa21b07",
+  "release_notes": "## V1.0.22\n\n### 修复：PyPI 镜像设置未真正生效\n\n- **关闭「PyPI 镜像加速」后仍走清华源**：依赖管理页默认镜像源是「自动调度（auto）」，旧逻辑在镜像未启用时回退到 tuna，导致设置页开关形同虚设。现在未启用时 auto 固定解析为官方源；PyTorch 安装同理。\n- **所有 pip 安装路径显式固定索引**：单包安装、依赖修复、插件静默安装、插件依赖安装、pipdeptree、WHL 安装此前在官方源模式下不传 `--index-url`，会被本机 `pip.ini` 劫持；现在统一显式指定，使用镜像时追加官方源兜底。\n- **依赖更新 / Requirements 安装 / 插件市场依赖**：沿用 V1.0.21 的显式 `--index-url` 逻辑。\n\n### 测试\n\n- 新增 `tests/unit/bridge/test_pypi_mirror_resolution.py`（auto 关闭→官方、开启→当前镜像、显式源不受开关影响、PyTorch auto 解析）\n- 新增 `pip_install` 索引参数测试\n- 后端全量单测 499 passed / 2 skipped；前端 tsc 零错误；打包产物静态资源校验通过\n\n### 构建信息\n\n- 发布包: Comfyui-Box-v1.0.22-win64.zip (111.33 MB)\n- SHA256: 471a9b78cc1ef04da3d3c0f58bb05420c9e37fa02f66deb2199f576c2fa21b07\n"
 }
