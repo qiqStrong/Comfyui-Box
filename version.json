@@ -1,8 +1,8 @@
 {
   "version": "v1.0.21",
-  "published_at": "2026-12-16T09:15:30Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.20/Comfyui-Box-v1.0.20-win64.zip",
-  "file_size": 129044460,
-  "file_hash": "d4610af3d3593434ae8b793e56fa9b50abf3de82f4408a7e5b9474b661e5dff7",
-  "release_notes": "## V1.0.20\n\n### 优化：版本切换弹窗\n\n- **四步进度横向放平**：Git 切换 → 依赖检测 → 依赖安装 → 进程重启 改为一行四列展示，图标/配色保持不变。\n- **新增切换日志框**：弹窗下方固定高度（160px）可滚动日志框，只显示版本切换日志：\n  - 各阶段记录（开始切换、Git 切换结果、依赖检测、依赖安装、进程重启、完成/回滚等）；\n  - 依赖安装期间实时追加已有依赖安装日志文件（requirements_log_*.log）的输出，每秒刷新，安装结束补读最后一段；复用原日志文件，不新建日志文件。\n  - 日志自动滚动到底部，最多保留 500 行。\n- 弹窗增加 max-h-[90vh]，小窗口下不会溢出。\n\n### 测试\n\n- 新增前端 ProgressSteps/VersionSwitchCard 日志框测试与 useVersionStore 切换日志测试。\n- 新增后端 DependencyManager 日志读取与 VersionController 代理测试。\n- 前端 tsc 零错误；后端全量单测 473 passed / 2 skipped。\n- 开发环境（vite dev + 模拟切换流程）已实测并截图确认布局与日志框。\n"
+  "published_at": "2026-12-17T13:36:21Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.21/Comfyui-Box-v1.0.21-win64.zip",
+  "file_size": 116738207,
+  "file_hash": "9b7cec5c847468deed0110b610883739197f1e8c6133ef98190cf28e89b3067b",
+  "release_notes": "## V1.0.21\r\n\r\n### 修复：依赖更新提示\"官方源\"却走了本机旧镜像，导致安装失败\r\n\r\n- **现象**：依赖更新日志写着「PyPI 镜像源: 官方源 (pypi.org)」，实际 `Looking in indexes` 是清华源，随后报 `No matching distribution found for comfyui-workflow-templates-media-assets-03==0.1.19`。\r\n- **原因**：官方源模式下未显式传 `--index-url`，pip 回落到用户全局 `pip.ini` 中配置的清华源；清华源尚未同步该新包（官方 PyPI 已有，清华源 404）。\r\n- **修复**：\r\n  - `pip_install_requirements` 始终显式传 `--index-url`，未指定时固定官方源；使用镜像时继续追加官方源兜底，镜像缺包自动回官方取。\r\n  - 依赖管理页安装 requirements 统一走 `index_url` 参数，不再用 `-i` 拼 extra_args。\r\n- **测试**：更新 `tests/unit/utils/test_pip_command.py` 断言；后端全量单测 492 passed / 2 skipped；前端 tsc 零错误；打包产物静态资源校验通过。\r\n\r\n### 构建信息\r\n\r\n- 发布包: Comfyui-Box-v1.0.21-win64.zip (111.33 MB)\r\n- SHA256: 9b7cec5c847468deed0110b610883739197f1e8c6133ef98190cf28e89b3067b\r\n"
 }
