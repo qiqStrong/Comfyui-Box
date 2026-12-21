@@ -71,3 +71,49 @@ def test_节点记录结构异常时不抛异常():
     # 非字典记录不是节点，忽略；合法记录照常计数
     assert WorkflowParser.extract_node_count(data) == 1
     assert len(WorkflowParser.parse_data(data).nodes) == 1
+
+
+def test_markdown_note与前端一样视为虚拟节点():
+    data = {
+        "nodes": [
+            {"id": 1, "type": "KSampler"},
+            {"id": 2, "type": "MarkdownNote"},
+        ],
+        "links": [],
+    }
+    assert WorkflowParser.extract_node_count(data) == 1
+    assert len(WorkflowParser.parse_data(data).nodes) == 1
+
+
+def test_子图实例展开为内部节点计数():
+    """子图实例节点的 type 是子图定义 id，统计节点数时应展开内部节点"""
+    data = {
+        "nodes": [
+            {"id": 1, "type": "GetNode"},
+            {"id": 2, "type": "sub-uuid-1"},
+            {"id": 3, "type": "Note"},
+        ],
+        "links": [],
+        "definitions": {
+            "subgraphs": [
+                {
+                    "id": "sub-uuid-1",
+                    "nodes": [
+                        {"id": 11, "type": "A"},
+                        {"id": 12, "type": "B"},
+                        {"id": 13, "type": "MarkdownNote"},
+                    ],
+                }
+            ]
+        },
+    }
+    assert WorkflowParser.extract_node_count(data) == 3
+    parsed = WorkflowParser.parse_data(data)
+    assert [n.type for n in parsed.nodes] == ["GetNode", "A", "B"]
+
+
+def test_aux_id解析为GitHub地址():
+    assert WorkflowParser._resolve_aux_id_url("kijai/ComfyUI-KJNodes") == "https://github.com/kijai/ComfyUI-KJNodes"
+    assert WorkflowParser._resolve_aux_id_url("https://github.com/FX-FeiHou/ComfyUI-FeiHou-Toolbox.git") == "https://github.com/FX-FeiHou/ComfyUI-FeiHou-Toolbox"
+    assert WorkflowParser._resolve_aux_id_url("") == ""
+    assert WorkflowParser._resolve_aux_id_url(None) == ""

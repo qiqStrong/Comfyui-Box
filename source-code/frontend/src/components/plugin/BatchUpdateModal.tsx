@@ -10,7 +10,7 @@
  * 验证需求: 2.1, 2.3, 7.1, 7.2, 7.3, 7.6, 7.7（批量更新）
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -93,6 +93,7 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
   });
   const [error, setError] = useState<string | null>(null);
   const [showCloseConfirm, setShowCloseConfirm] = useState<boolean>(false);
+  const runningRef = useRef(false);
 
   /**
    * 初始化更新进度
@@ -153,6 +154,8 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
    * 执行批量更新
    */
   const executeBatchUpdate = useCallback(async () => {
+    if (runningRef.current) return;
+    runningRef.current = true;
     try {
       // 设置更新状态
       setIsUpdating(true);
@@ -294,6 +297,7 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
       console.error('[BatchUpdateModal] 批量更新异常', err);
     } finally {
       // 确保更新状态被重置
+      runningRef.current = false;
       setIsUpdating(false);
     }
   }, [plugins, maxWorkers, systemSettings.gitConcurrency, updatePluginProgress, onComplete]);

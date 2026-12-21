@@ -2130,7 +2130,9 @@
       "installAll": "一键安装",
       "installing": "安装中...",
       "builtinNodes": "{count} 个内置节点",
-      "comfyuiCore": "ComfyUI 核心"
+      "comfyuiCore": "ComfyUI 核心",
+      "unknownPlugin": "未识别插件",
+      "unknownNodes": "节点：{nodes}"
     },
     "install": {
       "title": "批量安装插件",

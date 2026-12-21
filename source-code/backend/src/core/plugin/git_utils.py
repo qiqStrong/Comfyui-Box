@@ -1023,11 +1023,10 @@ class GitUtils:
                     if restore_success:
                         logger.info(f"[GitUtils] {repo_path.name} 已从备份恢复")
                         error_msg = f"更新失败(已回滚): {error_msg}"
+                        cleanup_backup(backup_path)
                     else:
-                        logger.error(f"[GitUtils] {repo_path.name} 从备份恢复失败")
-                        error_msg = f"更新失败且回滚失败: {error_msg}"
-                    
-                    cleanup_backup(backup_path)
+                        logger.error(f"[GitUtils] {repo_path.name} 从备份恢复失败，保留备份: {backup_path}")
+                        error_msg = f"更新失败且回滚失败（备份已保留: {backup_path}）: {error_msg}"
                 except Exception as restore_error:
                     logger.error(f"[GitUtils] {repo_path.name} 回滚异常: {restore_error}")
                     error_msg = f"更新失败且回滚异常: {error_msg}"
@@ -1147,11 +1146,10 @@ class GitUtils:
                     if restore_success:
                         logger.info(f"[GitUtils] {repo_path.name} 已从备份恢复")
                         error_msg = f"版本切换失败(已回滚): {error_msg}"
+                        cleanup_backup(backup_path)
                     else:
-                        logger.error(f"[GitUtils] {repo_path.name} 从备份恢复失败")
-                        error_msg = f"版本切换失败且回滚失败: {error_msg}"
-                    
-                    cleanup_backup(backup_path)
+                        logger.error(f"[GitUtils] {repo_path.name} 从备份恢复失败，保留备份: {backup_path}")
+                        error_msg = f"版本切换失败且回滚失败（备份已保留: {backup_path}）: {error_msg}"
                 except Exception as restore_error:
                     logger.error(f"[GitUtils] {repo_path.name} 回滚异常: {restore_error}")
                     error_msg = f"版本切换失败且回滚异常: {error_msg}"

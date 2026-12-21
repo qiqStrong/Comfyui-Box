@@ -17,6 +17,12 @@ export interface Workflow {
   rawData?: WorkflowJsonData
 }
 
+export interface ComfySubgraph {
+  id: string
+  name?: string
+  nodes?: ComfyNode[]
+}
+
 export interface WorkflowJsonData {
   id: string
   revision: number
@@ -24,6 +30,10 @@ export interface WorkflowJsonData {
   last_link_id: number
   nodes: ComfyNode[]
   links: ComfyLink[] | null
+  definitions?: {
+    subgraphs?: ComfySubgraph[] | Record<string, ComfySubgraph>
+    [key: string]: unknown
+  }
   extra?: {
     groupNodes?: Record<string, { nodes?: ComfyNode[] }>
     [key: string]: unknown
@@ -43,6 +53,8 @@ export interface ComfyNode {
   properties: {
     'Node name for S&R'?: string
     cnr_id?: string
+    /** ComfyUI 节点属性：插件仓库路径，如 kijai/ComfyUI-KJNodes */
+    aux_id?: string
     ver?: string
     [key: string]: unknown
   }

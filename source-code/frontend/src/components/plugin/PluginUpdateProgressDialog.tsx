@@ -6,7 +6,7 @@
  * 支持两种模式：update（更新）和 switch（切换版本）
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, XCircle, Loader2, Package } from 'lucide-react'
 import {
@@ -127,24 +127,35 @@ export function PluginUpdateProgressDialog({
   }, []);
 
   const progressEventName = mode === 'update' ? 'plugin-update-progress' : 'plugin-switch-progress'
+  const onCompleteRef = useRef(onComplete)
+  onCompleteRef.current = onComplete
+  const tRef = useRef(t)
+  tRef.current = t
+  // 同一轮打开期间只发起一次后端请求。effect 重跑（StrictMode、父组件重渲染导致回调引用变化）
+  // 绝不能再次调用 updatePlugin，否则同一插件会被并发备份/回滚（真实事故根因）。
+  const activeRequestKeyRef = useRef<string | null>(null)
+  const requestSeqRef = useRef(0)
 
   useEffect(() => {
-    if (!open) {
-      setProgress(0)
-      setMessage('')
-      setDetail('')
-      setIsComplete(false)
-      setIsSuccess(false)
-      setResultMessage('')
-      setInstalledDeps([])
-      setFailedDeps([])
-      return
-    }
+    if (open) return
+    requestSeqRef.current++
+    activeRequestKeyRef.current = null
+    setProgress(0)
+    setMessage('')
+    setDetail('')
+    setIsComplete(false)
+    setIsSuccess(false)
+    setResultMessage('')
+    setInstalledDeps([])
+    setFailedDeps([])
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
 
     const handleProgress = (event: Event) => {
       const customEvent = event as CustomEvent<ProgressData>
       const data = customEvent.detail
-
       if (data.plugin_name !== pluginName) return
 
       setProgress(data.progress)
@@ -164,57 +175,62 @@ export function PluginUpdateProgressDialog({
     }
 
     window.addEventListener(progressEventName, handleProgress)
-    
-    if (mode === 'update') {
-      pluginAPI.updatePlugin(pluginName, false).then(result => {
-        if (result) {
-          if (result.installed_deps) setInstalledDeps(result.installed_deps)
-          if (result.failed_deps) setFailedDeps(result.failed_deps)
-          setIsComplete(true)
-          setIsSuccess(result.success)
-          setResultMessage(result.message || '')
-          if (result.success) {
-            setProgress(100)
-            onComplete({
-              success: true,
-              message: result.message || '',
-              plugin: result.plugin,
-            })
-          }
-        }
-      }).catch(err => {
-        setIsComplete(true)
-        setIsSuccess(false)
-        setResultMessage(err?.message || t('plugin.updateProgress.updateFailed'))
-      })
-    } else if (mode === 'switch' && commitHash) {
-      switchPluginVersion(pluginName, commitHash, commitDate, behindCommits).then(result => {
-        if (result) {
-          if (result.installed_deps) setInstalledDeps(result.installed_deps)
-          if (result.failed_deps) setFailedDeps(result.failed_deps)
-          setIsComplete(true)
-          setIsSuccess(result.success)
-          setResultMessage(result.message || '')
-          if (result.success) {
-            setProgress(100)
-            onComplete({
-              success: true,
-              message: result.message || '',
-              plugin: result.plugin,
-            })
-          }
-        }
-      }).catch(err => {
-        setIsComplete(true)
-        setIsSuccess(false)
-        setResultMessage(err?.message || t('plugin.updateProgress.switchFailed'))
-      })
-    }
-    
     return () => {
       window.removeEventListener(progressEventName, handleProgress)
     }
-  }, [open, pluginName, mode, commitHash, commitDate, behindCommits, progressEventName, t, onComplete])
+  }, [open, pluginName, progressEventName])
+
+  useEffect(() => {
+    if (!open) return
+
+    const requestKey = mode === 'update'
+      ? `update:${pluginName}`
+      : `switch:${pluginName}:${commitHash || ''}`
+    if (activeRequestKeyRef.current === requestKey) return
+    activeRequestKeyRef.current = requestKey
+
+    const seq = ++requestSeqRef.current
+    const isCurrent = () => seq === requestSeqRef.current
+
+    const applyResult = (result: {
+      success?: boolean
+      message?: string
+      installed_deps?: DepInstallResult[]
+      failed_deps?: DepInstallResult[]
+      plugin?: PluginInfo | null
+    } | null) => {
+      if (!isCurrent() || !result) return
+      if (result.installed_deps) setInstalledDeps(result.installed_deps)
+      if (result.failed_deps) setFailedDeps(result.failed_deps)
+      setIsComplete(true)
+      setIsSuccess(Boolean(result.success))
+      setResultMessage(result.message || '')
+      if (result.success) {
+        setProgress(100)
+        onCompleteRef.current({
+          success: true,
+          message: result.message || '',
+          plugin: result.plugin,
+        })
+      }
+    }
+
+    if (mode === 'update') {
+      pluginAPI.updatePlugin(pluginName, false).then(applyResult).catch(err => {
+        if (!isCurrent()) return
+        setIsComplete(true)
+        setIsSuccess(false)
+        setResultMessage(err?.message || tRef.current('plugin.updateProgress.updateFailed'))
+      })
+    } else if (mode === 'switch' && commitHash) {
+      switchPluginVersion(pluginName, commitHash, commitDate, behindCommits).then(applyResult).catch(err => {
+        if (!isCurrent()) return
+        setIsComplete(true)
+        setIsSuccess(false)
+        setResultMessage(err?.message || tRef.current('plugin.updateProgress.switchFailed'))
+      })
+    }
+  }, [open, pluginName, mode, commitHash, commitDate, behindCommits])
 
   const handleOpenChange = (newOpen: boolean) => {
     if (!newOpen && !isComplete) {
@@ -257,7 +273,7 @@ export function PluginUpdateProgressDialog({
         setResultMessage(result.message || '')
         if (result.success) {
           setProgress(100)
-          onComplete({ success: true, message: result.message || '', plugin: result.plugin })
+          onCompleteRef.current({ success: true, message: result.message || '', plugin: result.plugin })
         }
       }
     } catch {

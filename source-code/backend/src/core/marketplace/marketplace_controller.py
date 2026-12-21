@@ -1468,7 +1468,6 @@ class MarketplaceController:
             requirements.txt 文件内容，如果不存在返回 None
         """
         import tempfile
-        import shutil
         import subprocess
         
         temp_dir = None
@@ -1560,7 +1559,11 @@ class MarketplaceController:
                         logger.warning(f"[MarketplaceController] 镜像 {mirror} 失败: {result.stderr[:100]}")
                     
                     if plugin_temp_path.exists():
-                        shutil.rmtree(plugin_temp_path, ignore_errors=True)
+                        try:
+                            from backend.src.utils.file_utils import force_remove_directory
+                            force_remove_directory(plugin_temp_path)
+                        except Exception as cleanup_error:
+                            logger.warning(f"[MarketplaceController] 清理临时克隆目录失败: {cleanup_error}")
                     continue
                 else:
                     break
@@ -1575,7 +1578,8 @@ class MarketplaceController:
         finally:
             if temp_dir and temp_dir.exists():
                 try:
-                    shutil.rmtree(temp_dir)
+                    from backend.src.utils.file_utils import force_remove_directory
+                    force_remove_directory(temp_dir)
                     logger.debug(f"已清理临时目录: {temp_dir}")
                 except Exception as e:
                     logger.warning(f"清理临时目录失败: {e}")

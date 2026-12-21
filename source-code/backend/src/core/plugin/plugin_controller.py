@@ -88,6 +88,24 @@ class PluginController:
         # 后台更新任务跟踪
         self._background_thread: Optional[threading.Thread] = None
         self._cancel_background_update = False
+
+        # 单插件操作互斥：同一插件正在更新/切换时直接拒绝重复请求，
+        # 防止前端重复触发或并发点击导致并发备份/回滚
+        self._plugin_op_locks: Dict[str, threading.Lock] = {}
+        self._plugin_op_locks_guard = threading.Lock()
+        self._batch_update_lock = threading.Lock()
+
+    def _try_lock_plugin_operation(self, plugin_name: str) -> Optional[threading.Lock]:
+        """尝试获取插件操作锁（非阻塞），拿不到说明已有相同操作在执行"""
+        key = (plugin_name or '').strip().lower()
+        with self._plugin_op_locks_guard:
+            lock = self._plugin_op_locks.get(key)
+            if lock is None:
+                lock = threading.Lock()
+                self._plugin_op_locks[key] = lock
+        if lock.acquire(blocking=False):
+            return lock
+        return None
     
     def set_environment(self, env_id: str, custom_nodes_paths: List[Path], python_path: Optional[Path] = None):
         """
@@ -1322,6 +1340,31 @@ class PluginController:
         progress_callback: Optional[callable] = None,
         auto_install_deps: bool = True
     ) -> Dict:
+        """更新单个插件（同一插件正在更新时直接拒绝，避免并发备份/回滚）"""
+        op_lock = self._try_lock_plugin_operation(plugin_name)
+        if op_lock is None:
+            message = '该插件正在更新中，请稍候再试'
+            logger.warning(f"[PluginController] 拒绝重复更新 {plugin_name}: 已有更新任务在执行")
+            return {'success': False, 'message': message, 'error': message}
+        try:
+            return self._update_plugin_unlocked(
+                plugin_name,
+                force=force,
+                backup=backup,
+                progress_callback=progress_callback,
+                auto_install_deps=auto_install_deps
+            )
+        finally:
+            op_lock.release()
+
+    def _update_plugin_unlocked(
+        self,
+        plugin_name: str,
+        force: bool = False,
+        backup: bool = True,
+        progress_callback: Optional[callable] = None,
+        auto_install_deps: bool = True
+    ) -> Dict:
         """
         更新单个插件
         
@@ -1432,6 +1475,26 @@ class PluginController:
             }
     
     def update_all_plugins(
+        self,
+        python_path: Optional[Path] = None,
+        max_workers: Optional[int] = None,
+        backup: bool = True
+    ) -> Dict:
+        """一键更新所有插件（同一时间只允许一个批量更新任务）"""
+        if not self._batch_update_lock.acquire(blocking=False):
+            message = '批量更新正在进行中，请勿重复操作'
+            logger.warning("[PluginController] 拒绝重复的批量更新请求")
+            return {'success': False, 'message': message, 'error': message}
+        try:
+            return self._update_all_plugins_unlocked(
+                python_path=python_path,
+                max_workers=max_workers,
+                backup=backup
+            )
+        finally:
+            self._batch_update_lock.release()
+
+    def _update_all_plugins_unlocked(
         self,
         python_path: Optional[Path] = None,
         max_workers: Optional[int] = None,
@@ -1752,6 +1815,37 @@ class PluginController:
             }
     
     def switch_plugin_version(
+        self,
+        plugin_name: str,
+        commit_hash: str,
+        commit_date: Optional[str] = None,
+        behind_commits: Optional[int] = None,
+        force: bool = False,
+        backup: bool = True,
+        progress_callback: Optional[callable] = None,
+        auto_install_deps: bool = True
+    ) -> Dict:
+        """切换插件版本（同一插件已有操作在执行时拒绝，避免并发切换/回滚）"""
+        op_lock = self._try_lock_plugin_operation(plugin_name)
+        if op_lock is None:
+            message = '该插件正在更新或切换中，请稍候再试'
+            logger.warning(f"[PluginController] 拒绝重复切换版本 {plugin_name}: 已有操作在执行")
+            return {'success': False, 'message': message, 'error': message}
+        try:
+            return self._switch_plugin_version_unlocked(
+                plugin_name,
+                commit_hash,
+                commit_date=commit_date,
+                behind_commits=behind_commits,
+                force=force,
+                backup=backup,
+                progress_callback=progress_callback,
+                auto_install_deps=auto_install_deps
+            )
+        finally:
+            op_lock.release()
+
+    def _switch_plugin_version_unlocked(
         self,
         plugin_name: str,
         commit_hash: str,

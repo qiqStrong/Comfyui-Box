@@ -18,7 +18,7 @@ from backend.src.core.workflow.models import (
 from backend.src.utils.logger import app_logger as logger
 
 
-VIRTUAL_NODE_TYPES = {'Reroute', 'Note'}
+VIRTUAL_NODE_TYPES = {'Reroute', 'Note', 'MarkdownNote'}
 
 
 def is_virtual_node(node_type: str) -> bool:
@@ -27,7 +27,7 @@ def is_virtual_node(node_type: str) -> bool:
     
     虚拟节点包括：
     - Reroute: 连线重定向节点
-    - Note: 注释节点
+    - Note / MarkdownNote: 注释节点
     - workflow/ 或 workflow> 前缀的节点
     
     Args:
@@ -41,6 +41,62 @@ def is_virtual_node(node_type: str) -> bool:
     if node_type.startswith('workflow/') or node_type.startswith('workflow>'):
         return True
     return False
+
+
+def _build_subgraph_map(data: Any) -> Dict[str, List[Any]]:
+    """收集 definitions.subgraphs 的定义：{子图 id: 子图内部节点列表}"""
+    if not isinstance(data, dict):
+        return {}
+    definitions = data.get('definitions')
+    if not isinstance(definitions, dict):
+        return {}
+    raw = definitions.get('subgraphs')
+    subgraphs: Dict[str, List[Any]] = {}
+
+    if isinstance(raw, list):
+        items = [(item.get('id') if isinstance(item, dict) else None, item) for item in raw]
+    elif isinstance(raw, dict):
+        items = [
+            ((item.get('id') if isinstance(item, dict) and isinstance(item.get('id'), str) and item.get('id') else key), item)
+            for key, item in raw.items()
+        ]
+    else:
+        return {}
+
+    for subgraph_id, item in items:
+        if not isinstance(subgraph_id, str) or not subgraph_id or not isinstance(item, dict):
+            continue
+        nodes = item.get('nodes')
+        subgraphs[subgraph_id] = nodes if isinstance(nodes, list) else []
+    return subgraphs
+
+
+def _iter_effective_nodes(nodes: Any, subgraphs: Dict[str, List[Any]], stack: Optional[set] = None):
+    """
+    遍历真正参与执行的叶子节点：展开子图实例并跳过虚拟节点。
+
+    工作流里 subgraph 实例节点的 type 就是子图定义 id，实际插件依赖在其内部节点上。
+    """
+    if not isinstance(nodes, list):
+        return
+    if stack is None:
+        stack = set()
+
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        raw_type = node.get('type', '')
+        node_type = raw_type if isinstance(raw_type, str) else str(raw_type)
+        if is_virtual_node(node_type):
+            continue
+
+        inner = subgraphs.get(node_type)
+        if inner is not None and node_type not in stack:
+            stack.add(node_type)
+            yield from _iter_effective_nodes(inner, subgraphs, stack)
+            stack.remove(node_type)
+            continue
+        yield node
 
 
 @dataclass
@@ -120,17 +176,9 @@ class WorkflowParser:
         
         parsed_nodes = []
         plugin_map: Dict[str, PluginDependency] = {}
-        
-        for node_data in nodes_data:
-            if not isinstance(node_data, dict):
-                logger.warning(f"跳过结构异常的节点记录: {node_data!r}")
-                continue
+        subgraphs = _build_subgraph_map(data)
 
-            node_type = node_data.get("type", "Unknown")
-            
-            if is_virtual_node(node_type):
-                continue
-            
+        for node_data in _iter_effective_nodes(nodes_data, subgraphs):
             parsed_node = WorkflowParser._parse_node(node_data)
             parsed_nodes.append(parsed_node)
             
@@ -144,17 +192,14 @@ class WorkflowParser:
                     nodes=[],
                 )
             plugin_map[github_url].node_count += 1
-            plugin_map[github_url].nodes.append(parsed_node.type)
+            if parsed_node.type not in plugin_map[github_url].nodes:
+                plugin_map[github_url].nodes.append(parsed_node.type)
         
-        if 'extra' in data and 'groupNodes' in data['extra']:
+        if 'extra' in data and isinstance(data.get('extra'), dict) and 'groupNodes' in data['extra']:
             for group_name, group_data in data['extra']['groupNodes'].items():
-                group_nodes = group_data.get('nodes', [])
-                for node_data in group_nodes:
+                group_nodes = group_data.get('nodes', []) if isinstance(group_data, dict) else []
+                for node_data in _iter_effective_nodes(group_nodes, subgraphs):
                     node_type = node_data.get("type", "Unknown")
-                    
-                    if is_virtual_node(node_type):
-                        continue
-                    
                     properties = node_data.get("properties", {})
                     github_url = WorkflowParser._resolve_github_url(node_type, properties)
                     plugin_name = WorkflowParser._get_plugin_name(github_url, node_type)
@@ -236,6 +281,7 @@ class WorkflowParser:
             node_mapper.initialize()
         
         cnr_id = properties.get("cnr_id")
+        aux_id = properties.get("aux_id")
         if cnr_id:
             # 特殊处理 comfy-core
             if cnr_id == "comfy-core":
@@ -245,6 +291,11 @@ class WorkflowParser:
             normalized = normalize_github_url(cnr_id)
             if normalized:
                 return normalized
+
+            # 通过 ComfyRegistry ID 映射表精确解析
+            mapped = node_mapper.resolve_cnr_id(cnr_id)
+            if mapped:
+                return mapped
             
             # cnr_id 是简短名称，尝试在 plugin_info 中查找匹配
             # 例如 "comfyui-custom-scripts" -> "https://github.com/pythongosssss/ComfyUI-Custom-Scripts"
@@ -272,6 +323,11 @@ class WorkflowParser:
                         name_normalized = local_info['name'].lower().replace('-', '').replace('_', '')
                         if cnr_id_lower in name_normalized:
                             return local_url
+
+        # 前端插件（如 KJNodes 的 GetNode/SetNode）只在 aux_id 写 owner/repo
+        aux_url = WorkflowParser._resolve_aux_id_url(aux_id)
+        if aux_url:
+            return aux_url
         
         # 通过节点类型查找
         result = node_mapper.resolve_node(node_type)
@@ -279,6 +335,24 @@ class WorkflowParser:
         if result.github_url:
             return result.github_url
         
+        return ""
+
+    @staticmethod
+    def _resolve_aux_id_url(aux_id: Any) -> str:
+        """把节点属性 aux_id（owner/repo 或完整 URL）转换成 GitHub URL"""
+        if not isinstance(aux_id, str):
+            return ""
+        value = aux_id.strip().strip('`').rstrip('/')
+        if value.lower().endswith('.git'):
+            value = value[:-4]
+        if not value:
+            return ""
+        if value.startswith('http://') or value.startswith('https://') or value.startswith('git@'):
+            from backend.src.utils.node_mapper import normalize_github_url
+            return normalize_github_url(value)
+        parts = value.split('/')
+        if len(parts) == 2 and parts[0] and parts[1]:
+            return f"https://github.com/{parts[0]}/{parts[1]}"
         return ""
 
     @staticmethod
@@ -358,11 +432,8 @@ class WorkflowParser:
         if isinstance(data, dict):
             nodes = data.get("nodes")
             if isinstance(nodes, list):
-                return sum(
-                    1 for node in nodes
-                    if isinstance(node, dict)
-                    and not WorkflowParser._is_virtual_node_data(node)
-                )
+                subgraphs = _build_subgraph_map(data)
+                return sum(1 for _ in _iter_effective_nodes(nodes, subgraphs))
             # API 格式没有 nodes 字段，按 class_type 条目计数
             return sum(
                 1 for value in data.values()
@@ -382,48 +453,31 @@ class WorkflowParser:
             插件依赖字典列表
         """
         plugins: Dict[str, Dict[str, Any]] = {}
-        
-        for node in data.get("nodes", []):
-            node_type = node.get("type", "Unknown")
-            
-            if is_virtual_node(node_type):
-                continue
-            
-            properties = node.get("properties", {})
-            github_url = WorkflowParser._resolve_github_url(node_type, properties)
-            
-            if github_url not in plugins:
-                plugins[github_url] = {
-                    "githubUrl": github_url,
-                    "name": WorkflowParser._get_plugin_name(github_url, node_type),
-                    "color": get_plugin_color(github_url),
-                    "node_types": [],
-                }
-            if node_type not in plugins[github_url]["node_types"]:
-                plugins[github_url]["node_types"].append(node_type)
-        
-        if 'extra' in data and 'groupNodes' in data['extra']:
+        subgraphs = _build_subgraph_map(data)
+
+        def collect_nodes(nodes: Any) -> None:
+            for node in _iter_effective_nodes(nodes, subgraphs):
+                node_type = node.get("type", "Unknown")
+                properties = node.get("properties", {})
+                github_url = WorkflowParser._resolve_github_url(node_type, properties)
+
+                if github_url not in plugins:
+                    plugins[github_url] = {
+                        "githubUrl": github_url,
+                        "name": WorkflowParser._get_plugin_name(github_url, node_type),
+                        "color": get_plugin_color(github_url),
+                        "node_types": [],
+                    }
+                if node_type not in plugins[github_url]["node_types"]:
+                    plugins[github_url]["node_types"].append(node_type)
+
+        collect_nodes(data.get("nodes", []))
+
+        if 'extra' in data and isinstance(data.get('extra'), dict) and 'groupNodes' in data['extra']:
             for group_name, group_data in data['extra']['groupNodes'].items():
-                group_nodes = group_data.get('nodes', [])
-                for node in group_nodes:
-                    node_type = node.get("type", "Unknown")
-                    
-                    if is_virtual_node(node_type):
-                        continue
-                    
-                    properties = node.get("properties", {})
-                    github_url = WorkflowParser._resolve_github_url(node_type, properties)
-                    
-                    if github_url not in plugins:
-                        plugins[github_url] = {
-                            "githubUrl": github_url,
-                            "name": WorkflowParser._get_plugin_name(github_url, node_type),
-                            "color": get_plugin_color(github_url),
-                            "node_types": [],
-                        }
-                    if node_type not in plugins[github_url]["node_types"]:
-                        plugins[github_url]["node_types"].append(node_type)
-        
+                group_nodes = group_data.get('nodes', []) if isinstance(group_data, dict) else []
+                collect_nodes(group_nodes)
+
         return list(plugins.values())
 
     @staticmethod

@@ -302,7 +302,98 @@ interface PluginInfo {
   pluginName: string
 }
 
+/**
+ * 把 properties.aux_id 转成 GitHub URL。
+ * ComfyUI 前端插件（如 KJNodes 的 GetNode/SetNode）只在 aux_id 里写 "owner/repo"，
+ * 不提供 cnr_id，必须从 aux_id 识别归属。
+ */
+function resolveAuxIdGithubUrl(auxId: unknown): string {
+  if (typeof auxId !== 'string') return ''
+  const value = auxId.trim().replace(/^`|`$/g, '').replace(/\.git$/i, '').replace(/\/+$/, '')
+  if (!value) return ''
+
+  const normalized = normalizeGithubUrl(value)
+  if (normalized) return normalized
+
+  const parts = value.split('/')
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return `https://github.com/${parts[0]}/${parts[1]}`
+  }
+  return ''
+}
+
+/** cnr_id 的精确解析：comfy-core / cnr 映射表 / 完整 URL */
+function resolveCnrIdDirect(cnrId: unknown): string {
+  if (typeof cnrId !== 'string' || !cnrId) return ''
+  if (cnrId === 'comfy-core') return COMFY_CORE_URL
+  if (_cnrIdMap[cnrId]) return _cnrIdMap[cnrId]
+  const normalized = normalizeGithubUrl(cnrId)
+  if (normalized) return normalized
+  return ''
+}
+
+function buildSubgraphMap(data: WorkflowJsonData | null | undefined): Map<string, ComfyNode[]> {
+  const map = new Map<string, ComfyNode[]>()
+  const raw = data?.definitions?.subgraphs
+  if (!raw || typeof raw !== 'object') return map
+
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue
+      const id = typeof item.id === 'string' ? item.id : ''
+      const nodes = Array.isArray(item.nodes) ? item.nodes : []
+      if (id) map.set(id, nodes)
+    }
+  } else {
+    for (const [key, item] of Object.entries(raw)) {
+      if (!item || typeof item !== 'object') continue
+      const id = typeof item.id === 'string' && item.id ? item.id : key
+      const nodes = Array.isArray(item.nodes) ? item.nodes : []
+      map.set(id, nodes)
+    }
+  }
+  return map
+}
+
+/**
+ * 展开子图实例，返回真正参与执行的叶子节点。
+ * 工作流里 subgraph 实例节点的 type 就是子图定义 id，实际依赖在其内部节点上。
+ */
+function collectEffectiveNodes(
+  rawNodes: ComfyNode[],
+  subgraphs: Map<string, ComfyNode[]>
+): { nodes: ComfyNode[]; virtualCount: number } {
+  const result: ComfyNode[] = []
+  let virtualCount = 0
+
+  const walk = (nodes: ComfyNode[], stack: Set<string>) => {
+    for (const node of nodes) {
+      if (!node || typeof node.type !== 'string') continue
+      if (isVirtualNode(node.type)) {
+        virtualCount++
+        continue
+      }
+      const inner = subgraphs.get(node.type)
+      if (inner && !stack.has(node.type)) {
+        stack.add(node.type)
+        walk(inner, stack)
+        stack.delete(node.type)
+        continue
+      }
+      result.push(node)
+    }
+  }
+
+  walk(rawNodes, new Set())
+  return { nodes: result, virtualCount }
+}
+
 function resolvePluginInfo(node: ComfyNode): PluginInfo {
+  // 虚拟节点不是真实插件，避免被 rext_map 误映射（例如 MarkdownNote）
+  if (isVirtualNode(node.type)) {
+    return { githubUrl: '', pluginName: node.type }
+  }
+
   if (_builtinNodes[node.type]) {
     return { githubUrl: COMFY_CORE_URL, pluginName: 'ComfyUI Core' }
   }
@@ -331,9 +422,19 @@ function resolvePluginInfo(node: ComfyNode): PluginInfo {
   }
   
   const cnr_id = node.properties?.cnr_id
-  
+  const aux_id = node.properties?.aux_id
+
+  // 工作流自带的插件元信息比社区反向映射更可信：优先 cnr_id / aux_id
   if (cnr_id === 'comfy-core') {
     return { githubUrl: COMFY_CORE_URL, pluginName: 'ComfyUI Core' }
+  }
+  const directCnrUrl = resolveCnrIdDirect(cnr_id)
+  if (directCnrUrl) {
+    return { githubUrl: directCnrUrl, pluginName: getPluginName(directCnrUrl) }
+  }
+  const auxUrl = resolveAuxIdGithubUrl(aux_id)
+  if (auxUrl) {
+    return { githubUrl: auxUrl, pluginName: getPluginName(auxUrl) }
   }
   
   const preemptionResult = _preemptionMap[node.type]
@@ -347,15 +448,6 @@ function resolvePluginInfo(node: ComfyNode): PluginInfo {
   }
   
   if (cnr_id) {
-    if (_cnrIdMap[cnr_id]) {
-      return { githubUrl: _cnrIdMap[cnr_id], pluginName: getPluginName(_cnrIdMap[cnr_id]) }
-    }
-    
-    const normalized = normalizeGithubUrl(cnr_id)
-    if (normalized) {
-      return { githubUrl: normalized, pluginName: getPluginName(normalized) }
-    }
-    
     let processedCnrId = cnr_id
     if (cnr_id.startsWith('pr-')) {
       processedCnrId = cnr_id.replace(/^pr-/, '').replace(/-\d+$/, '')
@@ -406,87 +498,6 @@ export function getPluginGithubUrl(githubUrl: string): string | null {
   return githubUrl || null
 }
 
-function resolveGithubUrl(node: ComfyNode): string {
-  if (_builtinNodes[node.type]) {
-    return COMFY_CORE_URL
-  }
-  
-  if (_localNodeMap?.nodes && _localNodeMap.nodes[node.type]) {
-    return _localNodeMap.nodes[node.type].githubUrl
-  }
-  
-  const cnr_id = node.properties?.cnr_id
-  
-  if (cnr_id === 'comfy-core') {
-    return COMFY_CORE_URL
-  }
-  
-  const preemptionResult = _preemptionMap[node.type]
-  if (preemptionResult) {
-    return preemptionResult
-  }
-  
-  const rextResult = _rextMap[node.type]
-  if (rextResult && rextResult.length > 0) {
-    return rextResult[0]
-  }
-  
-  if (cnr_id) {
-    if (_cnrIdMap[cnr_id]) {
-      return _cnrIdMap[cnr_id]
-    }
-    
-    const normalized = normalizeGithubUrl(cnr_id)
-    if (normalized) {
-      return normalized
-    }
-    
-    let processedCnrId = cnr_id
-    if (cnr_id.startsWith('pr-')) {
-      processedCnrId = cnr_id.replace(/^pr-/, '').replace(/-\d+$/, '')
-    }
-    
-    const cnrIdLower = processedCnrId.toLowerCase().replace(/[-_]/g, '')
-    const MIN_MATCH_LENGTH = 8
-    
-    for (const [githubUrl, info] of Object.entries(_pluginInfo)) {
-      const urlNormalized = githubUrl.toLowerCase().replace(/[-_]/g, '')
-      if (urlNormalized.length >= MIN_MATCH_LENGTH && cnrIdLower.includes(urlNormalized)) {
-        return githubUrl
-      }
-      if (info.name && info.name.length >= MIN_MATCH_LENGTH) {
-        const nameNormalized = info.name.toLowerCase().replace(/[-_]/g, '')
-        if (nameNormalized.length >= MIN_MATCH_LENGTH && cnrIdLower.includes(nameNormalized)) {
-          return githubUrl
-        }
-      }
-    }
-    
-    for (const [localUrl, localInfo] of Object.entries(_localPlugins)) {
-      const urlNormalized = localUrl.toLowerCase().replace(/[-_]/g, '')
-      if (urlNormalized.length >= MIN_MATCH_LENGTH && cnrIdLower.includes(urlNormalized)) {
-        return localUrl
-      }
-      if (localInfo.name && localInfo.name.length >= MIN_MATCH_LENGTH) {
-        const nameNormalized = localInfo.name.toLowerCase().replace(/[-_]/g, '')
-        if (nameNormalized.length >= MIN_MATCH_LENGTH && cnrIdLower.includes(nameNormalized)) {
-          return localUrl
-        }
-      }
-    }
-  }
-  
-  for (let i = 0; i < _patterns.length; i++) {
-    const [, githubUrl] = _patterns[i]
-    const regex = _compiledPatterns[i]
-    if (regex && regex.test(node.type)) {
-      return githubUrl
-    }
-  }
-  
-  return ''
-}
-
 function normalizeGithubUrl(url: string): string {
   if (!url) return ''
   
@@ -531,19 +542,18 @@ function normalizeGithubUrl(url: string): string {
 export function parseWorkflow(data: WorkflowJsonData): ParsedWorkflow {
   const nodeMap = new Map<number, ParsedWorkflowNode>()
   const pluginMap = new Map<string, { githubUrl: string; name: string; nodeCount: number }>()
+  const subgraphs = buildSubgraphMap(data)
+  const rawNodes = Array.isArray(data?.nodes) ? data.nodes : []
+  const { nodes: effectiveNodes } = collectEffectiveNodes(rawNodes, subgraphs)
 
-  for (const node of data.nodes) {
-    if (isVirtualNode(node.type)) {
-      continue
-    }
-
-    const githubUrl = resolveGithubUrl(node)
+  for (const node of effectiveNodes) {
+    const { githubUrl, pluginName } = resolvePluginInfo(node)
 
     const parsedNode: ParsedWorkflowNode = {
       id: node.id,
       type: node.type,
       githubUrl,
-      pluginName: getPluginName(githubUrl),
+      pluginName,
       inputs: node.inputs?.map(i => ({ name: i.name, type: i.type })) || [],
       outputs: node.outputs?.map(o => ({ name: o.name, type: o.type })) || []
     }
@@ -553,7 +563,7 @@ export function parseWorkflow(data: WorkflowJsonData): ParsedWorkflow {
     if (!pluginMap.has(githubUrl)) {
       pluginMap.set(githubUrl, {
         githubUrl,
-        name: getPluginName(githubUrl),
+        name: pluginName,
         nodeCount: 0
       })
     }
@@ -563,17 +573,14 @@ export function parseWorkflow(data: WorkflowJsonData): ParsedWorkflow {
   if (data.extra?.groupNodes) {
     for (const groupData of Object.values(data.extra.groupNodes) as { nodes?: ComfyNode[] }[]) {
       const groupNodes = groupData.nodes || []
-      for (const node of groupNodes) {
-        if (isVirtualNode(node.type)) {
-          continue
-        }
-
-        const githubUrl = resolveGithubUrl(node)
+      const { nodes: groupEffectiveNodes } = collectEffectiveNodes(groupNodes, subgraphs)
+      for (const node of groupEffectiveNodes) {
+        const { githubUrl, pluginName } = resolvePluginInfo(node)
 
         if (!pluginMap.has(githubUrl)) {
           pluginMap.set(githubUrl, {
             githubUrl,
-            name: getPluginName(githubUrl),
+            name: pluginName,
             nodeCount: 0
           })
         }
@@ -703,14 +710,10 @@ export function getWorkflowStats(data: WorkflowJsonData) {
   // 与 convertToReactFlow 保持一致：API 格式或残缺文件没有 nodes 数组
   const rawNodes = Array.isArray(data?.nodes) ? data.nodes : []
 
-  // 节点数与后端 extract_node_count 同口径：排除 Reroute / Note，
-  // 保证列表卡片和详情面板显示的是同一个数字
-  let totalNodes = 0
-  let virtualNodes = 0
-
   // API 格式（顶层没有 nodes 数组）画不出节点图，但节点本身是存在的。
   // 这里同样按 class_type 条目计数，否则会出现"卡片 2 节点、详情 0 节点"。
   if (!Array.isArray(data?.nodes)) {
+    let totalNodes = 0
     for (const value of Object.values(data ?? {})) {
       const classType = (value as { class_type?: unknown } | null)?.class_type
       if (typeof classType !== 'string') continue
@@ -727,17 +730,17 @@ export function getWorkflowStats(data: WorkflowJsonData) {
     }
   }
 
-  for (const node of rawNodes) {
-    if (isVirtualNode(node.type)) {
-      virtualNodes++
-      continue
+  // 展开子图实例：依赖统计必须包含子图内部节点，否则会漏掉子图里用到的插件
+  const subgraphs = buildSubgraphMap(data)
+  const { nodes: effectiveNodes, virtualCount } = collectEffectiveNodes(rawNodes, subgraphs)
+  let totalNodes = effectiveNodes.length
+  let virtualNodes = virtualCount
+
+  const addPluginNode = (node: ComfyNode, collectNodeType: boolean) => {
+    if (collectNodeType) {
+      nodeTypes.set(node.type, (nodeTypes.get(node.type) || 0) + 1)
     }
-    totalNodes++
-    
-    nodeTypes.set(node.type, (nodeTypes.get(node.type) || 0) + 1)
-    
     const { githubUrl, pluginName } = resolvePluginInfo(node)
-    
     if (!plugins.has(pluginName)) {
       plugins.set(pluginName, { githubUrl, count: 0, nodes: [] })
     }
@@ -748,24 +751,16 @@ export function getWorkflowStats(data: WorkflowJsonData) {
     }
   }
 
+  for (const node of effectiveNodes) {
+    addPluginNode(node, true)
+  }
+
   if (data.extra?.groupNodes) {
     for (const groupData of Object.values(data.extra.groupNodes) as { nodes?: ComfyNode[] }[]) {
       const groupNodes = groupData.nodes || []
-      for (const node of groupNodes) {
-        if (isVirtualNode(node.type)) {
-          continue
-        }
-        
-        const { githubUrl, pluginName } = resolvePluginInfo(node)
-        
-        if (!plugins.has(pluginName)) {
-          plugins.set(pluginName, { githubUrl, count: 0, nodes: [] })
-        }
-        const plugin = plugins.get(pluginName)!
-        plugin.count++
-        if (!plugin.nodes.includes(node.type)) {
-          plugin.nodes.push(node.type)
-        }
+      const { nodes: groupEffectiveNodes } = collectEffectiveNodes(groupNodes, subgraphs)
+      for (const node of groupEffectiveNodes) {
+        addPluginNode(node, false)
       }
     }
   }
@@ -802,19 +797,12 @@ export function getWorkflowBasicStats(data: WorkflowJsonData): {
     }
     return { totalNodes, totalLinks: 0, virtualNodes: 0, isApiFormat: totalNodes > 0 }
   }
-  let totalNodes = 0
-  let virtualNodes = 0
-  for (const node of data.nodes) {
-    if (isVirtualNode(node.type)) {
-      virtualNodes++
-      continue
-    }
-    totalNodes++
-  }
+  const subgraphs = buildSubgraphMap(data)
+  const { nodes: effectiveNodes, virtualCount } = collectEffectiveNodes(data.nodes, subgraphs)
   return {
-    totalNodes,
+    totalNodes: effectiveNodes.length,
     totalLinks: Array.isArray(data?.links) ? data.links.length : 0,
-    virtualNodes,
+    virtualNodes: virtualCount,
     isApiFormat: false
   }
 }

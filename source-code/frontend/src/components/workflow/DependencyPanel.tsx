@@ -46,17 +46,28 @@ export function DependencyPanel({
     [plugins]
   )
 
-  const missingCount = useMemo(
-    () => thirdPartyPlugins.filter((p) => isPluginMissing(p.installStatus)).length,
+  // 没有 GitHub 地址的条目无法定位插件，单独归类，不按"缺失插件"计数或提供安装按钮
+  const knownThirdPartyPlugins = useMemo(
+    () => thirdPartyPlugins.filter((p) => Boolean(p.githubUrl)),
     [thirdPartyPlugins]
+  )
+
+  const unknownPlugins = useMemo(
+    () => thirdPartyPlugins.filter((p) => !p.githubUrl),
+    [thirdPartyPlugins]
+  )
+
+  const missingCount = useMemo(
+    () => knownThirdPartyPlugins.filter((p) => isPluginMissing(p.installStatus)).length,
+    [knownThirdPartyPlugins]
   )
 
   const filteredPlugins = useMemo(() => {
     if (showOnlyMissing) {
-      return thirdPartyPlugins.filter((p) => isPluginMissing(p.installStatus))
+      return knownThirdPartyPlugins.filter((p) => isPluginMissing(p.installStatus))
     }
-    return thirdPartyPlugins
-  }, [thirdPartyPlugins, showOnlyMissing])
+    return knownThirdPartyPlugins
+  }, [knownThirdPartyPlugins, showOnlyMissing])
 
   const handleOpenGithub = (url: string | undefined) => {
     if (url) {
@@ -75,7 +86,7 @@ export function DependencyPanel({
   }, [])
 
   const handleInstallAll = useCallback(() => {
-    const missingPlugins = thirdPartyPlugins
+    const missingPlugins = knownThirdPartyPlugins
       .filter((p) => isPluginMissing(p.installStatus) && p.githubUrl)
       .map(p => ({ name: p.name, githubUrl: p.githubUrl! }))
     
@@ -83,7 +94,7 @@ export function DependencyPanel({
     
     setPluginsToInstall(missingPlugins)
     setProgressModalOpen(true)
-  }, [thirdPartyPlugins])
+  }, [knownThirdPartyPlugins])
 
   const handleProgressModalClose = useCallback(() => {
     setProgressModalOpen(false)
@@ -246,7 +257,31 @@ export function DependencyPanel({
               )
             })}
 
-            {filteredPlugins.length === 0 && (
+            {!showOnlyMissing && unknownPlugins.map((plugin) => (
+              <div
+                key={`unknown-${plugin.name}-${plugin.nodes.join(',')}`}
+                onClick={() => handlePluginClick(plugin.name)}
+                className={cn(
+                  'group flex cursor-pointer items-center justify-between rounded-lg p-2.5 transition-colors',
+                  'border border-warning/30 bg-warning/5',
+                  selectedPluginId === plugin.name && 'border-primary/50 bg-primary/10'
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <AlertTriangle className="size-4 shrink-0 text-warning" />
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-[12px] font-semibold text-foreground">
+                      {plugin.name === 'Unknown' ? t('workflow.dependency.unknownPlugin') : plugin.name}
+                    </span>
+                    <span className="truncate text-[10px] text-muted-foreground" title={plugin.nodes.join(', ')}>
+                      {t('workflow.dependency.unknownNodes', { nodes: plugin.nodes.join(', ') })}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {filteredPlugins.length === 0 && (showOnlyMissing || unknownPlugins.length === 0) && (
               <div className="py-8 text-center text-sm text-muted-foreground">
                 {showOnlyMissing ? t('workflow.dependency.noMissing') : t('workflow.dependency.noDependencies')}
               </div>

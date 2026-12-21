@@ -6,6 +6,7 @@
 
 import os
 import subprocess
+import threading
 from pathlib import Path
 from typing import List, Optional, Tuple, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -43,8 +44,47 @@ class PluginManager:
         self.git_concurrent = GitConcurrent(git_utils=self.git_utils, max_workers=max_workers)
         self.scanner = PluginScanner(git_utils=self.git_utils)
         self.max_workers = max_workers
+
+        # 同一插件的更新/切换必须串行，避免并发备份/回滚把工作树删空
+        self._plugin_locks: Dict[str, threading.RLock] = {}
+        self._plugin_locks_guard = threading.Lock()
+
+    def get_plugin_lock(self, plugin_path: Path) -> threading.RLock:
+        """获取单个插件的操作锁（按绝对路径区分，同插件可重入）"""
+        try:
+            key = str(plugin_path.resolve()).lower()
+        except Exception:
+            key = str(plugin_path).lower()
+        with self._plugin_locks_guard:
+            lock = self._plugin_locks.get(key)
+            if lock is None:
+                lock = threading.RLock()
+                self._plugin_locks[key] = lock
+            return lock
     
     def update_plugin(
+        self,
+        plugin_path: Path,
+        branch: Optional[str] = None,
+        force: bool = False,
+        backup: bool = True,
+        progress_callback: Optional[callable] = None,
+        auto_install_deps: bool = False,
+        python_path: Optional[Path] = None
+    ) -> UpdateResult:
+        """更新指定插件（串行化：同一插件同时只允许一个更新/切换操作）"""
+        with self.get_plugin_lock(plugin_path):
+            return self._update_plugin_locked(
+                plugin_path,
+                branch=branch,
+                force=force,
+                backup=backup,
+                progress_callback=progress_callback,
+                auto_install_deps=auto_install_deps,
+                python_path=python_path
+            )
+
+    def _update_plugin_locked(
         self,
         plugin_path: Path,
         branch: Optional[str] = None,
@@ -558,9 +598,32 @@ class PluginManager:
         Returns:
             (是否成功, 消息)
         """
-        return self.git_utils.checkout(plugin_path, branch)
+        with self.get_plugin_lock(plugin_path):
+            return self.git_utils.checkout(plugin_path, branch)
     
     def switch_version(
+        self,
+        plugin_path: Path,
+        commit_hash: str,
+        force: bool = False,
+        backup: bool = True,
+        progress_callback: Optional[callable] = None,
+        auto_install_deps: bool = False,
+        python_path: Optional[Path] = None
+    ) -> UpdateResult:
+        """切换插件版本（串行化：与更新共用同一把插件锁）"""
+        with self.get_plugin_lock(plugin_path):
+            return self._switch_version_locked(
+                plugin_path,
+                commit_hash,
+                force=force,
+                backup=backup,
+                progress_callback=progress_callback,
+                auto_install_deps=auto_install_deps,
+                python_path=python_path
+            )
+
+    def _switch_version_locked(
         self,
         plugin_path: Path,
         commit_hash: str,
