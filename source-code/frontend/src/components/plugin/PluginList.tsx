@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { BatchUpdateModal } from './BatchUpdateModal';
 import { Loading } from '@/components/ui/Loading';
 import { Switch } from '@/components/ui/Switch';
-import type { PluginInfo } from '@/types/plugin';
+import type { PluginInfo, PluginCategory } from '@/types/plugin';
 import { eventBus, EVENTS } from '@/utils/eventBus';
 import { cn } from '@/lib/utils';
 import { pluginAPI } from '@/services/PluginAPIService';
@@ -111,6 +111,8 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
   const [sortDirection, setSortDirection] = useState<SortDirection | null>(null);
   const [togglingAll, setTogglingAll] = useState(false);
   const [pluginNotes, setPluginNotes] = useState<Record<string, string>>({});
+  const [categories, setCategories] = useState<PluginCategory[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   
   const handleSort = (column: SortColumn) => {
     if (sortColumn === column) {
@@ -148,6 +150,26 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
       unsubscribe()
     }
   }, [refreshPlugins])
+
+  useEffect(() => {
+    let cancelled = false;
+    pluginAPI.getPluginCategories().then((result) => {
+      if (!cancelled && result.success && Array.isArray(result.categories)) {
+        setCategories(result.categories);
+      }
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  /** 各分类的插件数量（用于筛选下拉显示） */
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const plugin of plugins) {
+      const key = plugin.category || 'uncategorized';
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    return counts;
+  }, [plugins]);
 
   const pluginsLength = plugins.length;
 
@@ -228,6 +250,12 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
   
   if (showUpdatesOnly) {
     displayPlugins = displayPlugins.filter(p => p.has_update);
+  }
+
+  if (selectedCategory !== 'all') {
+    displayPlugins = displayPlugins.filter(
+      p => (p.category || 'uncategorized') === selectedCategory
+    );
   }
 
   const sortedPlugins = useMemo(() => {
@@ -343,6 +371,11 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
         updateCount={updateCount}
         badgeEnabled={badgeEnabled}
         onBadgeEnabledChange={setBadgeEnabled}
+        categories={categories}
+        categoryValue={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        categoryCounts={categoryCounts}
+        totalCount={plugins.length}
       />
 
       {/* 插件列表 */}
@@ -350,13 +383,13 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
         <div className="flex h-64 items-center justify-center rounded-[10px] border border-border bg-surface">
           <div className="text-center">
             <p className="text-content-secondary">
-              {t('plugin.list.noPlugins')}
+              {plugins.length > 0 ? t('plugin.list.noMatchingPlugins') : t('plugin.list.noPlugins')}
             </p>
           </div>
         </div>
       ) : (
         <div className="flex flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-surface">
-          <div className="grid grid-cols-[60px_1fr_80px_120px_110px_150px_220px] gap-4 border-b border-border bg-muted px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-content-muted">
+          <div className="grid grid-cols-[60px_1fr_80px_120px_110px_150px_252px] gap-4 border-b border-border bg-muted px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-content-muted">
             <TableHeaderCell
               column="enabled"
               label={t('plugin.list.header.enabled')}

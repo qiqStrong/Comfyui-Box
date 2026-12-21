@@ -406,8 +406,7 @@ export default function TerminalPage() {
     existingTopicId?: string,
     navigateToChat = true
   ): Promise<string | undefined> => {
-    const presets = useSystemPromptStore.getState().presets
-    const comfyuiExpertPreset = presets.find(p => p.name === 'ComfyUI专家')
+    const defaultPromptPreset = useSystemPromptStore.getState().getDefaultPreset()
 
     await useModelSelectorStore.getState().loadDefaultConfig()
     const defaultConfigId = useModelSelectorStore.getState().defaultConfigId
@@ -427,8 +426,8 @@ export default function TerminalPage() {
       }
       currentTopicId = newTopic.id
 
-      if (comfyuiExpertPreset) {
-        await useSystemPromptStore.getState().setActivePreset(currentTopicId, comfyuiExpertPreset.id)
+      if (defaultPromptPreset) {
+        await useSystemPromptStore.getState().setActivePreset(currentTopicId, defaultPromptPreset.id)
       }
 
       await useModelSelectorStore.getState().setActiveConfig(currentTopicId, defaultConfigId)
@@ -456,7 +455,7 @@ export default function TerminalPage() {
       defaultConfigId || undefined,
       false,
       false,
-      comfyuiExpertPreset?.content || null
+      defaultPromptPreset?.content || null
     )
 
     return currentTopicId
@@ -591,8 +590,7 @@ export default function TerminalPage() {
     try {
       setIsAIAnalyzing(true)
 
-      const presets = useSystemPromptStore.getState().presets
-      const comfyuiExpertPreset = presets.find(p => p.name === 'ComfyUI专家')
+      const defaultPromptPreset = useSystemPromptStore.getState().getDefaultPreset()
 
       await useModelSelectorStore.getState().loadDefaultConfig()
       const defaultConfigId = useModelSelectorStore.getState().defaultConfigId
@@ -612,8 +610,8 @@ export default function TerminalPage() {
 
       const currentTopicId = newTopic.id
 
-      if (comfyuiExpertPreset) {
-        await useSystemPromptStore.getState().setActivePreset(currentTopicId, comfyuiExpertPreset.id)
+      if (defaultPromptPreset) {
+        await useSystemPromptStore.getState().setActivePreset(currentTopicId, defaultPromptPreset.id)
       }
       if (defaultConfigId) {
         await useModelSelectorStore.getState().setActiveConfig(currentTopicId, defaultConfigId)
@@ -631,7 +629,7 @@ export default function TerminalPage() {
 
       const promptPrefix = '以下是一段 ComfyUI 日志，请帮我分析并解释：\n\n'
       const messageContent = promptPrefix + selectedText
-      const systemPromptContent = comfyuiExpertPreset?.content || null
+      const systemPromptContent = defaultPromptPreset?.content || null
 
       useTopicStore.getState().setCurrentTopicId(currentTopicId)
       navigate('/ai-assistant')

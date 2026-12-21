@@ -211,6 +211,28 @@ class BridgeService implements EnvironmentAPI {
   }
 
   /**
+   * 开始系统原生窗口拖动（标题栏指针移动超过阈值后调用）
+   */
+  async beginWindowDrag(): Promise<{ success: boolean; message?: string }> {
+    if (isDevelopment()) {
+      return { success: false, message: 'Development mode' }
+    }
+    return this.callApi<{ success: boolean; message?: string }>('beginWindowDrag')
+  }
+
+  /**
+   * 开始系统原生窗口缩放（四角手柄 mousedown 时调用）
+   */
+  async beginWindowResize(
+    corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+  ): Promise<{ success: boolean; message?: string }> {
+    if (isDevelopment()) {
+      return { success: false, message: 'Development mode' }
+    }
+    return this.callApi<{ success: boolean; message?: string }>('beginWindowResize', corner)
+  }
+
+  /**
    * Force release mouse (for ESC key to exit drag state)
    */
   async forceReleaseMouse(): Promise<{ success: boolean; error?: string }> {

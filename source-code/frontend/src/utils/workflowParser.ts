@@ -59,6 +59,8 @@ let _localNodeMap: {
   plugins: Record<string, { githubUrl: string | null; v1Count: number; v3Count: number; frontendCount: number }>
 } | null = null
 let _isLocalMapLoaded = false
+let _isLocalMapStale = false
+let _isLocalMapLoading = false
 
 export async function loadNodeTypeMap(): Promise<boolean> {
   if (_isMapLoaded) {
@@ -100,8 +102,6 @@ export async function loadNodeTypeMap(): Promise<boolean> {
         `builtinNodes=${Object.keys(_builtinNodes).length}`
       )
       
-      loadLocalNodeMap().catch(() => {})
-      
       return true
     }
     return false
@@ -118,6 +118,10 @@ export async function loadLocalNodeMap(force: boolean = false): Promise<boolean>
   if (!force && _isLocalMapLoaded && _localNodeMap) {
     return true
   }
+  if (_isLocalMapLoading) {
+    return false
+  }
+  _isLocalMapLoading = true
   
   try {
     const result = await workflowApi.getLocalNodeMap()
@@ -127,16 +131,81 @@ export async function loadLocalNodeMap(force: boolean = false): Promise<boolean>
         plugins: result.data.plugins || {}
       }
       _isLocalMapLoaded = true
+      _isLocalMapStale = Boolean((result as { needs_scan?: boolean }).needs_scan)
       console.log(
         `本地节点映射表加载成功：nodes=${Object.keys(_localNodeMap.nodes).length}, ` +
-        `plugins=${Object.keys(_localNodeMap.plugins).length}`
+        `plugins=${Object.keys(_localNodeMap.plugins).length}` +
+        (_isLocalMapStale ? '（缓存已过期，需要时再刷新）' : '')
       )
       return true
     }
+    _isLocalMapStale = true
     return false
   } catch (error) {
     console.error('加载本地节点映射表失败:', error)
     return false
+  } finally {
+    _isLocalMapLoading = false
+  }
+}
+
+/** 本地节点映射是否已就绪（仅内存态，不触发请求） */
+export function isLocalMapReady(): boolean {
+  return Boolean(_isLocalMapLoaded && _localNodeMap)
+}
+
+/** 节点类型映射是否已加载（仅内存态） */
+export function isNodeTypeMapReady(): boolean {
+  return _isMapLoaded
+}
+
+/** 本地节点映射是否来自过期缓存（提示用户可重新扫描） */
+export function isLocalMapStale(): boolean {
+  return _isLocalMapStale
+}
+
+/**
+ * 按需准备节点分析所需的映射表（只在用户主动分析时调用）
+ *
+ * 1. 加载节点类型映射表（随包预生成，不扫描本地）
+ * 2. 读取本地节点映射缓存（后端只读缓存，不会自动扫描）
+ * 3. 缓存缺失或已过期时，才显式调用后端扫描（耗时操作，仅由用户操作触发）
+ */
+export async function ensureNodeMapsForAnalysis(): Promise<{
+  ok: boolean
+  scanned: boolean
+  stale: boolean
+  error?: string
+}> {
+  try {
+    await loadNodeTypeMap()
+    const hasLocalMap = await loadLocalNodeMap(Boolean(!isLocalMapReady()))
+    const needsScan = !hasLocalMap || isLocalMapStale()
+    let scanned = false
+    if (needsScan) {
+      const scanResult = await scanLocalNodes(hasLocalMap ? false : true)
+      if (!scanResult || !scanResult.success) {
+        return {
+          ok: false,
+          scanned: false,
+          stale: true,
+          error: scanResult?.error || '扫描本地节点失败'
+        }
+      }
+      scanned = true
+      _isLocalMapStale = false
+    }
+    if (!isNodeTypeMapReady()) {
+      return { ok: false, scanned, stale: isLocalMapStale(), error: '节点类型映射表加载失败' }
+    }
+    const localMapOk = await loadLocalNodeMap(false)
+    if (!localMapOk && !isLocalMapReady()) {
+      return { ok: false, scanned, stale: true, error: '本地节点映射表不可用' }
+    }
+    return { ok: true, scanned, stale: isLocalMapStale() }
+  } catch (error) {
+    console.error('准备节点映射失败:', error)
+    return { ok: false, scanned: false, stale: true, error: String(error) }
   }
 }
 
@@ -714,5 +783,38 @@ export function getWorkflowStats(data: WorkflowJsonData) {
       count: info.count,
       nodes: info.nodes
     }))
+  }
+}
+
+
+/** 不依赖节点映射表的基础统计（进入详情面板即可展示） */
+export function getWorkflowBasicStats(data: WorkflowJsonData): {
+  totalNodes: number
+  totalLinks: number
+  virtualNodes: number
+  isApiFormat: boolean
+} {
+  if (!Array.isArray(data?.nodes)) {
+    let totalNodes = 0
+    for (const value of Object.values(data ?? {})) {
+      const classType = (value as { class_type?: unknown } | null)?.class_type
+      if (typeof classType === 'string') totalNodes++
+    }
+    return { totalNodes, totalLinks: 0, virtualNodes: 0, isApiFormat: totalNodes > 0 }
+  }
+  let totalNodes = 0
+  let virtualNodes = 0
+  for (const node of data.nodes) {
+    if (isVirtualNode(node.type)) {
+      virtualNodes++
+      continue
+    }
+    totalNodes++
+  }
+  return {
+    totalNodes,
+    totalLinks: Array.isArray(data?.links) ? data.links.length : 0,
+    virtualNodes,
+    isApiFormat: false
   }
 }

@@ -15,6 +15,8 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { GitPermissionFixButton } from './GitPermissionFixButton';
+import { NativeSelect } from '@/components/ui/NativeSelect';
+import type { PluginCategory } from '@/types/plugin';
 
 /**
  * PluginSearchBar 组件属性
@@ -46,6 +48,14 @@ export interface PluginSearchBarProps {
   badgeEnabled?: boolean;
   /** 徽章开关回调 */
   onBadgeEnabledChange?: (enabled: boolean) => void;
+  /** 可选的插件分类列表 */
+  categories?: PluginCategory[];
+  /** 当前选中的分类（all 表示全部） */
+  categoryValue?: string;
+  /** 分类切换回调 */
+  onCategoryChange?: (value: string) => void;
+  /** 各分类插件数量 */
+  categoryCounts?: Record<string, number>;
 }
 
 /**
@@ -56,6 +66,7 @@ export const PluginSearchBar: React.FC<PluginSearchBarProps> = ({
   onRefresh,
   onUpdateAll,
   loading = false,
+  totalCount = 0,
   hideDisabled = false,
   onToggleHideDisabled,
   showUpdatesOnly = false,
@@ -63,6 +74,10 @@ export const PluginSearchBar: React.FC<PluginSearchBarProps> = ({
   updateCount = 0,
   badgeEnabled = true,
   onBadgeEnabledChange,
+  categories,
+  categoryValue = 'all',
+  onCategoryChange,
+  categoryCounts = {},
 }) => {
   const { t } = useTranslation();
   const [keyword, setKeyword] = useState('');
@@ -97,6 +112,27 @@ export const PluginSearchBar: React.FC<PluginSearchBarProps> = ({
           className="w-full border-none bg-transparent text-sm text-content-primary outline-none placeholder:text-content-muted"
         />
       </div>
+
+      {/* 分类筛选 */}
+      {onCategoryChange && categories && categories.length > 0 && (
+        <div className="flex shrink-0 items-center gap-2">
+          <NativeSelect
+            value={categoryValue}
+            onValueChange={onCategoryChange}
+            aria-label={t('plugin.filter.category')}
+            title={t('plugin.filter.category')}
+            className="w-[180px] border-border bg-muted text-sm text-content-primary"
+            style={{ height: '36px' }}
+          >
+            <option value="all">{t('plugin.filter.allCategories', { count: totalCount })}</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name} ({categoryCounts[category.id] || 0})
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      )}
 
       {/* 工具栏操作区 - 右对齐 */}
       <div className="flex shrink-0 items-center gap-3">

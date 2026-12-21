@@ -332,6 +332,39 @@ describe('usePlugins Hook', () => {
       expect(result.current.searchKeyword).toBe('manager');
     });
     
+    it('应该按简介、标签与分类名搜索', async () => {
+      const enriched: PluginInfo[] = [
+        { ...mockPlugins[0], category: 'toolkit', category_name: '节点增强与工具', tags: ['语音合成'], summary: '一站式 TTS 工具' },
+        { ...mockPlugins[1], category: 'video', category_name: '视频生成与处理', tags: ['补帧'], summary: '视频补帧节点' },
+      ];
+      vi.mocked(pluginAPI.getPlugins).mockResolvedValue({ success: true, plugins: enriched });
+      const { result } = renderHook(() => usePlugins());
+
+      await act(async () => {
+        await result.current.loadPlugins();
+      });
+
+      act(() => {
+        result.current.searchPlugins('语音合成');
+      });
+      expect(result.current.filteredPlugins.map(p => p.name)).toEqual(['ComfyUI-Manager']);
+
+      act(() => {
+        result.current.searchPlugins('补帧');
+      });
+      expect(result.current.filteredPlugins.map(p => p.name)).toEqual(['ComfyUI-Custom-Scripts']);
+
+      act(() => {
+        result.current.searchPlugins('视频生成');
+      });
+      expect(result.current.filteredPlugins.map(p => p.name)).toEqual(['ComfyUI-Custom-Scripts']);
+
+      act(() => {
+        result.current.searchPlugins('一站式');
+      });
+      expect(result.current.filteredPlugins.map(p => p.name)).toEqual(['ComfyUI-Manager']);
+    });
+
     it('应该支持大写关键词搜索', async () => {
       const { result } = renderHook(() => usePlugins());
       

@@ -94,6 +94,23 @@ class SystemPromptService:
         if not self.active_presets_file.exists():
             self._save_active_presets({})
     
+    def _load_raw_data(self) -> Dict:
+        """
+        读取 system_prompts.json 原始数据（保留 presets 之外的字段，如 default_preset_id）
+        """
+        try:
+            with open(self.presets_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                if not isinstance(data, dict):
+                    return {'presets': []}
+                return data
+        except json.JSONDecodeError as e:
+            print(f'JSON解析错误: {e}')
+            return {'presets': []}
+        except IOError as e:
+            print(f'文件读取错误: {e}')
+            return {'presets': []}
+
     def _load_presets(self) -> List[Dict]:
         """
         从JSON文件加载预设列表
@@ -101,31 +118,122 @@ class SystemPromptService:
         Returns:
             List[Dict]: 预设列表
         """
-        try:
-            with open(self.presets_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-                return data.get('presets', [])
-        except json.JSONDecodeError as e:
-            print(f'JSON解析错误: {e}')
-            return []
-        except IOError as e:
-            print(f'文件读取错误: {e}')
-            return []
-    
-    def _save_presets(self, presets: List[Dict]) -> None:
+        data = self._load_raw_data()
+        presets = data.get('presets', [])
+        return presets if isinstance(presets, list) else []
+
+    def _save_raw_data(self, data: Dict) -> None:
         """
-        保存预设列表到JSON文件
-        
-        Args:
-            presets: 预设列表
+        保存原始数据到JSON文件
         """
         try:
-            data = {'presets': presets}
             with open(self.presets_file, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
         except IOError as e:
             print(f'文件写入错误: {e}')
             raise
+
+    def _save_presets(self, presets: List[Dict]) -> None:
+        """
+        保存预设列表到JSON文件（保留 default_preset_id 等其它字段）
+        
+        Args:
+            presets: 预设列表
+        """
+        data = self._load_raw_data()
+        data['presets'] = presets
+        data.setdefault('default_preset_id', None)
+        self._save_raw_data(data)
+
+    def get_default_preset_id(self) -> Optional[str]:
+        """
+        获取全局默认预设 ID
+
+        规则：
+        1. 显式设置的 default_preset_id 且对应预设仍存在 → 使用它
+        2. 否则自动迁移：优先名为“ComfyUI专家”的预设，其次第一个预设
+        3. 没有任何预设 → None
+        """
+        presets = self._load_presets()
+        if not presets:
+            return None
+
+        default_id = self._load_raw_data().get('default_preset_id')
+        if default_id and any(p.get('id') == default_id for p in presets):
+            return default_id
+
+        for preset in presets:
+            if preset.get('name') == self.DEFAULT_PRESET_NAME:
+                return preset.get('id')
+        return presets[0].get('id')
+
+    def set_default_preset(self, preset_id: str) -> bool:
+        """
+        设置全局默认预设
+
+        Args:
+            preset_id: 预设ID
+
+        Returns:
+            bool: 设置是否成功（预设不存在返回 False）
+        """
+        presets = self._load_presets()
+        if not any(p.get('id') == preset_id for p in presets):
+            return False
+
+        data = self._load_raw_data()
+        data['presets'] = presets
+        data['default_preset_id'] = preset_id
+        self._save_raw_data(data)
+        return True
+
+    def get_effective_preset_id(self, topic_id: Optional[str]) -> Optional[str]:
+        """
+        解析话题实际生效的预设 ID
+
+        语义：
+        - 话题在 active_system_prompts.json 中无记录 → 使用默认预设
+        - 记录为 None → 用户显式选择了“无”，不再套用默认预设
+        - 记录为某个预设 ID → 使用该预设（预设已被删除则回退默认）
+        """
+        active_presets = self._load_active_presets()
+        if topic_id is not None and topic_id in active_presets:
+            explicit_id = active_presets.get(topic_id)
+            if explicit_id is None:
+                return None
+            presets = self._load_presets()
+            if any(p.get('id') == explicit_id for p in presets):
+                return explicit_id
+        return self.get_default_preset_id()
+
+    def get_effective_preset_content(self, topic_id: Optional[str]) -> Optional[str]:
+        """
+        解析话题实际生效的系统提示词内容
+
+        Args:
+            topic_id: 对话ID，None 表示新对话
+
+        Returns:
+            预设内容；显式“无”或没有可用预设时返回 None
+        """
+        preset_id = self.get_effective_preset_id(topic_id)
+        if not preset_id:
+            return None
+        return self.get_preset_content(preset_id)
+
+    def has_active_record(self, topic_id: str) -> bool:
+        """话题是否在 active_system_prompts.json 中有显式记录"""
+        return topic_id in self._load_active_presets()
+
+    def get_default_preset(self) -> Optional[Dict]:
+        """返回默认预设对象（含 id/name/content），无预设返回 None"""
+        default_id = self.get_default_preset_id()
+        if not default_id:
+            return None
+        for preset in self._load_presets():
+            if preset.get('id') == default_id:
+                return preset
+        return None
     
     def _load_active_presets(self) -> Dict[str, Optional[str]]:
         """
@@ -213,8 +321,10 @@ class SystemPromptService:
         # 添加到列表
         presets.append(new_preset)
         
-        # 保存
+        # 保存（第一个预设自动成为默认预设）
         self._save_presets(presets)
+        if len(presets) == 1:
+            self.set_default_preset(new_preset['id'])
         
         return new_preset
     
@@ -308,7 +418,13 @@ class SystemPromptService:
         # 保存
         self._save_presets(presets)
         
-        # 清除使用该预设的激活记录
+        # 如果删除的是默认预设，清空显式默认记录，由 get_default_preset_id 的迁移规则重新选择
+        raw_data = self._load_raw_data()
+        if raw_data.get('default_preset_id') == preset_id:
+            raw_data['default_preset_id'] = None
+            self._save_raw_data(raw_data)
+        
+        # 清除使用该预设的激活记录（移除记录而非置 None，让这些话题回退到默认预设）
         active_presets = self._load_active_presets()
         topics_to_clear = [
             topic_id for topic_id, active_id in active_presets.items()
@@ -316,7 +432,7 @@ class SystemPromptService:
         ]
         
         for topic_id in topics_to_clear:
-            active_presets[topic_id] = None
+            active_presets.pop(topic_id, None)
         
         if topics_to_clear:
             self._save_active_presets(active_presets)
@@ -399,7 +515,8 @@ class SystemPromptService:
         
         # 创建默认预设
         try:
-            self.create_preset(self.DEFAULT_PRESET_NAME, self.DEFAULT_PRESET_CONTENT)
+            preset = self.create_preset(self.DEFAULT_PRESET_NAME, self.DEFAULT_PRESET_CONTENT)
+            self.set_default_preset(preset['id'])
             print(f'已创建默认预设: {self.DEFAULT_PRESET_NAME}')
         except Exception as e:
             print(f'创建默认预设失败: {e}')

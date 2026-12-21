@@ -33,10 +33,22 @@ vi.mock('@/api/workflow', () => ({
   }
 }))
 
+const ensureNodeMapsForAnalysis = vi.fn().mockResolvedValue({ ok: true, scanned: false, stale: false })
 vi.mock('@/utils/workflowParser', () => ({
-  loadNodeTypeMap: vi.fn().mockResolvedValue(undefined),
-  loadLocalNodeMap: vi.fn().mockResolvedValue(undefined),
-  getWorkflowStats: vi.fn().mockReturnValue(null)
+  loadNodeTypeMap: vi.fn().mockResolvedValue(true),
+  loadLocalNodeMap: vi.fn().mockResolvedValue(true),
+  ensureNodeMapsForAnalysis: (...args: unknown[]) => ensureNodeMapsForAnalysis(...args),
+  isLocalMapReady: vi.fn().mockReturnValue(false),
+  isLocalMapStale: vi.fn().mockReturnValue(false),
+  getWorkflowBasicStats: vi.fn().mockReturnValue({ totalNodes: 5, totalLinks: 3, virtualNodes: 0, isApiFormat: false }),
+  getWorkflowStats: vi.fn().mockReturnValue({
+    totalNodes: 5,
+    totalLinks: 3,
+    virtualNodes: 0,
+    isApiFormat: false,
+    nodeTypes: [],
+    plugins: []
+  })
 }))
 
 function makeWorkflow(id: string, overrides: Partial<{ name: string; rawData: unknown }> = {}) {
@@ -112,9 +124,8 @@ const rowIds = (container: HTMLElement) =>
     (el) => el.getAttribute('data-workflow-card')
   )
 
-// 详情面板当前加载的是哪个工作流：行名和面板头部都会显示名字，只有节点图替身能区分
-const panelWorkflowId = () =>
-  screen.getByTestId('workflow-graph').getAttribute('data-workflow')
+// 详情面板当前加载的是哪个工作流：面板头部标题的 title 即工作流名
+const panelWorkflowTitle = () => screen.getAllByTitle(/^工作流 /)[0].getAttribute('title')
 
 // 面板挂载时会异步预热节点映射表，渲染放在 act 里等它落地，避免 act 警告
 async function mountPage() {
@@ -126,14 +137,34 @@ async function mountPage() {
 }
 
 describe('WorkflowManagePage 列表 + 详情面板', () => {
-  it('默认紧凑列表视图，第一项自动进入详情面板', async () => {
+  it('默认紧凑列表视图，第一项自动进入详情面板但不触发节点分析', async () => {
     const { container } = await mountPage()
 
     expect(rowIds(container)).toEqual(['a', 'b'])
     // 卡片视图独有的"分析"按钮不应出现
     expect(screen.queryByText('分析')).not.toBeInTheDocument()
-    expect(panelWorkflowId()).toBe('a')
+    expect(panelWorkflowTitle()).toBe('工作流 a')
+    // 进入页面不自动加载节点映射/扫描本地节点
+    expect(ensureNodeMapsForAnalysis).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('workflow-graph')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('dependency-panel')).not.toBeInTheDocument()
+    expect(screen.getByTestId('workflow-analysis-gate')).toBeInTheDocument()
+    expect(screen.getByText('5')).toBeInTheDocument()
+  })
+
+  it('点击"分析节点与插件"后才加载映射并渲染节点图', async () => {
+    const { container } = await mountPage()
+
+    fireEvent.click(screen.getByText('分析节点与插件'))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(ensureNodeMapsForAnalysis).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('workflow-graph').getAttribute('data-workflow')).toBe('a')
     expect(screen.getByTestId('dependency-panel')).toBeInTheDocument()
+    expect(container.querySelector('[data-workflow-card="a"]')).toBeTruthy()
   })
 
   it('点击另一行把详情面板切到该工作流', async () => {
@@ -141,7 +172,7 @@ describe('WorkflowManagePage 列表 + 详情面板', () => {
 
     fireEvent.click(container.querySelector('[data-workflow-card="b"]') as Element)
 
-    expect(panelWorkflowId()).toBe('b')
+    expect(panelWorkflowTitle()).toBe('工作流 b')
     expect(container.querySelector('[data-workflow-card="b"]')?.className).toContain('bg-primary/10')
   })
 
@@ -152,7 +183,7 @@ describe('WorkflowManagePage 列表 + 详情面板', () => {
     fireEvent.click(container.querySelector('[data-workflow-card="b"]') as Element)
 
     expect(storeState.toggleWorkflowSelection).toHaveBeenCalledWith('b')
-    expect(panelWorkflowId()).toBe('a')
+    expect(panelWorkflowTitle()).toBe('工作流 a')
   })
 
   it('切到卡片视图后仍渲染同一批工作流', async () => {

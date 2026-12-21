@@ -17,6 +17,8 @@ import type {
   DependencyInstallResponse,
   PluginOperationResponse,
   ApiResponse,
+  PluginReadmeResponse,
+  PluginCategory,
 } from '../types/plugin';
 import { mockPluginService } from '../mocks/pluginService';
 
@@ -614,6 +616,43 @@ export class PluginAPIService {
     }
   }
   
+  /**
+   * 读取插件 README 内容
+   *
+   * @param pluginName - 插件名称
+   * @param language - 界面语言（zh / en）
+   */
+  async getPluginReadme(pluginName: string, language: string = 'zh'): Promise<PluginReadmeResponse> {
+    if (!isPyWebView()) {
+      return mockPluginService.getPluginReadme(pluginName, language);
+    }
+
+    try {
+      return await window.pywebview.api.get_plugin_readme(pluginName, language);
+    } catch (error) {
+      const apiError = handleAPIError(error, '读取插件 README');
+      logError('读取插件 README', apiError, { pluginName });
+      return { success: false, error: apiError.message || String(apiError) };
+    }
+  }
+
+  /**
+   * 获取插件分类定义列表
+   */
+  async getPluginCategories(): Promise<{ success: boolean; categories: PluginCategory[]; error?: string }> {
+    if (!isPyWebView()) {
+      return mockPluginService.getPluginCategories();
+    }
+
+    try {
+      return await window.pywebview.api.get_plugin_categories();
+    } catch (error) {
+      const apiError = handleAPIError(error, '获取插件分类');
+      logError('获取插件分类', apiError);
+      return { success: false, categories: [], error: apiError.message || String(apiError) };
+    }
+  }
+
   /**
    * 检测插件冲突
    * 

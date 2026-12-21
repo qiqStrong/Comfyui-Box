@@ -15,6 +15,8 @@ import type {
   GitPermissionCheckResponse,
   GitPermissionFixResponse,
   PluginInfo,
+  PluginCategory,
+  PluginReadmeResponse,
   Dependency,
   CommitInfo,
   BranchInfo,
@@ -232,6 +234,33 @@ export const mockPluginService = {
     return {
       success: false,
       error: '开发环境不支持打开文件夹',
+    }
+  },
+
+  getPluginReadme: async (pluginName: string, _language: string = 'zh'): Promise<PluginReadmeResponse> => {
+    const plugin = mockInstalledPlugins.find(p => p.name === pluginName || p.name.replace(/\.disabled$/, '') === pluginName)
+    if (plugin && plugin.has_readme === false) {
+      return { success: false, error: '该插件没有提供 README 文档', has_readme: false }
+    }
+    return {
+      success: true,
+      name: pluginName,
+      file_name: 'README.md',
+      content: `# ${pluginName}\n\n> 开发环境 Mock 文档，仅用于界面预览。\n\n## 功能介绍\n\n- 示例列表项\n- 支持 **Markdown** 渲染`,
+      truncated: false,
+      size: 128,
+    }
+  },
+
+  getPluginCategories: async (): Promise<{ success: boolean; categories: PluginCategory[]; error?: string }> => {
+    return {
+      success: true,
+      categories: [
+        { id: 'model_loading', name: '模型加载', description: '模型加载与切换' },
+        { id: 'video', name: '视频生成与处理', description: '视频生成/编辑与补帧' },
+        { id: 'node_toolkit', name: '节点增强与工具', description: '综合工具包' },
+        { id: 'uncategorized', name: '未分类', description: '未匹配到明确分类的插件' },
+      ],
     }
   },
 

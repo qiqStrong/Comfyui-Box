@@ -496,9 +496,12 @@ export function usePlugins(environmentId?: string | null): UsePluginsReturn {
     // 转换为小写进行不区分大小写的匹配
     const lowerKeyword = searchKeyword.toLowerCase().trim();
     
-    // 过滤插件列表
-    return plugins.filter(plugin => 
-      plugin.name.toLowerCase().includes(lowerKeyword)
+    // 过滤插件列表：名称 / 简介 / 标签 / 分类名
+    return plugins.filter(plugin =>
+      plugin.name.toLowerCase().includes(lowerKeyword) ||
+      (plugin.summary || '').toLowerCase().includes(lowerKeyword) ||
+      (plugin.category_name || '').toLowerCase().includes(lowerKeyword) ||
+      (plugin.tags || []).some(tag => tag.toLowerCase().includes(lowerKeyword))
     );
   }, [plugins, searchKeyword]);
   

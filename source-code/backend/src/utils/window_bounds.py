@@ -2,13 +2,15 @@
 窗口边界检查和自动调整工具
 用于多显示器环境下防止窗口移出可视区域
 
-注意：所有函数必须在主 UI 线程中调用，不能在后台线程中调用。
+注意：边界检查/重置类函数必须在主 UI 线程中调用，不能在后台线程中调用。
+本模块末尾的原生拖动/缩放辅助函数是例外：它们设计为从 pywebview 桥接线程调用。
 """
 
 import ctypes
 import ctypes.wintypes as wintypes
 import os
-from typing import Tuple, Optional
+import threading
+from typing import Callable, Optional, Tuple
 from backend.src.utils.logger import app_logger as logger
 
 
@@ -103,6 +105,20 @@ _user32.GetWindowTextW.restype = ctypes.c_int
 # ShowWindow
 _user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.ShowWindow.restype = wintypes.BOOL
+
+# IsZoomed（窗口当前是否处于 WS_MAXIMIZE）
+_user32.IsZoomed.argtypes = [wintypes.HWND]
+_user32.IsZoomed.restype = wintypes.BOOL
+
+# GetWindowLongPtrW / SetWindowLongPtrW（读写窗口样式）
+_user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+_user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+_user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+_user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
+
+# SendMessageW（向窗口发送 WM_NCLBUTTONDOWN 进入系统拖动/缩放循环）
+_user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+_user32.SendMessageW.restype = ctypes.c_ssize_t
 
 
 # ============================================================================
@@ -418,3 +434,148 @@ def find_window_by_title(
     except Exception as e:
         logger.error(f"[WindowBounds] 查找窗口失败: {e}")
         return None
+
+
+# ============================================================================
+# 原生拖动 / 缩放（系统模态移动循环）
+#
+# 不用 pywebview 的 .pywebview-drag-region：那套实现每个 mousemove 都要经
+# WebView2 WebMessage 回调 Python 再调 SetWindowPos，拖动掉帧，松开鼠标后
+# 积压的消息还会让窗口继续漂移。改为发送 WM_NCLBUTTONDOWN + 命中测试码，
+# 由 Windows 自己跑模态移动/缩放循环，全程不经过 JS 桥。
+# ============================================================================
+
+WM_NCLBUTTONDOWN = 0x00A1
+
+GWL_STYLE = -16
+WS_MAXIMIZE = 0x01000000
+SWP_NOSIZE = 0x0001
+SWP_NOZORDER = 0x0004
+SWP_NOACTIVATE = 0x0010
+SWP_FRAMECHANGED = 0x0020
+
+# WM_NCHITTEST 命中测试码
+HTCAPTION = 2
+HTTOPLEFT = 13
+HTTOPRIGHT = 14
+HTBOTTOMLEFT = 16
+HTBOTTOMRIGHT = 17
+
+# 前端四角缩放手柄 -> 系统命中测试码
+WINDOW_RESIZE_HIT_TESTS = {
+    "top-left": HTTOPLEFT,
+    "top-right": HTTOPRIGHT,
+    "bottom-left": HTBOTTOMLEFT,
+    "bottom-right": HTBOTTOMRIGHT,
+}
+
+
+def compute_restore_rect_for_drag(
+    cursor_x: int,
+    cursor_y: int,
+    window_width: int,
+    window_height: int,
+    work_rect: Tuple[int, int, int, int],
+) -> Tuple[int, int]:
+    """计算最大化窗口被拖动时的还原位置。
+
+    保持光标在最大化窗口里的相对横向/纵向比例，还原后光标仍落在窗口的同一
+    相对位置，再把窗口限制在鼠标所在显示器的工作区内。
+    """
+    work_left, work_top, work_right, work_bottom = work_rect
+    work_width = max(1, work_right - work_left)
+    work_height = max(1, work_bottom - work_top)
+
+    width = min(window_width, work_width)
+    height = min(window_height, work_height)
+
+    ratio_x = min(1.0, max(0.0, (cursor_x - work_left) / work_width))
+    ratio_y = min(1.0, max(0.0, (cursor_y - work_top) / work_height))
+
+    x = round(cursor_x - ratio_x * width)
+    y = round(cursor_y - ratio_y * height)
+
+    x = max(work_left, min(x, work_right - width))
+    y = max(work_top, min(y, work_bottom - height))
+    return x, y
+
+
+def is_window_zoomed(hwnd: int) -> bool:
+    """窗口当前是否带 WS_MAXIMIZE 样式。"""
+    return bool(_user32.IsZoomed(hwnd))
+
+
+def restore_window_for_drag(hwnd: int, width: int, height: int) -> Optional[Tuple[int, int, int, int]]:
+    """把最大化窗口还原到鼠标所在显示器上，返回还原后的 (x, y, width, height)（物理像素）。
+
+    还原尺寸不超过鼠标所在显示器的工作区；失败返回 None。
+    """
+    cursor = POINT()
+    if not _user32.GetCursorPos(ctypes.byref(cursor)):
+        return None
+
+    # MONITOR_DEFAULTTONEAREST = 2
+    hmonitor = _user32.MonitorFromPoint(cursor, 2)
+    monitor_info = MONITORINFO()
+    monitor_info.cbSize = ctypes.sizeof(MONITORINFO)
+    if not _user32.GetMonitorInfoW(hmonitor, ctypes.byref(monitor_info)):
+        return None
+
+    work = monitor_info.rcWork
+    work_rect = (work.left, work.top, work.right, work.bottom)
+    final_width = min(width, max(1, work.right - work.left))
+    final_height = min(height, max(1, work.bottom - work.top))
+    x, y = compute_restore_rect_for_drag(cursor.x, cursor.y, final_width, final_height, work_rect)
+
+    style = _user32.GetWindowLongPtrW(hwnd, GWL_STYLE)
+    if style & WS_MAXIMIZE:
+        _user32.SetWindowLongPtrW(hwnd, GWL_STYLE, style & ~WS_MAXIMIZE)
+
+    _user32.SetWindowPos(
+        hwnd, None, x, y, final_width, final_height,
+        SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE,
+    )
+    return x, y, final_width, final_height
+
+
+def enter_native_window_loop(
+    hwnd: int,
+    hit_test: int,
+    on_finished: Optional[Callable[[], None]] = None,
+    ui_dispatch: Optional[Callable[[Callable[[], None]], None]] = None,
+) -> None:
+    """让 Windows 进入系统级窗口拖动/缩放循环。
+
+    向窗口发送 WM_NCLBUTTONDOWN 并带上命中测试码（HTCAPTION 拖动、HT* 缩放），
+    DefWindowProc 会接管并进入模态移动循环，直到用户松开鼠标才返回。
+    SendMessage 阻塞调用线程，因此放到独立线程执行，不占用调用方（JS 桥线程）。
+
+    关键：ReleaseCapture 与 SendMessage 必须在窗口所属 UI 线程执行。
+    鼠标捕获按线程归属，JS 桥回调运行在后台线程，在那里调 ReleaseCapture
+    释放不了 WebView2 子窗口持有的捕获，DefWindowProc 不会进入移动循环，
+    SendMessage 会立刻返回（表现为拖不动）。ui_dispatch 用于把回调封送到
+    UI 线程（如 WinForms Control.Invoke）；为空时直接在当前线程执行。
+    """
+    def _begin() -> None:
+        try:
+            _user32.ReleaseCapture()
+            _user32.SendMessageW(hwnd, WM_NCLBUTTONDOWN, hit_test, 0)
+        except Exception as e:
+            logger.error(f"[WindowBounds] 原生窗口循环异常: {e}")
+        finally:
+            if on_finished is not None:
+                try:
+                    on_finished()
+                except Exception as e:
+                    logger.warning(f"[WindowBounds] 原生窗口循环收尾回调失败: {e}")
+
+    def _run() -> None:
+        try:
+            if ui_dispatch is not None:
+                ui_dispatch(_begin)
+            else:
+                _begin()
+        except Exception as e:
+            logger.error(f"[WindowBounds] 调度原生窗口循环失败: {e}")
+
+    threading.Thread(target=_run, name="native-window-loop", daemon=True).start()

@@ -196,6 +196,18 @@ class PluginControllerBridge:
         
         return self.controller.search_plugins(keyword)
     
+    def get_plugin_readme(self, plugin_name: str, language: str = 'zh') -> Dict:
+        """读取插件 README 内容"""
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+        return self.controller.get_plugin_readme(plugin_name, language)
+
+    def get_plugin_categories(self) -> Dict:
+        """获取插件分类定义列表"""
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境', 'categories': []}
+        return self.controller.get_plugin_categories()
+
     def refresh_plugins(self) -> Dict:
         """刷新插件列表"""
         if not self._ensure_environment_set():

@@ -1843,7 +1843,9 @@
       "updates": "可更新",
       "updatesOnly": "仅显示可更新",
       "hideDisabled": "隐藏禁用插件",
-      "showDisabled": "显示禁用插件"
+      "showDisabled": "显示禁用插件",
+      "category": "按分类筛选",
+      "allCategories": "全部分类 ({count})"
     },
     "badge": {
       "show": "显示侧边栏更新徽章",
@@ -1882,7 +1884,8 @@
         "installDate": "安装日期",
         "updateTime": "更新时间",
         "actions": "操作"
-      }
+      },
+      "noMatchingPlugins": "当前筛选条件下没有匹配的插件"
     },
     "row": {
       "dependencies": "依赖",
@@ -1969,6 +1972,14 @@
       "extendedEmptyTitle": "没有更多插件了",
       "extendedEmptyDesc": "GitHub 上未找到与该关键词匹配的市场未收录插件，或已全部在市场中。",
       "extendedSearchHint": "初步检索无结果，可点击右上角「拓展检索」按钮去 GitHub 搜索更多。"
+    },
+    "readme": {
+      "view": "查看 README 文档",
+      "noReadme": "该插件未提供 README 文档",
+      "subtitle": "插件目录下的 README 文档内容，按界面语言自动选择对应版本",
+      "loading": "正在读取 README...",
+      "loadFailed": "读取 README 失败",
+      "openFolder": "打开文件夹"
     }
   },
   "pluginMarket": {
@@ -2100,7 +2111,7 @@
       "links": "连线数",
       "types": "类型",
       "plugins": "插件",
-      "virtualHint": "另有 {{count}} 个虚拟节点（Reroute / 注释），不计入节点数"
+      "virtualHint": "另有 {count} 个虚拟节点（Reroute / 注释），不计入节点数"
     },
     "info": {
       "title": "工作流信息",
@@ -2154,7 +2165,12 @@
       "graph": "节点图",
       "noRawData": "无法读取该工作流的原始数据",
       "loadingRawData": "正在加载原始数据…",
-      "apiFormatHint": "该文件是 API 格式，只能统计节点数，没有可绘制的节点图"
+      "apiFormatHint": "该文件是 API 格式，只能统计节点数，没有可绘制的节点图",
+      "analyzeNodes": "分析节点与插件",
+      "analyzing": "正在分析节点…",
+      "analyzeHint": "按需解析该工作流用到哪些插件；本地节点映射缺失或过期时会扫描一次 custom_nodes，不会在进入页面时自动执行。",
+      "analyzeFailed": "分析失败，请稍后重试",
+      "rescan": "重新扫描"
     },
     "viewModes": {
       "list": "紧凑列表",
@@ -3144,16 +3160,16 @@
         "description": "检测到 Git 仓库权限问题，无法访问版本信息。这通常发生在切换用户账户或从其他位置复制仓库后。",
         "hint": "提示：修复操作会将此仓库添加到 Git 的安全目录列表中。"
       },
-  "network": {
-    "title": "网络连接失败",
-    "description": "无法连接到远程仓库。请检查网络连接或远程仓库地址是否正确。",
-    "hint": "提示：如果使用代理，请确保代理设置正确。"
-  },
-  "repoBroken": {
-    "title": "ComfyUI 仓库已损坏",
-    "description": "仓库的 Git 引用文件损坏（例如分支引用内容为空），导致 Git 拒绝执行任何拉取。这与网络无关，重试和修改代理都不会恢复。应用已自动清理非法引用，请点击重试：版本列表能出来就直接切换到目标版本即可恢复；列表仍为空再考虑重新安装 ComfyUI 核心。",
-    "hint": "提示：重新安装核心会保留 models、custom_nodes 等目录，只重建 Git 仓库。"
-  },
+      "network": {
+        "title": "网络连接失败",
+        "description": "无法连接到远程仓库。请检查网络连接或远程仓库地址是否正确。",
+        "hint": "提示：如果使用代理，请确保代理设置正确。"
+      },
+      "repoBroken": {
+        "title": "ComfyUI 仓库已损坏",
+        "description": "仓库的 Git 引用文件损坏（例如分支引用内容为空），导致 Git 拒绝执行任何拉取。这与网络无关，重试和修改代理都不会恢复。应用已自动清理非法引用，请点击重试：版本列表能出来就直接切换到目标版本即可恢复；列表仍为空再考虑重新安装 ComfyUI 核心。",
+        "hint": "提示：重新安装核心会保留 models、custom_nodes 等目录，只重建 Git 仓库。"
+      },
       "branchNotFound": {
         "title": "远程分支不存在",
         "description": "远程分支 '{branch}' 不存在。可能是分支名称错误或远程仓库尚未推送此分支。",
@@ -4064,7 +4080,8 @@
       "previewShortEdge": "图像短边宽度",
       "previewShortEdgeTooltip": "预览图短边像素，范围100-400",
       "saveConfig": "保存配置"
-    }
+    },
+    "loadingMore": "已显示 {shown} / {total}，下滑加载更多"
   },
   "workspace": {
     "saveFailed": "保存失败",

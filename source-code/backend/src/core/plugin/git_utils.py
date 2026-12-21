@@ -529,19 +529,21 @@ class GitUtils:
         )
         return stdout if success else None
     
-    def fetch(self, repo_path: Path) -> bool:
+    def fetch(self, repo_path: Path, timeout: Optional[int] = None) -> bool:
         """
         拉取远端更新
         
         Args:
             repo_path: 仓库路径
+            timeout: 命令超时时间（秒），None 使用默认值
             
         Returns:
             是否成功
         """
         success, _, _ = self._run_command(
             ['fetch', 'origin'],
-            repo_path
+            repo_path,
+            timeout=timeout
         )
         return success
     

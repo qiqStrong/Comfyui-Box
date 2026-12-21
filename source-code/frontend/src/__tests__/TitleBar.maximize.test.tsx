@@ -17,16 +17,13 @@ vi.mock('@/services/bridge', () => ({
     isFullscreen: vi.fn(),
     closeApp: vi.fn(),
     stopComfyUI: vi.fn(),
+    beginWindowDrag: vi.fn(),
   }
 }))
 
 // Mock other dependencies
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-  })
-}))
-
+// i18n 由 src/test/setup.ts 统一初始化（zh-CN），这里不再 mock react-i18next，
+// 否则断言用的中文 aria-label 会退化成 key
 vi.mock('@/stores/useProcessStore', () => ({
   useProcessStore: () => ({
     status: { isRunning: false },
@@ -59,6 +56,15 @@ vi.mock('@/hooks/useToast', () => ({
     success: vi.fn(),
     error: vi.fn(),
   })
+}))
+
+// 主题/语言切换依赖 ThemeProvider 与完整 i18n 实例，这里只验证标题栏窗口控制逻辑
+vi.mock('@/components/common/ThemeToggle', () => ({
+  ThemeToggle: () => null,
+}))
+
+vi.mock('@/components/common/LanguageToggle', () => ({
+  LanguageToggle: () => null,
 }))
 
 describe('TitleBar - 最大化功能', () => {
@@ -119,6 +125,42 @@ describe('TitleBar - 最大化功能', () => {
     await waitFor(() => {
       expect(mockMaximizeApp).toHaveBeenCalledTimes(1)
       expect(mockToggleFullscreen).not.toHaveBeenCalled()
+    })
+  })
+
+  it('标题栏拖动区域不再使用 pywebview 的 JS 模拟拖动', () => {
+    const { container } = render(<TitleBar />)
+
+    expect(container.querySelector('.pywebview-drag-region')).toBeNull()
+    expect(container.querySelectorAll('.app-drag-region').length).toBeGreaterThan(0)
+  })
+
+  it('在标题栏拖动区域按下并移动超过阈值时调用 beginWindowDrag', async () => {
+    const mockBeginWindowDrag = vi.fn().mockResolvedValue({ success: true })
+    vi.mocked(bridgeService.beginWindowDrag).mockImplementation(mockBeginWindowDrag)
+    const { container } = render(<TitleBar />)
+
+    const dragRegion = container.querySelector('.app-drag-region') as HTMLElement
+    expect(dragRegion).not.toBeNull()
+
+    fireEvent.mouseDown(dragRegion, { button: 0, screenX: 100, screenY: 100 })
+    fireEvent.mouseMove(document, { screenX: 120, screenY: 100 })
+
+    await waitFor(() => {
+      expect(mockBeginWindowDrag).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('双击标题栏拖动区域触发最大化', async () => {
+    const mockMaximizeApp = vi.fn().mockResolvedValue(undefined)
+    vi.mocked(bridgeService.maximizeApp).mockImplementation(mockMaximizeApp)
+    const { container } = render(<TitleBar />)
+
+    const dragRegion = container.querySelector('.app-drag-region') as HTMLElement
+    fireEvent.doubleClick(dragRegion)
+
+    await waitFor(() => {
+      expect(mockMaximizeApp).toHaveBeenCalledTimes(1)
     })
   })
 })

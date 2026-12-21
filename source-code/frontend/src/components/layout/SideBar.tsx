@@ -22,6 +22,7 @@ import { useProcessStore } from '@/stores/useProcessStore'
 import { bridgeService } from '@/services/bridge'
 
 import { useToast } from '@/hooks/useToast'
+import { useWindowDrag } from '@/hooks/useWindowDrag'
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core'
 import { restrictToVerticalAxis, restrictToParentElement } from '@dnd-kit/modifiers'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
@@ -277,6 +278,8 @@ export function SideBar() {
   const [tooltipY, setTooltipY] = useState(-999)
   const [tooltipVisible, setTooltipVisible] = useState(false)
   const tooltipTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  // 侧栏顶部品牌区可拖动窗口；按钮/链接由 useWindowDrag 内部排除
+  const { onMouseDown: handleHeaderMouseDown } = useWindowDrag(true)
   
   useEffect(() => {
     bridgeService.getAppVersion()
@@ -376,10 +379,11 @@ export function SideBar() {
       >
         <div 
           className={cn(
-            "shrink-0 flex items-center gap-3 select-none pywebview-drag-region",
+            "shrink-0 flex items-center gap-3 select-none app-drag-region",
             "transition-all duration-300",
             isCollapsed ? "justify-center px-0 pt-6 pb-4 gap-0" : "justify-start px-[15px] pt-6 pb-4"
           )}
+          onMouseDown={handleHeaderMouseDown}
         >
           <div className="size-8 shrink-0 overflow-hidden rounded-lg">
             <img 

@@ -28,6 +28,9 @@ class GalleryScanner:
     _stopping = False
     _scan_progress: Optional[ScanProgress] = None
     _metadata_backfilled = False
+    _thumbnails_backfilled = False
+    _thumbnail_locks: dict = {}
+    _thumbnail_locks_guard = None
 
     def __init__(self):
         self._cancelled = False
@@ -713,50 +716,170 @@ class GalleryScanner:
         except Exception:
             pass
 
+    @staticmethod
+    def _read_video_frame(cap) -> Optional[object]:
+        """从已打开的 VideoCapture 中按多个位置尝试读取一帧非纯黑画面
+
+        有些 MP4 的帧索引不可靠（如分片/可变帧率/未写索引），按中间帧 seek 会失败或拿到黑帧；
+        这里按 中间 → 10% → 开头 逐个尝试帧定位与毫秒定位，挑第一张有内容的画面。
+        """
+        import cv2
+
+        try:
+            frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
+        except Exception:
+            frame_count, fps = 0, 0.0
+        duration_ms = (frame_count / fps * 1000.0) if (frame_count > 0 and fps > 0) else 0.0
+
+        candidates = []
+        if frame_count > 0:
+            for ratio in (0.5, 0.1, 0.0):
+                candidates.append(("frame", int(frame_count * ratio)))
+        if duration_ms > 0:
+            for ratio in (0.5, 0.1, 0.0):
+                candidates.append(("msec", duration_ms * ratio))
+        if not candidates:
+            candidates = [("frame", 0)]
+
+        fallback_frame = None
+        for mode, value in candidates:
+            try:
+                if mode == "frame":
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, value)
+                else:
+                    cap.set(cv2.CAP_PROP_POS_MSEC, value)
+                ret, frame = cap.read()
+            except Exception:
+                ret, frame = False, None
+            if not ret or frame is None or getattr(frame, "size", 0) == 0:
+                # 退化：回到开头按顺序读一帧
+                try:
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = cap.read()
+                except Exception:
+                    ret, frame = False, None
+                if not ret or frame is None or getattr(frame, "size", 0) == 0:
+                    continue
+            if fallback_frame is None:
+                fallback_frame = frame
+            try:
+                if float(frame.mean()) > 3.0:
+                    return frame
+            except Exception:
+                return frame
+        return fallback_frame
+
     def _generate_video_thumbnail(self, file_path: Path) -> Optional[str]:
-        """生成视频缩略图（cv2，中文路径时复制到临时 ASCII 路径）"""
+        """生成视频缩略图（cv2，多位置回退；中文路径时复制到临时 ASCII 路径）"""
+        cap = None
+        temp_path = file_path
         try:
             import cv2
             temp_path = self._to_ascii_temp(file_path)
             cap = cv2.VideoCapture(str(temp_path))
-            frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            middle_frame = frame_count // 2
+            if not cap.isOpened():
+                return None
 
-            cap.set(cv2.CAP_PROP_POS_FRAMES, middle_frame)
-            ret, frame = cap.read()
-            cap.release()
-            self._cleanup_temp(temp_path, file_path)
+            frame = self._read_video_frame(cap)
+            if frame is None:
+                return None
 
-            if ret:
-                from PIL import Image
+            from PIL import Image
 
-                max_size = 300
-                height, width = frame.shape[:2]
-                if width > height:
-                    new_width = max_size
-                    new_height = int(height * max_size / width)
-                else:
-                    new_height = max_size
-                    new_width = int(width * max_size / height)
+            max_size = 300
+            height, width = frame.shape[:2]
+            if width <= 0 or height <= 0:
+                return None
+            if width > height:
+                new_width = max_size
+                new_height = max(1, int(height * max_size / width))
+            else:
+                new_height = max_size
+                new_width = max(1, int(width * max_size / height))
 
-                import cv2
-                frame_resized = cv2.resize(frame, (new_width, new_height))
-                frame_rgb = cv2.cvtColor(frame_resized, cv2.COLOR_BGR2RGB)
+            frame_resized = cv2.resize(frame, (new_width, new_height))
+            frame_rgb = cv2.cvtColor(frame_resized, cv2.COLOR_BGR2RGB)
 
-                img = Image.fromarray(frame_rgb)
+            img = Image.fromarray(frame_rgb)
 
-                thumbnail_filename = f"{file_path.stem}_{hashlib.md5(str(file_path).encode()).hexdigest()[:8]}.webp"
-                thumbnail_path = self._thumbnails_dir / thumbnail_filename
+            self._thumbnails_dir.mkdir(parents=True, exist_ok=True)
+            thumbnail_filename = f"{file_path.stem}_{hashlib.md5(str(file_path).encode()).hexdigest()[:8]}.webp"
+            thumbnail_path = self._thumbnails_dir / thumbnail_filename
+            tmp_path = thumbnail_path.with_suffix(".webp.tmp")
+            img.save(tmp_path, "WEBP", quality=85)
+            os.replace(tmp_path, thumbnail_path)
 
-                img.save(thumbnail_path, "WEBP", quality=85)
-
-                return f"thumbnails/{thumbnail_filename}"
+            return f"thumbnails/{thumbnail_filename}"
 
         except Exception as e:
-            # logger.warning(f"[GalleryScanner] 生成视频缩略图失败 {file_path}: {e}")
-            pass
+            logger.debug(f"[GalleryScanner] 生成视频缩略图失败 {file_path}: {e}")
+            return None
+        finally:
+            if cap is not None:
+                try:
+                    cap.release()
+                except Exception:
+                    pass
+            self._cleanup_temp(temp_path, file_path)
 
-        return None
+    def backfill_video_thumbnails(self, force: bool = False) -> int:
+        """补齐/重建视频资产缺失的缩略图（进程内幂等）
+
+        早期版本部分 MP4 取中间帧失败导致缩略图为空，接口又回退成原始 mp4，
+        在 <img> 里表现为黑块/裂图。这里对「视频 + 缩略图缺失或文件不存在」的资产重新生成。
+        """
+        if self._thumbnails_backfilled and not force:
+            return 0
+        self._thumbnails_backfilled = True
+
+        base_dir = self._thumbnails_dir.parent
+        pending_updates: dict[str, dict] = {}
+        for asset in gallery_storage.get_assets():
+            if asset.asset_type != "video":
+                continue
+            existing_ok = bool(asset.thumbnail_path) and (base_dir / asset.thumbnail_path).exists()
+            if existing_ok:
+                continue
+            file_path = Path(asset.file_path)
+            if not file_path.exists():
+                continue
+            rel_path = self._generate_video_thumbnail(file_path)
+            if rel_path:
+                pending_updates[asset.id] = {"thumbnail_path": rel_path}
+
+        updated = len(pending_updates)
+        if updated:
+            # 一次落盘，避免每个视频都整表写回 assets.json
+            gallery_storage.update_assets_batch(pending_updates)
+
+        if updated:
+            logger.info(f"[GalleryScanner] 已补齐 {updated} 个视频资产的缩略图")
+        return updated
+
+    def ensure_video_thumbnail(self, asset) -> Optional[str]:
+        """为单个视频资产生成缩略图并写回数据库（按资产加锁避免并发重复生成）"""
+        import threading
+
+        if GalleryScanner._thumbnail_locks_guard is None:
+            GalleryScanner._thumbnail_locks_guard = threading.Lock()
+        with GalleryScanner._thumbnail_locks_guard:
+            lock = GalleryScanner._thumbnail_locks.setdefault(asset.id, threading.Lock())
+
+        with lock:
+            base_dir = self._thumbnails_dir.parent
+            if asset.thumbnail_path and (base_dir / asset.thumbnail_path).exists():
+                return asset.thumbnail_path
+            file_path = Path(asset.file_path)
+            if not file_path.exists():
+                return None
+            rel_path = self._generate_video_thumbnail(file_path)
+            if rel_path:
+                try:
+                    gallery_storage.update_asset(asset.id, thumbnail_path=rel_path)
+                except Exception as e:
+                    logger.warning(f"[GalleryScanner] 写回视频缩略图失败 {asset.id}: {e}")
+            return rel_path
 
     def _extract_metadata(self, file_path: Path, asset_type: str) -> dict:
         """提取元数据

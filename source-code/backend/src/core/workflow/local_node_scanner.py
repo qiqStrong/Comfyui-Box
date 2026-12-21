@@ -120,13 +120,15 @@ def _extract_node_id_from_schema(class_node: ast.ClassDef) -> Optional[str]:
     return None
 
 
-def _extract_v3_nodes(code: str) -> Set[str]:
+def _extract_v3_nodes(code: str, tree: Optional[ast.AST] = None) -> Set[str]:
+    """提取 V3 节点；tree 为调用方已解析好的 AST 时直接复用，避免重复 parse。"""
     nodes = set()
     try:
-        with warnings.catch_warnings():
-            warnings.filterwarnings('ignore', category=SyntaxWarning)
-            warnings.filterwarnings('ignore', category=DeprecationWarning)
-            tree = ast.parse(code)
+        if tree is None:
+            with warnings.catch_warnings():
+                warnings.filterwarnings('ignore', category=SyntaxWarning)
+                warnings.filterwarnings('ignore', category=DeprecationWarning)
+                tree = ast.parse(code)
     except (SyntaxError, UnicodeDecodeError, MemoryError, RecursionError, ValueError):
         return nodes
 
@@ -368,15 +370,23 @@ def _normalize_git_url(url: str) -> str:
     return url.replace('git@github.com:', 'https://github.com/').rstrip('/')
 
 
-def _collect_plugin_context(py_files: List[Path]) -> Dict[str, Any]:
+def _collect_plugin_context(
+    py_files: List[Path],
+    parsed_trees: Optional[Dict[Path, Optional[ast.AST]]] = None,
+) -> Dict[str, Any]:
     """
     收集插件级别的上下文信息（全局变量、函数定义、类名映射）
-    
+
     用于解析跨文件的属性引用，如：
     - constants.py 定义 NAMESPACE='rgthree' 和 get_name 函数
     - seed.py 使用 NAME = get_name('Seed')
     - __init__.py 使用 RgthreeSeed.NAME
-    
+
+    Args:
+        py_files: 插件下的 Python 文件列表
+        parsed_trees: 预解析的 AST 缓存（path -> tree 或 None）。传入时直接复用，
+                      避免与主解析阶段对同一文件重复 read_text + ast.parse。
+
     Returns:
         {
             'global_vars': {变量名: 值},
@@ -389,14 +399,19 @@ def _collect_plugin_context(py_files: List[Path]) -> Dict[str, Any]:
         'func_defs': {},
         'class_name_map': {}
     }
-    
+
     for py_file in py_files:
         try:
-            content = py_file.read_text(encoding='utf-8', errors='ignore')
-            with warnings.catch_warnings():
-                warnings.filterwarnings('ignore', category=SyntaxWarning)
-                tree = ast.parse(content)
-            
+            if parsed_trees is not None and py_file in parsed_trees:
+                tree = parsed_trees[py_file]
+                if tree is None:
+                    continue
+            else:
+                content = py_file.read_text(encoding='utf-8', errors='ignore')
+                with warnings.catch_warnings():
+                    warnings.filterwarnings('ignore', category=SyntaxWarning)
+                    tree = ast.parse(content)
+
             for node in ast.walk(tree):
                 if isinstance(node, ast.Assign):
                     for target in node.targets:
@@ -482,22 +497,37 @@ def _resolve_format_call(expr: ast.expr, call_args: list, context: Dict[str, Any
     return None
 
 
-def _parse_python_file_with_context(py_file: Path, context: Dict[str, Any]) -> Tuple[Set[str], Set[str]]:
-    """使用插件上下文解析 Python 文件"""
+def _parse_python_file_with_context(
+    py_file: Path,
+    context: Dict[str, Any],
+    parsed: Optional[Tuple[str, Optional[ast.AST]]] = None,
+) -> Tuple[Set[str], Set[str]]:
+    """
+    使用插件上下文解析 Python 文件。
+
+    Args:
+        py_file: 待解析文件
+        context: 插件级上下文
+        parsed: 预解析的 (源码, AST) 缓存。传入时直接复用，避免重复读取与解析。
+    """
     v1_nodes = set()
     v3_nodes = set()
 
     try:
-        content = py_file.read_text(encoding='utf-8', errors='ignore')
+        if parsed is not None:
+            content, tree = parsed
+            if tree is None:
+                return v1_nodes, v3_nodes
+        else:
+            content = py_file.read_text(encoding='utf-8', errors='ignore')
+            with warnings.catch_warnings():
+                warnings.filterwarnings('ignore', category=SyntaxWarning)
+                tree = ast.parse(content)
 
         if not _quick_scan_file(content):
             return v1_nodes, v3_nodes
 
-        v3_nodes = _extract_v3_nodes(content)
-
-        with warnings.catch_warnings():
-            warnings.filterwarnings('ignore', category=SyntaxWarning)
-            tree = ast.parse(content)
+        v3_nodes = _extract_v3_nodes(content, tree)
 
         class_name_map: Dict[str, str] = dict(context.get('class_name_map', {}))
         for node in ast.walk(tree):
@@ -559,10 +589,25 @@ def _scan_plugin(plugin_dir: Path) -> Tuple[str, Optional[str], Set[str], Set[st
     v3_nodes = set()
     scanned_count = 0
 
-    context = _collect_plugin_context(py_files)
+    # 一次读取 + 一次解析，结果在 context 收集与主解析两个阶段间复用。
+    # 修复前每个文件被 read_text + ast.parse 三次（context 一次、V3 一次、主解析一次）。
+    parsed_sources: Dict[Path, Tuple[str, Optional[ast.AST]]] = {}
+    parsed_trees: Dict[Path, Optional[ast.AST]] = {}
+    for py_file in py_files:
+        try:
+            content = py_file.read_text(encoding='utf-8', errors='ignore')
+            with warnings.catch_warnings():
+                warnings.filterwarnings('ignore', category=SyntaxWarning)
+                tree: Optional[ast.AST] = ast.parse(content)
+        except Exception:
+            content, tree = "", None
+        parsed_sources[py_file] = (content, tree)
+        parsed_trees[py_file] = tree
+
+    context = _collect_plugin_context(py_files, parsed_trees)
 
     for py_file in py_files:
-        v1, v3 = _parse_python_file_with_context(py_file, context)
+        v1, v3 = _parse_python_file_with_context(py_file, context, parsed_sources[py_file])
         v1_nodes.update(v1)
         v3_nodes.update(v3)
         scanned_count += 1

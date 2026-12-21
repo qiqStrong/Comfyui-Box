@@ -16,7 +16,13 @@ import { WorkflowGraph } from './WorkflowGraph'
 import { WorkflowStats } from './WorkflowStats'
 import { WorkflowInfoEditor } from './WorkflowInfoEditor'
 import { DependencyPanel } from './DependencyPanel'
-import { getWorkflowStats, loadNodeTypeMap, loadLocalNodeMap } from '@/utils/workflowParser'
+import {
+  getWorkflowStats,
+  getWorkflowBasicStats,
+  ensureNodeMapsForAnalysis,
+  isLocalMapReady,
+  isLocalMapStale
+} from '@/utils/workflowParser'
 import { workflowApi } from '@/api/workflow'
 import type {
   PluginDependency,
@@ -57,25 +63,36 @@ export function WorkflowDetailPanel({
   const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null)
   const [pluginStatusMap, setPluginStatusMap] = useState<Record<string, PluginInstallStatus>>({})
   const [statusNonce, setStatusNonce] = useState(0)
-  const [isMapLoaded, setIsMapLoaded] = useState(false)
+  // 节点映射只在用户主动点击"分析"时按需加载（若此前已加载过则直接复用内存态）
+  const [isMapLoaded, setIsMapLoaded] = useState(() => isLocalMapReady())
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [analyzeError, setAnalyzeError] = useState('')
+  const [mapStale, setMapStale] = useState(false)
   // 列表接口不再返回全量 rawData，详情面板按需懒加载（仅在 store 里没有时才请求）。
   // lazyRawData 记录了它所属的工作流 id，切换工作流后旧数据绝不会被误用。
   const [lazyRawData, setLazyRawData] = useState<{ id: string; data: WorkflowJsonData } | null>(null)
   const [isRawDataLoading, setIsRawDataLoading] = useState(false)
 
-  // 节点类型映射是解析插件的前提；页面进入时已预热，这里只做兜底并记录就绪态
+  // 切换工作流时清掉上一条的分析错误提示
   useEffect(() => {
-    let cancelled = false
-    loadNodeTypeMap()
-      .then(() => loadLocalNodeMap())
-      .catch(() => undefined)
-      .then(() => {
-        if (!cancelled) setIsMapLoaded(true)
-      })
-    return () => {
-      cancelled = true
+    setAnalyzeError('')
+  }, [workflow?.id])
+
+  const handleAnalyze = useCallback(async () => {
+    setIsAnalyzing(true)
+    setAnalyzeError('')
+    try {
+      const result = await ensureNodeMapsForAnalysis()
+      if (result.ok) {
+        setIsMapLoaded(true)
+        setMapStale(Boolean(result.stale))
+      } else {
+        setAnalyzeError(result.error || t('workflow.detail.analyzeFailed'))
+      }
+    } finally {
+      setIsAnalyzing(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     setSelectedPluginId(null)
@@ -106,6 +123,16 @@ export function WorkflowDetailPanel({
     if (!effectiveRawData || !isMapLoaded) return null
     return getWorkflowStats(effectiveRawData)
   }, [effectiveRawData, isMapLoaded])
+
+  // 不依赖映射表的轻量统计：进入详情即可展示节点数/连线数
+  const basicStats = useMemo(() => {
+    if (!effectiveRawData) return null
+    return getWorkflowBasicStats(effectiveRawData)
+  }, [effectiveRawData])
+
+  useEffect(() => {
+    if (isMapLoaded) setMapStale(isLocalMapStale())
+  }, [isMapLoaded])
 
   const refreshPluginStatus = useCallback(() => setStatusNonce((n) => n + 1), [])
 
@@ -221,7 +248,7 @@ export function WorkflowDetailPanel({
 
         {effectiveRawData ? (
           <>
-            {stats && (
+            {stats ? (
               <div className="border-b border-border-subtle p-3">
                 <WorkflowStats
                   totalNodes={stats.totalNodes}
@@ -231,35 +258,93 @@ export function WorkflowDetailPanel({
                   virtualNodes={stats.virtualNodes}
                 />
               </div>
-            )}
-
-            <div className="border-b border-border-subtle p-3">
-              <div className="mb-2 flex items-center gap-1.5 text-[12px] font-bold text-foreground">
-                <Network className="size-3.5 text-muted-foreground" />
-                {t('workflow.detail.graph')}
-              </div>
-              <div className="h-[220px]">
-                {stats?.isApiFormat ? (
-                  <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-border-subtle px-4 text-center text-xs leading-relaxed text-muted-foreground">
-                    {t('workflow.detail.apiFormatHint')}
-                  </div>
-                ) : (
-                  <WorkflowGraph
-                    data={effectiveRawData}
-                    selectedPluginId={selectedPluginId}
-                    className="size-full"
-                  />
+            ) : basicStats && (
+              <div className="border-b border-border-subtle p-3 text-xs text-muted-foreground">
+                <div className="flex items-center justify-between">
+                  <span>{t('workflow.stats.nodes')}</span>
+                  <span className="font-mono text-foreground">{basicStats.totalNodes}</span>
+                </div>
+                <div className="mt-1 flex items-center justify-between">
+                  <span>{t('workflow.stats.links')}</span>
+                  <span className="font-mono text-foreground">{basicStats.totalLinks}</span>
+                </div>
+                {basicStats.virtualNodes > 0 && (
+                  <p className="mt-1.5 text-[10px] leading-tight">
+                    {t('workflow.stats.virtualHint', { count: basicStats.virtualNodes })}
+                  </p>
                 )}
               </div>
-            </div>
+            )}
 
-            <DependencyPanel
-              plugins={plugins}
-              selectedPluginId={selectedPluginId}
-              onPluginClick={(name) => setSelectedPluginId((prev) => (prev === name ? null : name))}
-              onRefresh={refreshPluginStatus}
-              className="min-h-[220px]"
-            />
+            {stats ? (
+              <>
+                <div className="border-b border-border-subtle p-3">
+                  <div className="mb-2 flex items-center justify-between gap-1.5 text-[12px] font-bold text-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <Network className="size-3.5 text-muted-foreground" />
+                      {t('workflow.detail.graph')}
+                    </span>
+                    {mapStale && (
+                      <button
+                        type="button"
+                        onClick={handleAnalyze}
+                        disabled={isAnalyzing}
+                        className="text-[11px] font-normal text-primary hover:underline disabled:opacity-50"
+                      >
+                        {t('workflow.detail.rescan')}
+                      </button>
+                    )}
+                  </div>
+                  <div className="h-[220px]">
+                    {stats.isApiFormat ? (
+                      <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-border-subtle px-4 text-center text-xs leading-relaxed text-muted-foreground">
+                        {t('workflow.detail.apiFormatHint')}
+                      </div>
+                    ) : (
+                      <WorkflowGraph
+                        data={effectiveRawData}
+                        selectedPluginId={selectedPluginId}
+                        className="size-full"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <DependencyPanel
+                  plugins={plugins}
+                  selectedPluginId={selectedPluginId}
+                  onPluginClick={(name) => setSelectedPluginId((prev) => (prev === name ? null : name))}
+                  onRefresh={refreshPluginStatus}
+                  className="min-h-[220px]"
+                />
+              </>
+            ) : (
+              <div className="border-b border-border-subtle p-4" data-testid="workflow-analysis-gate">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-bold text-foreground">
+                  <Network className="size-3.5 text-muted-foreground" />
+                  {t('workflow.detail.graph')}
+                </div>
+                <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+                  {t('workflow.detail.analyzeHint')}
+                </p>
+                {analyzeError && (
+                  <p className="mb-2 text-xs text-danger">{analyzeError}</p>
+                )}
+                <Button
+                  size="sm"
+                  onClick={handleAnalyze}
+                  disabled={isAnalyzing}
+                  className="gap-1.5"
+                >
+                  {isAnalyzing ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Network className="size-3.5" />
+                  )}
+                  {isAnalyzing ? t('workflow.detail.analyzing') : t('workflow.detail.analyzeNodes')}
+                </Button>
+              </div>
+            )}
           </>
         ) : isRawDataLoading ? (
           <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">

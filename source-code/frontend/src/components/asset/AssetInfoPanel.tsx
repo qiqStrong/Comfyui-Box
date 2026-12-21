@@ -2,9 +2,9 @@
  * 资产信息面板
  */
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Pencil, Check, X, XCircle, Calendar, HardDrive, Image, FileVideo, Star, Pin, Trash2, FolderTree, FileText, FolderOpen } from 'lucide-react'
+import { Pencil, Check, X, XCircle, Calendar, HardDrive, Image, ImageOff, FileVideo, Star, Pin, Trash2, FolderTree, FileText, FolderOpen } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
@@ -67,6 +67,11 @@ export function AssetInfoPanel({ asset, onClose, onUpdate, pinned, onTogglePin, 
   const [newTagInput, setNewTagInput] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [previewFailed, setPreviewFailed] = useState(false)
+
+  useEffect(() => {
+    setPreviewFailed(false)
+  }, [asset?.id])
 
   const handleEnterEditMode = useCallback(() => {
     if (asset) {
@@ -183,11 +188,19 @@ export function AssetInfoPanel({ asset, onClose, onUpdate, pinned, onTogglePin, 
       <div className={embedded ? "p-4" : "flex-1 overflow-y-auto p-4"}>
         {!embedded && (
           <div className="mb-4 aspect-video overflow-hidden rounded-lg bg-surface-active">
-            <img
-              src={asset.thumbnail}
-              alt={asset.filename}
-              className="size-full object-contain"
-            />
+            {previewFailed ? (
+              <div className="flex size-full items-center justify-center text-muted-foreground" data-testid="info-preview-fallback">
+                {asset.type === 'video' ? <FileVideo className="size-8 opacity-40" /> : <ImageOff className="size-8 opacity-40" />}
+              </div>
+            ) : (
+              <img
+                src={asset.thumbnail}
+                alt={asset.filename}
+                decoding="async"
+                onError={() => setPreviewFailed(true)}
+                className="size-full object-contain"
+              />
+            )}
           </div>
         )}
 

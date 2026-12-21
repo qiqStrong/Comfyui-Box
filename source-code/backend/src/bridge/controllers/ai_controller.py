@@ -243,6 +243,16 @@ class AIController:
             }
         """
         try:
+            # 未显式传入系统提示词（None）时，按“话题激活 → 显式无 → 默认预设”解析，
+            # 保证自动 AI / 日志分析等不经过前端选择器的链路也能带上默认提示词。
+            # 注意：空字符串 "" 表示用户显式选择了“无”，不套用默认预设。
+            if system_prompt is None:
+                system_prompt = self.system_prompt_service.get_effective_preset_content(topic_id)
+                logger.info(
+                    f"[AI Controller] 未显式传入系统提示词，按话题/默认预设解析: "
+                    f"{'已解析默认提示词' if system_prompt else '无可用提示词'}"
+                )
+
             # 强制输出日志到控制台
             logger.info(f"[AI Controller] 发送消息到话题 {topic_id}, 使用配置 {config_id}, 深度思考={deep_thinking}, 联网搜索={web_search_enabled}, 系统提示词={'已设置' if system_prompt else '无'}, 文件数量={len(files) if files else 0}")
             
@@ -2233,7 +2243,8 @@ class AIController:
             presets = self.system_prompt_service.get_all_presets()
             return {
                 "success": True,
-                "presets": presets
+                "presets": presets,
+                "default_preset_id": self.system_prompt_service.get_default_preset_id()
             }
         except Exception as e:
             logger.error(f"获取系统提示词预设失败: {e}", exc_info=True)
@@ -2398,28 +2409,66 @@ class AIController:
     
     def ai_get_active_system_prompt(self, topic_id: str) -> Dict[str, Any]:
         """
-        获取对话的激活系统提示词预设
-        
+        获取对话显式设置的激活系统提示词预设
+
         Args:
             topic_id: 对话ID
             
         Returns:
             {
                 "success": bool,
-                "preset_id": str | None,
+                "preset_id": str | None,       # 显式记录值，None 且 has_record=False 表示未设置
+                "has_record": bool,            # 是否有显式记录（区分“未设置”与“显式选无”）
+                "default_preset_id": str | None,
                 "error_message": str  # 仅在失败时
             }
         """
         try:
             logger.info(f"获取对话 {topic_id} 的激活系统提示词")
             preset_id = self.system_prompt_service.get_active_preset(topic_id)
+            has_record = self.system_prompt_service.has_active_record(topic_id)
             
             return {
                 "success": True,
-                "preset_id": preset_id
+                "preset_id": preset_id,
+                "has_record": has_record,
+                "default_preset_id": self.system_prompt_service.get_default_preset_id()
             }
         except Exception as e:
             logger.error(f"获取激活系统提示词失败: {e}", exc_info=True)
+            return {
+                "success": False,
+                "error_message": str(e)
+            }
+
+    def ai_set_default_system_prompt(self, preset_id: str) -> Dict[str, Any]:
+        """
+        设置全局默认系统提示词预设
+        
+        Args:
+            preset_id: 预设ID
+            
+        Returns:
+            {
+                "success": bool,
+                "default_preset_id": str | None,
+                "error_message": str  # 仅在失败时
+            }
+        """
+        try:
+            logger.info(f"设置默认系统提示词预设: {preset_id}")
+            success = self.system_prompt_service.set_default_preset(preset_id)
+            if success:
+                return {
+                    "success": True,
+                    "default_preset_id": self.system_prompt_service.get_default_preset_id()
+                }
+            return {
+                "success": False,
+                "error_message": "设置失败，预设不存在"
+            }
+        except Exception as e:
+            logger.error(f"设置默认系统提示词预设失败: {e}", exc_info=True)
             return {
                 "success": False,
                 "error_message": str(e)

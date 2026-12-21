@@ -65,6 +65,7 @@ export default defineConfig([
           'meta-val',
           'modal-overlay',
           'modal-container',
+          'app-drag-region',
           'pywebview-drag-region',
           'pywebview-no-drag',
           'resize-handle',

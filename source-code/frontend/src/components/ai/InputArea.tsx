@@ -37,7 +37,7 @@ export const InputArea: React.FC = () => {
   const { getActiveConfig, defaultConfigId } = useModelSelectorStore()
   const { configs } = useAPIConfigStore()
   const { getWebSearchEnabled, setWebSearchEnabled } = useSearchStore()
-  const { getActivePresetContent } = useSystemPromptStore()
+  const { getSystemPromptContent } = useSystemPromptStore()
   const { files, removeFile, clearFiles, addFile, setUploading, setProgress, setError } = useFileStore()
   
   const [input, setInput] = useState('')
@@ -265,8 +265,10 @@ export const InputArea: React.FC = () => {
     const content = input.trim()
     const messageFiles = [...files]  // 复制文件列表
     
-    // 获取当前对话的系统提示词（如果有）
-    const systemPrompt = currentTopicId ? getActivePresetContent(currentTopicId) : null
+    // 获取当前对话实际生效的系统提示词（未显式设置时使用默认预设）
+    const resolvedSystemPrompt = getSystemPromptContent(currentTopicId)
+    // 显式“无”传空字符串，避免后端把 null 当作“未指定”回退到默认预设
+    const systemPrompt = resolvedSystemPrompt ?? ''
     
     // 获取当前话题的联网搜索状态
     const webSearchEnabled = currentTopicId ? getWebSearchEnabled(currentTopicId) : false

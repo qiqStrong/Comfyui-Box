@@ -29,6 +29,7 @@ beforeEach(() => {
   act(() => {
     result.current.presets = []
     result.current.activePresets = new Map()
+    result.current.defaultPresetId = null
     result.current.isLoading = false
     result.current.error = null
   })
@@ -507,8 +508,9 @@ describe('useSystemPromptStore', () => {
         await result.current.deletePreset('preset_1')
       })
       
-      expect(result.current.activePresets.get('topic_1')).toBeNull()
-      expect(result.current.activePresets.get('topic_2')).toBeNull()
+      // 删除预设后移除记录（回退默认预设），而非写死为显式“无”
+      expect(result.current.activePresets.has('topic_1')).toBe(false)
+      expect(result.current.activePresets.has('topic_2')).toBe(false)
       expect(result.current.activePresets.get('topic_3')).toBe('preset_2')
     })
     
@@ -530,6 +532,101 @@ describe('useSystemPromptStore', () => {
     })
   })
   
+  describe('default preset - 默认预设', () => {
+    const presets: SystemPromptPreset[] = [
+      {
+        id: 'preset_default',
+        name: 'ComfyUI专家',
+        content: '默认提示词内容',
+        created_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-01T00:00:00Z'
+      },
+      {
+        id: 'preset_other',
+        name: '代码助手',
+        content: '代码提示词内容',
+        created_at: '2024-01-02T00:00:00Z',
+        updated_at: '2024-01-02T00:00:00Z'
+      }
+    ]
+
+    it('loadPresets 应保存后端返回的 default_preset_id', async () => {
+      mockAPI.ai_get_system_prompts.mockResolvedValue({
+        success: true,
+        presets,
+        default_preset_id: 'preset_default'
+      })
+
+      const { result } = renderHook(() => useSystemPromptStore())
+      await act(async () => {
+        await result.current.loadPresets()
+      })
+
+      expect(result.current.defaultPresetId).toBe('preset_default')
+    })
+
+    it('话题无显式记录时生效默认预设，显式“无”时不使用提示词', async () => {
+      mockAPI.ai_get_system_prompts.mockResolvedValue({
+        success: true,
+        presets,
+        default_preset_id: 'preset_default'
+      })
+      mockAPI.ai_get_active_system_prompt.mockResolvedValue({
+        success: true,
+        has_record: false,
+        preset_id: null,
+        default_preset_id: 'preset_default'
+      })
+
+      const { result } = renderHook(() => useSystemPromptStore())
+      await act(async () => {
+        await result.current.loadPresets()
+      })
+
+      // 无记录 → 使用默认预设
+      expect(result.current.getActivePreset('topic-new')).toBe('preset_default')
+      expect(result.current.getActivePresetContent('topic-new')).toBe('默认提示词内容')
+      expect(result.current.getSystemPromptContent(null)).toBe('默认提示词内容')
+
+      // 显式“无” → 不返回内容
+      act(() => {
+        const m = new Map(result.current.activePresets)
+        m.set('topic-none', null)
+        result.current.activePresets = m
+      })
+      expect(result.current.getActivePreset('topic-none')).toBeNull()
+      expect(result.current.getActivePresetContent('topic-none')).toBeNull()
+      expect(result.current.getSystemPromptContent('topic-none')).toBeNull()
+    })
+
+    it('setDefaultPreset 应调用后端并更新本地状态', async () => {
+      mockAPI.ai_get_system_prompts.mockResolvedValue({
+        success: true,
+        presets,
+        default_preset_id: 'preset_default'
+      })
+      mockAPI.ai_set_default_system_prompt = vi.fn().mockResolvedValue({
+        success: true,
+        default_preset_id: 'preset_other'
+      })
+
+      const { result } = renderHook(() => useSystemPromptStore())
+      await act(async () => {
+        await result.current.loadPresets()
+      })
+
+      let ok = false
+      await act(async () => {
+        ok = await result.current.setDefaultPreset('preset_other')
+      })
+
+      expect(ok).toBe(true)
+      expect(result.current.defaultPresetId).toBe('preset_other')
+      expect(result.current.getDefaultPreset()?.name).toBe('代码助手')
+      expect(result.current.getSystemPromptContent('topic-new')).toBe('代码提示词内容')
+    })
+  })
+
   describe('setActivePreset - 验证需求 2.3, 2.4, 2.6, 8.4, 8.5', () => {
     it('应该能够设置对话的激活预设', async () => {
       const existingPresets: SystemPromptPreset[] = [
@@ -616,7 +713,7 @@ describe('useSystemPromptStore', () => {
       expect(presetId2).toBeNull()
     })
     
-    it('缓存未命中时应该返回 null', () => {
+    it('缓存未命中且无默认预设时应该返回 null', () => {
       // Mock ai_get_active_system_prompt
       mockAPI.ai_get_active_system_prompt = vi.fn().mockResolvedValue({
         success: true,

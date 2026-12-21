@@ -31,7 +31,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Trash2, Github, Loader2, Pencil, ArrowDownCircle } from 'lucide-react';
+import { Trash2, Github, Loader2, Pencil, ArrowDownCircle, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
 import { DependencyBadge } from './DependencyBadge';
@@ -40,6 +40,7 @@ import { UpdateCard } from './UpdateCard';
 import { BranchSelector } from './BranchSelector';
 import { GitErrorPopover } from './GitErrorPopover';
 import { PluginUpdateProgressDialog } from './PluginUpdateProgressDialog';
+import { PluginReadmeDialog } from './PluginReadmeDialog';
 import { useToast } from '@/hooks/useToast';
 import { cn } from '@/lib/utils';
 
@@ -73,6 +74,7 @@ export const PluginRow: React.FC<PluginRowProps> = ({ plugin, onRefresh, onUpdat
   const [showUpdateProgress, setShowUpdateProgress] = useState(false);
   const [updateProgressPluginName, setUpdateProgressPluginName] = useState('');
   const [showBranches, setShowBranches] = useState(false);
+  const [showReadme, setShowReadme] = useState(false);
   const [showUninstallDialog, setShowUninstallDialog] = useState(false);
   const [uninstalling, setUninstalling] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -344,7 +346,7 @@ export const PluginRow: React.FC<PluginRowProps> = ({ plugin, onRefresh, onUpdat
     <>
       <div
         className={cn(
-          "grid grid-cols-[60px_1fr_80px_120px_110px_150px_220px] gap-4 px-6 py-3.5 items-center",
+          "grid grid-cols-[60px_1fr_80px_120px_110px_150px_252px] gap-4 px-6 py-3.5 items-center",
           "border-b border-border",
           "transition-colors hover:bg-muted/50",
           plugin.has_update && "bg-gradient-to-r from-primary/10 to-transparent border-l-4 border-l-primary pl-5",
@@ -360,33 +362,56 @@ export const PluginRow: React.FC<PluginRowProps> = ({ plugin, onRefresh, onUpdat
           />
         </div>
         
-        {/* 插件名 */}
+        {/* 插件名 + 分类徽章 + 简介 */}
         <div
-          className="flex min-w-0 items-center justify-start gap-2 font-semibold text-content-primary"
+          className="flex min-w-0 flex-col justify-center gap-1 font-semibold text-content-primary"
           onMouseEnter={note ? handlePluginNameMouseEnter : undefined}
           onMouseLeave={note ? handlePluginNameMouseLeave : undefined}
         >
-          <Button
-            onClick={handleOpenNoteDialog}
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "size-6 shrink-0 p-0",
-              note
-                ? "text-primary hover:bg-primary/10"
-                : "text-content-muted hover:bg-muted hover:text-content-primary"
-            )}
-            title={t('plugin.row.editNote')}
-          >
-            <Pencil className="size-3.5" />
-          </Button>
-          <Button
-            onClick={handleOpenFolder}
-            variant="link"
-            className="h-auto w-full justify-start truncate p-0 text-left text-content-primary hover:text-primary"
-          >
-            {actualPluginName}
-          </Button>
+          <div className="flex min-w-0 items-center justify-start gap-2">
+            <Button
+              onClick={handleOpenNoteDialog}
+              variant="ghost"
+              size="icon"
+              className={cn(
+                "size-6 shrink-0 p-0",
+                note
+                  ? "text-primary hover:bg-primary/10"
+                  : "text-content-muted hover:bg-muted hover:text-content-primary"
+              )}
+              title={t('plugin.row.editNote')}
+            >
+              <Pencil className="size-3.5" />
+            </Button>
+            <Button
+              onClick={handleOpenFolder}
+              variant="link"
+              className="h-auto w-full justify-start truncate p-0 text-left text-content-primary hover:text-primary"
+            >
+              {actualPluginName}
+            </Button>
+          </div>
+          {(plugin.category_name || plugin.summary) && (
+            <div className="flex min-w-0 items-center gap-1.5 pl-8 text-xs font-normal">
+              {plugin.category_name && (
+                <span
+                  className={cn(
+                    "shrink-0 rounded border px-1.5 py-px text-[11px] leading-4",
+                    plugin.category && plugin.category !== 'uncategorized'
+                      ? "border-primary/25 bg-primary/10 text-primary"
+                      : "border-border bg-muted text-content-muted"
+                  )}
+                >
+                  {plugin.category_name}
+                </span>
+              )}
+              {plugin.summary && (
+                <span className="min-w-0 truncate text-content-muted" title={plugin.summary}>
+                  {plugin.summary}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 分支 */}
@@ -539,6 +564,18 @@ export const PluginRow: React.FC<PluginRowProps> = ({ plugin, onRefresh, onUpdat
           <div className="mx-0.5 h-3.5 w-px bg-border" />
 
           <Button
+            onClick={() => setShowReadme(true)}
+            disabled={plugin.has_readme === false}
+            variant="ghost"
+            size="icon"
+            className="size-7 text-content-muted hover:bg-muted hover:text-content-primary disabled:opacity-40"
+            title={plugin.has_readme === false ? t('plugin.readme.noReadme') : t('plugin.readme.view')}
+            aria-label={t('plugin.readme.view')}
+          >
+            <BookOpen className="size-4" />
+          </Button>
+
+          <Button
             onClick={handleUninstallClick}
             disabled={uninstalling}
             variant="ghost"
@@ -633,6 +670,15 @@ export const PluginRow: React.FC<PluginRowProps> = ({ plugin, onRefresh, onUpdat
           onUpdateComplete={handleUpdateComplete}
           onStartUpdate={handleStartUpdate}
           onStartSwitch={handleStartSwitch}
+        />
+      )}
+
+      {/* README 阅读弹框 */}
+      {showReadme && (
+        <PluginReadmeDialog
+          pluginName={plugin.name}
+          open={showReadme}
+          onOpenChange={setShowReadme}
         />
       )}
 

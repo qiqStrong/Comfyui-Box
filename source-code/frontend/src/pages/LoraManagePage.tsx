@@ -20,6 +20,11 @@ import { bridgeService, type LoraModel } from '@/services/bridge'
 import { cn } from '@/lib/utils'
 import { ScopeBadge } from '@/components/common/ScopeBadge'
 
+// 会话内模型列表缓存：二次进入先渲染缓存，再后台静默刷新（stale-while-revalidate）
+let loraModelsCache: LoraModel[] | null = null
+const LORA_RENDER_BATCH = 60
+const LORA_SCROLL_RADIUS = 4
+
 export default function LoraManagePage() {
   const { t } = useTranslation()
   const [models, setModels] = useState<LoraModel[]>([])
@@ -157,14 +162,34 @@ export default function LoraManagePage() {
   }, [models])
 
   useEffect(() => {
-    loadModels()
+    if (loraModelsCache) {
+      // 命中缓存：立即展示，后台静默刷新
+      setModels(loraModelsCache)
+      setLoading(false)
+      bridgeService.loraGetModels()
+        .then((result) => {
+          if (result.success && result.models) {
+            loraModelsCache = result.models
+            setModels(result.models)
+          }
+        })
+        .catch(() => undefined)
+    } else {
+      loadModels()
+    }
   }, [])
+
+  // 模型列表变化后同步缓存，返回本页时直接命中
+  useEffect(() => {
+    if (!loading) loraModelsCache = models
+  }, [models, loading])
 
   const loadModels = async () => {
     setLoading(true)
     try {
       const result = await bridgeService.loraGetModels()
       if (result.success && result.models) {
+        loraModelsCache = result.models
         setModels(result.models)
       }
     } catch (error) {
@@ -684,6 +709,7 @@ export default function LoraManagePage() {
           sidebarRefreshKey={sidebarRefreshKey}
           loading={loading}
           filteredModels={filteredModels}
+          filterSignature={`${selectedFolder ?? ''}|${searchQuery}|${selectedFilters.join(',')}|${sortOrder}`}
           minimalList={minimalList}
           minimalListContainerRef={minimalListContainerRef}
           minimalListContainerStyle={minimalListContainerStyle}
@@ -752,6 +778,7 @@ interface LoraManageMainProps {
   sidebarRefreshKey: number
   loading: boolean
   filteredModels: LoraModel[]
+  filterSignature: string
   minimalList: boolean
   minimalListContainerRef: React.RefObject<HTMLDivElement | null>
   minimalListContainerStyle: React.CSSProperties
@@ -782,6 +809,7 @@ function LoraManageMain({
   sidebarRefreshKey,
   loading,
   filteredModels,
+  filterSignature,
   minimalList,
   minimalListContainerRef,
   minimalListContainerStyle,
@@ -808,6 +836,37 @@ function LoraManageMain({
   const { dropTargetFolderId, setDropTargetFolderId, startDrag, updatePosition, endDrag, isDragging } = useLoraDragContext()
   
   const forceCollapsed = isDragging || isSelecting
+
+  // 分片渲染：先挂载首批卡片，滚动到底部附近再追加，避免一次创建数百个卡片与图片请求
+  const [visibleCount, setVisibleCount] = useState(LORA_RENDER_BATCH)
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const hasMoreModels = visibleCount < filteredModels.length
+
+  useEffect(() => {
+    setVisibleCount(LORA_RENDER_BATCH)
+  }, [filterSignature])
+
+  useEffect(() => {
+    if (!hasMoreModels) return
+    const el = sentinelRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      // 测试或极简浏览器环境：直接展示全部
+      setVisibleCount(filteredModels.length)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => prev + LORA_RENDER_BATCH)
+        }
+      },
+      { rootMargin: `${LORA_SCROLL_RADIUS * 100}px 0px` }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasMoreModels, filteredModels.length])
+
+  const renderedModels = filteredModels.slice(0, visibleCount)
 
   const handleDragStart = useCallback((modelId: string, clientX: number, clientY: number) => {
     startDrag(modelId, selectedModelIds, clientX, clientY)
@@ -867,7 +926,7 @@ function LoraManageMain({
           ) : minimalList ? (
             <div ref={minimalListContainerRef} className="flex w-full justify-center">
               <div style={minimalListContainerStyle}>
-                {filteredModels.map((model) => (
+                {renderedModels.map((model) => (
                   <LoraCard
                     key={model.id}
                     ref={(el) => {
@@ -925,7 +984,7 @@ function LoraManageMain({
             </div>
           ) : (
             <div className="grid items-start gap-5" style={gridColumnsStyle}>
-              {filteredModels.map((model) => (
+              {renderedModels.map((model) => (
                 <LoraCard
                   key={model.id}
                   ref={(el) => {
@@ -977,6 +1036,12 @@ function LoraManageMain({
                   forceCollapsed={forceCollapsed}
                 />
               ))}
+            </div>
+          )}
+          {hasMoreModels && (
+            <div ref={sentinelRef} className="flex items-center justify-center py-4 text-xs text-muted-foreground">
+              <Loader2 className="mr-2 size-4 animate-spin" />
+              {t('lora.loadingMore', { shown: renderedModels.length, total: filteredModels.length })}
             </div>
           )}
           {minimalList && (

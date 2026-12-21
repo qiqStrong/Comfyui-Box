@@ -26,7 +26,6 @@ import { useWorkflowStore } from '@/stores/useWorkflowStore'
 import { useEnvStore } from '@/stores/useEnvStore'
 import { workflowApi } from '@/api/workflow'
 import { toast } from '@/utils/toast'
-import { loadNodeTypeMap, loadLocalNodeMap } from '@/utils/workflowParser'
 import { EnvRequiredGuide } from '@/components/common/EnvRequiredGuide'
 import type { Workflow, WorkflowInfoUpdate } from '@/types/workflow'
 import type { WorkflowGridRef } from '@/components/workflow/WorkflowGrid'
@@ -85,11 +84,9 @@ function WorkflowManagePageInner() {
 
   useEffect(() => {
     if (currentEnvId) {
+      // 首屏只拉工作流列表与目录；节点映射/插件归属在用户主动分析时再按需准备，
+      // 避免进页面就触发本地节点全量扫描阻塞界面。
       refreshWorkflows()
-      // 预加载节点映射表（强制检查是否需要重新扫描）
-      loadNodeTypeMap().then(() => {
-        loadLocalNodeMap(true).catch(() => {})
-      }).catch(() => {})
     }
   }, [currentEnvId, refreshWorkflows])
 

@@ -154,9 +154,6 @@ class Api:
         
         # 初始化工作流控制器
         self._workflow_controller.initialize()
-        
-        # 启动窗口移动监听器（用于拖动还原）
-        self._start_window_move_listener()
     
     def _get_window_hwnd(self) -> int:
         """取主窗口真实的 Win32 句柄，失败返回 0。
@@ -1102,6 +1099,121 @@ class Api:
         except Exception as e:
             logger.error(f"[拖动异常] 通知前端失败: {e}")
     
+    def _native_window_ui_dispatch(self):
+        """返回把回调封送到 UI 线程的执行器；拿不到原生窗口时返回 None。"""
+        native_form = getattr(self._window, "native", None)
+        if native_form is None:
+            return None
+        from System import Func, Type
+
+        def _dispatch(callback):
+            native_form.Invoke(Func[Type](callback))
+
+        return _dispatch
+
+    def beginWindowDrag(self):
+        """开始系统原生窗口拖动（前端标题栏 mousedown 触发）。
+
+        不走 pywebview 的 .pywebview-drag-region：那套实现每个 mousemove 都要
+        经 WebView2 WebMessage 回调 Python 再 SetWindowPos，拖动卡顿，松开鼠标
+        后积压的消息还会让窗口继续漂移。这里改发 WM_NCLBUTTONDOWN(HTCAPTION)，
+        由 Windows 接管拖动循环，全程不再经过 JS 桥。
+        """
+        if not self._window:
+            return {"success": False, "message": "窗口对象不存在"}
+
+        if self._is_fullscreen:
+            return {"success": False, "message": "全屏状态下不支持拖动"}
+
+        try:
+            from backend.src.utils.window_bounds import (
+                HTCAPTION,
+                enter_native_window_loop,
+                is_window_zoomed,
+                restore_window_for_drag,
+            )
+
+            hwnd = self._get_window_hwnd()
+            if not hwnd:
+                return {"success": False, "message": "无法获取窗口句柄"}
+
+            if self._is_maximized or is_window_zoomed(hwnd):
+                width, height = self._get_settings_window_size()
+                restored = restore_window_for_drag(hwnd, width, height)
+                if restored is None:
+                    return {"success": False, "message": "无法还原最大化窗口"}
+                self._is_maximized = False
+                self._window_state = None
+                logger.debug(f"[窗口拖动] 最大化窗口已还原: {restored}")
+
+            enter_native_window_loop(
+                hwnd, HTCAPTION, ui_dispatch=self._native_window_ui_dispatch()
+            )
+            return {"success": True}
+        except Exception as e:
+            logger.error(f"[窗口拖动] 启动原生拖动失败: {e}", exc_info=True)
+            return {"success": False, "message": str(e)}
+
+    def beginWindowResize(self, corner: str):
+        """开始系统原生窗口缩放（前端四角手柄 mousedown 触发）。
+
+        缩放结束后由 _persist_window_size_after_resize 把窗口尺寸写回设置，
+        前端不再逐帧调用桥接接口。
+        """
+        if not self._window:
+            return {"success": False, "message": "窗口对象不存在"}
+
+        try:
+            from backend.src.utils.window_bounds import (
+                WINDOW_RESIZE_HIT_TESTS,
+                enter_native_window_loop,
+                is_window_zoomed,
+            )
+
+            hit_test = WINDOW_RESIZE_HIT_TESTS.get(corner)
+            if hit_test is None:
+                return {"success": False, "message": f"未知的缩放手柄: {corner}"}
+
+            hwnd = self._get_window_hwnd()
+            if not hwnd:
+                return {"success": False, "message": "无法获取窗口句柄"}
+
+            if self._is_maximized or is_window_zoomed(hwnd):
+                return {"success": False, "message": "最大化状态下不支持缩放"}
+
+            enter_native_window_loop(
+                hwnd,
+                hit_test,
+                on_finished=lambda: self._persist_window_size_after_resize(hwnd),
+                ui_dispatch=self._native_window_ui_dispatch(),
+            )
+            return {"success": True}
+        except Exception as e:
+            logger.error(f"[窗口缩放] 启动原生缩放失败: {e}", exc_info=True)
+            return {"success": False, "message": str(e)}
+
+    def _persist_window_size_after_resize(self, hwnd: int):
+        """原生缩放结束后把窗口尺寸（逻辑像素）写回设置。"""
+        try:
+            from backend.src.utils.window_bounds import get_window_rect
+
+            rect = get_window_rect(hwnd)
+            if not rect:
+                logger.warning("[窗口缩放] 无法获取缩放后的窗口矩形")
+                return
+            left, top, right, bottom = rect
+            logical_width = round((right - left) / self._dpi_scale)
+            logical_height = round((bottom - top) / self._dpi_scale)
+            result = self._settings_manager.update_settings(
+                {"appearance": {"windowSize": f"{logical_width}x{logical_height}"}}
+            )
+            if not result.get("success"):
+                logger.warning(f"[窗口缩放] 保存窗口尺寸失败: {result.get('message')}")
+                return
+            logger.info(f"[窗口缩放] 窗口尺寸已保存: {logical_width}x{logical_height}")
+        except Exception as e:
+            logger.warning(f"[窗口缩放] 保存窗口尺寸异常: {e}")
+
     def forceReleaseMouse(self):
         """强制释放鼠标（供前端 ESC 键调用）"""
         try:
@@ -4909,6 +5021,14 @@ class Api:
         """卸载插件"""
         return self._plugin_controller.uninstall_plugin(plugin_name)
 
+    def get_plugin_readme(self, plugin_name: str, language: str = "zh"):
+        """读取插件 README 内容（Markdown 文本）"""
+        return self._plugin_controller.get_plugin_readme(plugin_name, language)
+
+    def get_plugin_categories(self):
+        """获取插件分类定义列表"""
+        return self._plugin_controller.get_plugin_categories()
+
     def open_plugin_folder(self, plugin_name: str):
         """打开插件文件夹"""
         return self._plugin_controller.open_plugin_folder(plugin_name)
@@ -5610,10 +5730,28 @@ class Api:
             dict: {
                 "success": bool,
                 "preset_id": str | None,
+                "has_record": bool,
+                "default_preset_id": str | None,
                 "error_message": str
             }
         """
         return self._ai_controller.ai_get_active_system_prompt(topic_id)
+
+    def ai_set_default_system_prompt(self, preset_id: str):
+        """
+        设置全局默认系统提示词预设
+        
+        Args:
+            preset_id: 预设ID
+            
+        Returns:
+            dict: {
+                "success": bool,
+                "default_preset_id": str | None,
+                "error_message": str
+            }
+        """
+        return self._ai_controller.ai_set_default_system_prompt(preset_id)
     
     def ai_process_file(self, file_data: str, file_name: str, file_type: str, file_size: int):
         """

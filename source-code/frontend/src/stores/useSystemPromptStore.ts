@@ -48,7 +48,8 @@ export interface SystemPromptPresetInput {
 interface SystemPromptStore {
   // 状态
   presets: SystemPromptPreset[]                    // 预设列表
-  activePresets: Map<string, string | null>        // topicId -> presetId 映射（null表示"无"）
+  activePresets: Map<string, string | null>        // topicId -> 显式 presetId 映射（null表示显式"无"）
+  defaultPresetId: string | null                   // 全局默认预设 ID（话题未显式设置时使用）
   isLoading: boolean                               // 是否正在加载
   error: string | null                             // 错误信息
   
@@ -58,13 +59,21 @@ interface SystemPromptStore {
   updatePreset: (presetId: string, data: SystemPromptPresetInput) => Promise<boolean>
   deletePreset: (presetId: string) => Promise<boolean>
   setActivePreset: (topicId: string, presetId: string | null) => Promise<boolean>
+  setDefaultPreset: (presetId: string) => Promise<boolean>
   getActivePreset: (topicId: string) => string | null
   getActivePresetContent: (topicId: string) => string | null
+  getDefaultPreset: () => SystemPromptPreset | null
+  getSystemPromptContent: (topicId: string | null) => string | null
   initializeDefaultPreset: () => Promise<void>
   
   // 辅助方法
   clearError: () => void
 }
+
+/**
+ * 已发起过后端查询的话题（避免重复请求）
+ */
+const pendingTopicFetches = new Set<string>()
 
 /**
  * 检查是否在开发环境
@@ -102,6 +111,7 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
   // 初始状态
   presets: [],
   activePresets: new Map(),
+  defaultPresetId: null,
   isLoading: false,
   error: null,
   
@@ -127,6 +137,7 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
         
         set({
           presets: mockPresets,
+          defaultPresetId: mockPresets[0]?.id ?? null,
           isLoading: false
         })
         
@@ -158,6 +169,7 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
       
       set({
         presets,
+        defaultPresetId: (response.default_preset_id as string | null | undefined) ?? null,
         isLoading: false
       })
       
@@ -228,6 +240,8 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
         
         set({
           presets: [...state.presets, newPreset],
+          // 第一个预设自动成为默认预设
+          defaultPresetId: state.presets.length === 0 ? newPreset.id : state.defaultPresetId,
           isLoading: false
         })
         
@@ -264,6 +278,8 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
       // 更新本地状态
       set({
         presets: [...state.presets, newPreset],
+        // 第一个预设自动成为默认预设（后端 create_preset 同步保证）
+        defaultPresetId: state.presets.length === 0 ? newPreset.id : state.defaultPresetId,
         isLoading: false
       })
       
@@ -414,17 +430,22 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
         
         // 删除预设
         const newPresets = state.presets.filter(p => p.id !== presetId)
+        // 删除的是默认预设时，自动把默认切到剩余预设（优先 ComfyUI专家，其次第一个）
+        const nextDefaultPresetId = state.defaultPresetId === presetId
+          ? (newPresets.find(p => p.name === 'ComfyUI专家')?.id ?? newPresets[0]?.id ?? null)
+          : state.defaultPresetId
         
         // 清除所有使用该预设的对话的激活预设
         const newActivePresets = new Map(state.activePresets)
         for (const [topicId, activePresetId] of newActivePresets.entries()) {
           if (activePresetId === presetId) {
-            newActivePresets.set(topicId, null)  // 设置为"无"
+            newActivePresets.delete(topicId)  // 移除记录，回退到默认预设
           }
         }
         
         set({
           presets: newPresets,
+          defaultPresetId: nextDefaultPresetId,
           activePresets: newActivePresets,
           isLoading: false
         })
@@ -454,7 +475,7 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
       const newActivePresets = new Map(state.activePresets)
       for (const [topicId, activePresetId] of newActivePresets.entries()) {
         if (activePresetId === presetId) {
-          newActivePresets.set(topicId, null)
+          newActivePresets.delete(topicId)  // 移除记录，回退到默认预设
         }
       }
       set({ activePresets: newActivePresets })
@@ -557,42 +578,87 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
   },
   
   /**
-   * 获取对话的激活预设ID
-   * 验证需求：2.1, 2.2, 8.6
-   * 
+   * 设置全局默认预设（话题未显式设置系统提示词时使用）
+   *
+   * @param presetId 预设 ID
+   * @returns Promise<boolean> 是否设置成功
+   */
+  setDefaultPreset: async (presetId) => {
+    try {
+      const state = get()
+      const presetExists = state.presets.some(p => p.id === presetId)
+      if (!presetExists) {
+        set({ error: '预设不存在' })
+        return false
+      }
+
+      if (isDevelopment()) {
+        await new Promise(resolve => setTimeout(resolve, 100))
+        set({ defaultPresetId: presetId, error: null })
+        return true
+      }
+
+      const response = await window.pywebview.api.ai_set_default_system_prompt(presetId)
+      if (!response.success) {
+        set({ error: response.error_message || '设置默认预设失败' })
+        return false
+      }
+
+      set({
+        defaultPresetId: response.default_preset_id ?? presetId,
+        error: null
+      })
+      return true
+    } catch (error) {
+      console.error('[useSystemPromptStore] 设置默认预设异常:', error)
+      set({ error: `设置默认预设异常: ${error}` })
+      return false
+    }
+  },
+
+  /**
+   * 获取对话生效的预设ID
+   *
+   * 语义：
+   * - 有条目（含 null）→ 使用显式值（null 表示用户显式选择"无"）
+   * - 无记录 → 使用全局默认预设
+   *
    * @param topicId 对话 ID
-   * @returns string | null 预设ID，null表示"无"
+   * @returns string | null 生效的预设ID，null表示"无"
    */
   getActivePreset: (topicId) => {
     const state = get()
     
-    // 先从缓存中获取
+    // 显式记录优先
     if (state.activePresets.has(topicId)) {
       const presetId = state.activePresets.get(topicId)
       console.log('[useSystemPromptStore] 从缓存获取激活预设:', topicId, '->', presetId || '无')
       return presetId || null
     }
     
-    // 缓存未命中，异步加载（仅在生产环境且API可用时）
-    if (!isDevelopment() && window.pywebview?.api?.ai_get_active_system_prompt) {
+    // 无记录：异步确认后端是否有显式记录（仅一次），同时先用默认预设兜底
+    if (!isDevelopment() && window.pywebview?.api?.ai_get_active_system_prompt && !pendingTopicFetches.has(topicId)) {
+      pendingTopicFetches.add(topicId)
       window.pywebview.api.ai_get_active_system_prompt(topicId).then((response: any) => {
-        if (response.success) {
+        pendingTopicFetches.delete(topicId)
+        if (response.success && response.has_record) {
           const presetId = response.preset_id || null
           console.log('[useSystemPromptStore] 从后端获取激活预设:', topicId, '->', presetId || '无')
-          
-          // 更新缓存
-          const newActivePresets = new Map(state.activePresets)
+          const newActivePresets = new Map(get().activePresets)
           newActivePresets.set(topicId, presetId)
           set({ activePresets: newActivePresets })
+        } else if (response.success && response.default_preset_id && response.default_preset_id !== get().defaultPresetId) {
+          set({ defaultPresetId: response.default_preset_id })
         }
       }).catch((error: any) => {
+        pendingTopicFetches.delete(topicId)
         console.error('[useSystemPromptStore] 获取激活预设失败:', error)
       })
     }
     
-    // 返回 null（异步加载中或开发环境）
-    console.log('[useSystemPromptStore] 激活预设未缓存，返回null:', topicId)
-    return null
+    // 未显式设置：回退默认预设
+    console.log('[useSystemPromptStore] 激活预设未显式设置，使用默认预设:', topicId, '->', state.defaultPresetId || '无')
+    return state.defaultPresetId || null
   },
   
   /**
@@ -624,6 +690,29 @@ export const useSystemPromptStore = create<SystemPromptStore>((set, get) => ({
     
     console.log('[useSystemPromptStore] 获取激活预设内容:', topicId, '->', preset.name)
     return preset.content
+  },
+
+  /**
+   * 获取当前全局默认预设
+   */
+  getDefaultPreset: () => {
+    const state = get()
+    if (!state.defaultPresetId) return null
+    return state.presets.find(p => p.id === state.defaultPresetId) ?? null
+  },
+
+  /**
+   * 获取某个话题（可为空 = 新对话）实际应发送的系统提示词内容
+   *
+   * 返回值约定：
+   * - string：发送该内容
+   * - null：显式选择“无”（调用方应传空字符串给后端，避免被当作“未指定”回退默认）
+   */
+  getSystemPromptContent: (topicId) => {
+    if (!topicId) {
+      return get().getDefaultPreset()?.content ?? null
+    }
+    return get().getActivePresetContent(topicId)
   },
   
   /**

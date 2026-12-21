@@ -602,6 +602,21 @@ export interface PyWebViewAPI {
   get_plugin_branches: (pluginName: string) => Promise<BranchesResponse>;
   uninstall_plugin: (pluginName: string) => Promise<ApiResponse>;
   open_plugin_folder: (pluginName: string) => Promise<ApiResponse>;
+  get_plugin_readme: (pluginName: string, language?: string) => Promise<{
+    success: boolean;
+    name?: string;
+    file_name?: string;
+    content?: string;
+    truncated?: boolean;
+    size?: number;
+    has_readme?: boolean;
+    error?: string;
+  }>;
+  get_plugin_categories: () => Promise<{
+    success: boolean;
+    categories: Array<{ id: string; name: string; description?: string }>;
+    error?: string;
+  }>;
   detect_plugin_conflicts: () => Promise<ConflictsResponse>;
   toggle_plugin_enabled: (pluginName: string, enabled: boolean) => Promise<ApiResponse>;
   switch_plugin_version: (pluginName: string, commitHash: string, commitDate?: string, behindCommits?: number, force?: boolean) => Promise<{
@@ -840,6 +855,13 @@ export interface PyWebViewAPI {
       created_at: string
       updated_at: string
     }>
+    default_preset_id?: string | null
+    error_message?: string
+  }>;
+
+  ai_set_default_system_prompt: (presetId: string) => Promise<{
+    success: boolean
+    default_preset_id?: string | null
     error_message?: string
   }>;
   
@@ -873,6 +895,8 @@ export interface PyWebViewAPI {
   ai_get_active_system_prompt: (topicId: string) => Promise<{
     success: boolean
     preset_id?: string | null
+    has_record?: boolean
+    default_preset_id?: string | null
     error_message?: string
   }>;
   

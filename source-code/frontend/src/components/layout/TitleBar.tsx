@@ -1,10 +1,10 @@
 /**
  * 自定义标题栏组件
- * 使用 pywebview-drag-region 类实现拖拽
+ * 通过 useWindowDrag 调用后端进入 Windows 原生拖动循环
  * 支持环境列表拖动排序
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Minus, X, Maximize2, Minimize2, Play, Square, RotateCw, Plus, Maximize } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { bridgeService } from '@/services/bridge'
@@ -19,6 +19,7 @@ import { CloseConfirmDialog } from '@/components/common/CloseConfirmDialog'
 import { EnvironmentHoverCard, EnvironmentDetailInfo } from '@/components/env/EnvironmentHoverCard'
 import { useFullscreenStore } from '@/stores/useFullscreenStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
+import { useWindowDrag } from '@/hooks/useWindowDrag'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent, Modifier } from '@dnd-kit/core'
@@ -103,7 +104,7 @@ function SortableEnvButton({
       ref={setNodeRef} 
       style={style} 
       className={cn(
-        "relative group pywebview-no-drag",
+        "relative group",
         isDragging && "z-50"
       )}
     >
@@ -243,33 +244,6 @@ export function TitleBar() {
     return () => clearInterval(interval)
   }, [])
 
-  // 注册拖动错误 Toast 显示函数
-  useEffect(() => {
-    window.showDragErrorToast = () => {
-      showError(t('titleBar.drag.error'))
-    }
-    
-    return () => {
-      delete window.showDragErrorToast
-    }
-  }, [showError, t])
-
-  // ESC 键退出拖动
-  useEffect(() => {
-    const handleKeyDown = async (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        try {
-          await bridgeService.forceReleaseMouse()
-        } catch (err) {
-          console.error('[ESC] 强制释放失败:', err)
-        }
-      }
-    }
-    
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [])
-
   const handleMinimize = async () => {
     try {
       await bridgeService.minimizeApp()
@@ -315,68 +289,8 @@ export function TitleBar() {
     }
   }
 
-  const isDragging = useRef(false)
-  const dragOffset = useRef<{ x: number; y: number } | null>(null)
-
-  const handleDragRegionMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0) return
-    if (isFullscreen) return
-    dragOffset.current = { x: e.clientX, y: e.clientY }
-  }, [isFullscreen])
-
-  useEffect(() => {
-    const handleMouseMove = async (e: MouseEvent) => {
-      if (!dragOffset.current) return
-      if (isFullscreen) return
-      
-      if (!isDragging.current) {
-        const dx = e.movementX
-        const dy = e.movementY
-        const distance = Math.sqrt(dx * dx + dy * dy)
-        
-        if (distance < 2) return
-        
-        try {
-          const maximized = await bridgeService.isMaximized()
-          if (maximized) {
-            const result = await bridgeService.restoreWindowOnDrag()
-            if (result.success && result.windowX !== undefined && result.windowY !== undefined) {
-              const dpr = window.devicePixelRatio || 1
-              dragOffset.current = {
-                x: (e.screenX / dpr) - result.windowX,
-                y: (e.screenY / dpr) - result.windowY
-              }
-              setIsMaximized(false)
-            }
-          }
-          isDragging.current = true
-        } catch (error) {
-          console.error('Failed to restore window on drag:', error)
-          return
-        }
-      }
-      
-      if (isDragging.current && dragOffset.current) {
-        const dpr = window.devicePixelRatio || 1
-        const newX = (e.screenX / dpr) - dragOffset.current.x
-        const newY = (e.screenY / dpr) - dragOffset.current.y
-        await bridgeService.moveWindowTo(newX, newY)
-      }
-    }
-    
-    const handleMouseUp = () => {
-      dragOffset.current = null
-      isDragging.current = false
-    }
-    
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-    
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-    }
-  }, [isFullscreen])
+  // 标题栏拖动：超过阈值后交给后端进入 Windows 原生拖动循环
+  const { onMouseDown: handleDragRegionMouseDown } = useWindowDrag(!isFullscreen)
 
   const handleClose = async () => {
     console.log('[TitleBar] handleClose called')
@@ -663,13 +577,13 @@ export function TitleBar() {
       >
         {/* 左侧：窗口拖动区域 */}
         <div 
-          className={cn("h-full flex-1", (isFullscreen || isMaximized) ? "pywebview-no-drag" : "pywebview-drag-region")}
-          onMouseDown={isMaximized ? handleDragRegionMouseDown : undefined}
+          className="h-full flex-1 app-drag-region"
+          onMouseDown={handleDragRegionMouseDown}
           onDoubleClick={handleTitleBarDoubleClick}
         />
         
         {/* 环境列表区域 */}
-        <div className="pywebview-no-drag flex items-center gap-1">
+        <div className="flex items-center gap-1">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -740,14 +654,14 @@ export function TitleBar() {
         
         {/* 中间：窗口拖动区域 */}
         <div 
-          className={cn((isFullscreen || isMaximized) ? "pywebview-no-drag" : "pywebview-drag-region")} 
+          className="app-drag-region" 
           style={{ width: '8px', height: '100%' }}
-          onMouseDown={isMaximized ? handleDragRegionMouseDown : undefined}
+          onMouseDown={handleDragRegionMouseDown}
           onDoubleClick={handleTitleBarDoubleClick}
         />
         
         {/* 右侧：控制按钮区域 */}
-        <div className="pywebview-no-drag flex items-center gap-1">
+        <div className="flex items-center gap-1">
           {/* 重启按钮 */}
           <Button
             onClick={handleRestartComfyUI}

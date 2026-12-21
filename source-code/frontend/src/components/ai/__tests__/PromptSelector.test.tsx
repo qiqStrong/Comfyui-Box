@@ -65,6 +65,10 @@ describe('PromptSelector', () => {
       deletePreset: vi.fn(),
       getActivePresetContent: vi.fn(),
       initializeDefaultPreset: vi.fn(),
+      defaultPresetId: null,
+      setDefaultPreset: vi.fn(),
+      getDefaultPreset: vi.fn().mockReturnValue(null),
+      getSystemPromptContent: vi.fn(),
       clearError: vi.fn()
     })
   })
@@ -74,10 +78,10 @@ describe('PromptSelector', () => {
   })
   
   describe('组件渲染', () => {
-    it('应该渲染系统提示词标签', () => {
+    it('应该渲染系统提示词选择器', () => {
       render(<PromptSelector topicId={null} />)
       
-      expect(screen.getByText('系统提示词:')).toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toBeInTheDocument()
     })
     
     it('应该在组件挂载时加载预设列表', () => {
@@ -95,7 +99,7 @@ describe('PromptSelector', () => {
     it('应该有正确的宽度样式', () => {
       const { container } = render(<PromptSelector topicId={null} />)
       
-      const selectTrigger = container.querySelector('[class*="w-[150px]"]')
+      const selectTrigger = container.querySelector('[class*="w-[200px]"]')
       expect(selectTrigger).toBeInTheDocument()
     })
   })
@@ -133,6 +137,10 @@ describe('PromptSelector', () => {
         deletePreset: vi.fn(),
         getActivePresetContent: vi.fn(),
         initializeDefaultPreset: vi.fn(),
+        defaultPresetId: null,
+        setDefaultPreset: vi.fn(),
+        getDefaultPreset: vi.fn().mockReturnValue(null),
+        getSystemPromptContent: vi.fn(),
         clearError: vi.fn()
       })
       
@@ -168,6 +176,10 @@ describe('PromptSelector', () => {
         deletePreset: vi.fn(),
         getActivePresetContent: vi.fn(),
         initializeDefaultPreset: vi.fn(),
+        defaultPresetId: null,
+        setDefaultPreset: vi.fn(),
+        getDefaultPreset: vi.fn().mockReturnValue(null),
+        getSystemPromptContent: vi.fn(),
         clearError: vi.fn()
       })
       
@@ -179,7 +191,7 @@ describe('PromptSelector', () => {
   })
   
   describe('错误处理', () => {
-    it('应该显示错误信息', () => {
+    it('store 报错时仍应正常渲染选择器', () => {
       const errorMessage = '加载预设失败'
       
       vi.mocked(useSystemPromptStore).mockReturnValue({
@@ -195,12 +207,16 @@ describe('PromptSelector', () => {
         deletePreset: vi.fn(),
         getActivePresetContent: vi.fn(),
         initializeDefaultPreset: vi.fn(),
+        defaultPresetId: null,
+        setDefaultPreset: vi.fn(),
+        getDefaultPreset: vi.fn().mockReturnValue(null),
+        getSystemPromptContent: vi.fn(),
         clearError: vi.fn()
       })
       
       render(<PromptSelector topicId="topic-1" />)
       
-      expect(screen.getByText(errorMessage)).toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toBeInTheDocument()
     })
   })
   
@@ -214,6 +230,60 @@ describe('PromptSelector', () => {
     })
   })
   
+  describe('默认预设', () => {
+    it('话题未显式设置时显示默认预设', () => {
+      vi.mocked(useSystemPromptStore).mockReturnValue({
+        presets: mockPresets,
+        activePresets: new Map(),
+        isLoading: false,
+        error: null,
+        loadPresets: mockLoadPresets,
+        setActivePreset: mockSetActivePreset,
+        getActivePreset: mockGetActivePreset,
+        createPreset: vi.fn(),
+        updatePreset: vi.fn(),
+        deletePreset: vi.fn(),
+        getActivePresetContent: vi.fn(),
+        initializeDefaultPreset: vi.fn(),
+        defaultPresetId: 'preset-1',
+        setDefaultPreset: vi.fn(),
+        getDefaultPreset: vi.fn().mockReturnValue(mockPresets[0]),
+        getSystemPromptContent: vi.fn(),
+        clearError: vi.fn()
+      })
+
+      render(<PromptSelector topicId="topic-1" />)
+
+      expect(screen.getByText('默认 · ComfyUI专家')).toBeInTheDocument()
+    })
+
+    it('话题显式选择“无”时显示无', () => {
+      vi.mocked(useSystemPromptStore).mockReturnValue({
+        presets: mockPresets,
+        activePresets: new Map([['topic-1', null]]),
+        isLoading: false,
+        error: null,
+        loadPresets: mockLoadPresets,
+        setActivePreset: mockSetActivePreset,
+        getActivePreset: mockGetActivePreset,
+        createPreset: vi.fn(),
+        updatePreset: vi.fn(),
+        deletePreset: vi.fn(),
+        getActivePresetContent: vi.fn(),
+        initializeDefaultPreset: vi.fn(),
+        defaultPresetId: 'preset-1',
+        setDefaultPreset: vi.fn(),
+        getDefaultPreset: vi.fn().mockReturnValue(mockPresets[0]),
+        getSystemPromptContent: vi.fn(),
+        clearError: vi.fn()
+      })
+
+      render(<PromptSelector topicId="topic-1" />)
+
+      expect(screen.getByText('无')).toBeInTheDocument()
+    })
+  })
+
   describe('对话切换', () => {
     it('切换对话时应该加载新对话的激活预设', () => {
       const { rerender } = render(<PromptSelector topicId="topic-1" />)

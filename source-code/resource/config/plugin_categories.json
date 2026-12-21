@@ -1,0 +1,3120 @@
+{
+  "version": 1,
+  "description": "插件分类规则与随包映射表。用户如需补充规则，请不要修改本文件，改为在 <用户数据根>/config/plugin_categories.user.json 中新增 user_rules / overrides / categories（同结构，优先级更高）。",
+  "uncategorized": {
+    "id": "uncategorized",
+    "name": "未分类",
+    "description": "暂未归类的插件"
+  },
+  "categories": [
+    {
+      "id": "model_loading",
+      "name": "模型加载",
+      "description": "Checkpoint、LoRA、VAE、CLIP、GGUF 等模型的加载、合并与切换",
+      "strong_keywords": [
+        "gguf",
+        "lora loader",
+        "load lora",
+        "lora stack",
+        "lora manager",
+        "checkpoint loader",
+        "unet loader",
+        "model browser",
+        "clip loader",
+        "vae loader",
+        "model merge",
+        "lora-from-url",
+        "lora from url",
+        "model loader"
+      ],
+      "keywords": [
+        "lora",
+        "checkpoint",
+        "safetensors",
+        "diffusion model",
+        "vae",
+        "clip",
+        "text encoder",
+        "merge",
+        "模型加载",
+        "模型合并"
+      ],
+      "tags": [
+        "模型",
+        "LoRA"
+      ]
+    },
+    {
+      "id": "sampling_accel",
+      "name": "采样与加速",
+      "description": "采样器、注意力/推理加速、量化与显存优化",
+      "strong_keywords": [
+        "fasth3",
+        "solattn",
+        "uniblockswap",
+        "block cache",
+        "blockcache",
+        "blockswap",
+        "reservedvram",
+        "memory cleanup",
+        "sageattention",
+        "flash attention",
+        "tensorrt",
+        "nvfuser",
+        "spectrum",
+        "turbo",
+        "res4lyf"
+      ],
+      "keywords": [
+        "accelerat",
+        "speed",
+        "vram",
+        "memory",
+        "cache",
+        "sampler",
+        "scheduler",
+        "quantiz",
+        "optimize",
+        "faster",
+        "denois",
+        "cfg",
+        "加速",
+        "显存",
+        "采样器",
+        "量化"
+      ],
+      "tags": [
+        "加速",
+        "显存优化"
+      ]
+    },
+    {
+      "id": "controlnet_pose",
+      "name": "控制与姿态",
+      "description": "ControlNet、深度图/边缘/姿态等条件控制与预处理",
+      "strong_keywords": [
+        "controlnet",
+        "openpose",
+        "sdpose",
+        "3dpose",
+        "scail-pose",
+        "pose gallery",
+        "pose editor",
+        "poseditor",
+        "wananimatepreprocess",
+        "depthcrafter",
+        "controlnet_aux"
+      ],
+      "keywords": [
+        "pose",
+        "depth",
+        "canny",
+        "openpose",
+        "control",
+        "conditioning",
+        "skeleton",
+        "keypoint",
+        "bbox",
+        "姿态",
+        "控制网",
+        "深度图"
+      ],
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ]
+    },
+    {
+      "id": "face_character",
+      "name": "人脸与角色",
+      "description": "人脸替换/修复、角色一致性、参考图与身份保持",
+      "strong_keywords": [
+        "instantid",
+        "pulid",
+        "faceanalysis",
+        "ipadapter",
+        "charactercard",
+        "faceswap",
+        "reactor",
+        "facenet",
+        "identity"
+      ],
+      "keywords": [
+        "face",
+        "identity",
+        "character",
+        "portrait",
+        "reference",
+        "person",
+        "人脸",
+        "换脸",
+        "角色",
+        "一致性"
+      ],
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ]
+    },
+    {
+      "id": "image_edit",
+      "name": "图像编辑与修复",
+      "description": "局部重绘、蒙版/抠图/分割、图层样式、裁剪拼接与图像后处理",
+      "strong_keywords": [
+        "inpaint",
+        "outpaint",
+        "layerstyle",
+        "cropandstitch",
+        "image resize",
+        "segment anything",
+        "segment_anything",
+        "easysam",
+        "qwen-edit",
+        "qwenedit",
+        "style transfer",
+        "styletransfer",
+        "krea2edit",
+        "comfyui-allor",
+        "art-venture",
+        "fill-nodes",
+        "text on segs",
+        "textonsegs",
+        "image library",
+        "gallery",
+        "painternodes",
+        "image composer"
+      ],
+      "keywords": [
+        "inpaint",
+        "outpaint",
+        "mask",
+        "segmentation",
+        "segment",
+        "crop",
+        "stitch",
+        "resize",
+        "layer",
+        "fill",
+        "paint",
+        "canvas",
+        "retouch",
+        "remove",
+        "restore",
+        "edit",
+        "抠图",
+        "重绘",
+        "修图",
+        "蒙版",
+        "编辑",
+        "图层"
+      ],
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ]
+    },
+    {
+      "id": "upscale_restore",
+      "name": "超分与画质修复",
+      "description": "超分辨率放大、画质修复与细节增强",
+      "strong_keywords": [
+        "supir",
+        "ultimatesdupscale",
+        "flashvsr",
+        "seedvr2",
+        "vosr2",
+        "upscale-4k",
+        "upscaler",
+        "upscale",
+        "super resolution",
+        "superresolution",
+        "h3-upscale"
+      ],
+      "keywords": [
+        "enhance",
+        "restore",
+        "4k",
+        "resolution",
+        "detail",
+        "超分",
+        "放大",
+        "高清修复",
+        "画质"
+      ],
+      "tags": [
+        "超分",
+        "画质修复"
+      ]
+    },
+    {
+      "id": "video",
+      "name": "视频生成与处理",
+      "description": "视频生成/编辑、动态动画、补帧与视频输入输出",
+      "strong_keywords": [
+        "animatediff",
+        "ltxvideo",
+        "wanvideo",
+        "wanmoe",
+        "minimax",
+        "videohelper",
+        "frame interpolation",
+        "gimm-vfi",
+        "film factory",
+        "multishot",
+        "director",
+        "h3",
+        "feihou",
+        "fastvfi",
+        "vfi"
+      ],
+      "keywords": [
+        "video",
+        "animation",
+        "animate",
+        "frames",
+        "frame",
+        "motion",
+        "i2v",
+        "t2v",
+        "v2v",
+        "fps",
+        "interpolation",
+        "shot",
+        "camera",
+        "temporal",
+        "视频",
+        "补帧",
+        "动画",
+        "分镜"
+      ],
+      "tags": [
+        "视频生成",
+        "动画"
+      ]
+    },
+    {
+      "id": "audio",
+      "name": "音频与语音",
+      "description": "TTS 语音合成、人声分离、音频处理与音乐生成",
+      "strong_keywords": [
+        "tts",
+        "audio",
+        "voice",
+        "speech",
+        "melbandroformer",
+        "roformer",
+        "separation",
+        "whisper",
+        "asr",
+        "vocoder",
+        "music"
+      ],
+      "keywords": [
+        "sound",
+        "vocal",
+        "sing",
+        "song",
+        "separat",
+        "transcri",
+        "lyrics",
+        "音频",
+        "语音",
+        "配音",
+        "人声",
+        "音乐",
+        "字幕"
+      ],
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ]
+    },
+    {
+      "id": "prompt_text",
+      "name": "提示词与文本",
+      "description": "提示词库/增强/翻译、字符串与文本处理、随机文本",
+      "strong_keywords": [
+        "prompt assistant",
+        "prompt library",
+        "promptlibrary",
+        "prompt relay",
+        "promptrelay",
+        "prompt enhancer",
+        "prompt-enhancer",
+        "yino-prompt",
+        "stringops",
+        "string ops",
+        "text translation",
+        "text translation",
+        "text randomizer",
+        "comfyliterals",
+        "literals",
+        "wildcard"
+      ],
+      "keywords": [
+        "prompt",
+        "string",
+        "translate",
+        "translation",
+        "random",
+        "literal",
+        "caption",
+        "syntax",
+        "提示词",
+        "文本",
+        "翻译",
+        "字符串",
+        "随机"
+      ],
+      "tags": [
+        "提示词",
+        "文本处理"
+      ]
+    },
+    {
+      "id": "llm_vision",
+      "name": "大模型与多模态",
+      "description": "本地 LLM/VLM 推理、图像反推描述与多模态理解",
+      "strong_keywords": [
+        "llama",
+        "qwenvl",
+        "qwen-vl",
+        "florence",
+        "llava",
+        "localvlm",
+        "internvl",
+        "ollama",
+        "joycaption",
+        "moondream",
+        "llm-prompter"
+      ],
+      "keywords": [
+        "llm",
+        "vlm",
+        "vision",
+        "caption",
+        "florence",
+        "describe",
+        "recognize",
+        "qwen",
+        "多模态",
+        "大模型",
+        "反推",
+        "打标"
+      ],
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ]
+    },
+    {
+      "id": "workflow_mgmt",
+      "name": "工作流与管理",
+      "description": "插件/工作流/模型管理、安装下载、加密修复与预设",
+      "strong_keywords": [
+        "comfyui-manager",
+        "workflow-encrypt",
+        "workflowfixer",
+        "models-downloader",
+        "apt_preset",
+        "lora-manager",
+        "lazy",
+        "download manager",
+        "workflow encrypt",
+        "workflow fixer"
+      ],
+      "keywords": [
+        "manager",
+        "workflow",
+        "download",
+        "install",
+        "encrypt",
+        "decrypt",
+        "preset",
+        "template",
+        "backup",
+        "shortcut",
+        "工作流",
+        "管理器",
+        "下载器",
+        "安装",
+        "加密",
+        "预设"
+      ],
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ]
+    },
+    {
+      "id": "node_toolkit",
+      "name": "节点增强与工具",
+      "description": "综合工具包、逻辑/数学/开关节点、监控与效率增强",
+      "strong_keywords": [
+        "essentials",
+        "kjnodes",
+        "inspire",
+        "impact",
+        "rgthree",
+        "easy-use",
+        "easyuse",
+        "custom-scripts",
+        "crystools",
+        "comfyroll",
+        "mixlab",
+        "alekpet",
+        "tbox",
+        "was-node-suite",
+        "impact-subpack",
+        "comfyui-essentials",
+        "custom_node",
+        "logicutils",
+        "utils-nodes",
+        "toolbox",
+        "toolkit"
+      ],
+      "keywords": [
+        "utility",
+        "tool",
+        "toolkit",
+        "switch",
+        "logic",
+        "math",
+        "queue",
+        "monitor",
+        "batch",
+        "loop",
+        "save",
+        "websocket",
+        "script",
+        "widget",
+        "工具箱",
+        "工具集",
+        "效率",
+        "开关",
+        "逻辑",
+        "监控"
+      ],
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ]
+    }
+  ],
+  "mapping": {
+    "10s-comfy-nodes": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "LTX-2"
+      ],
+      "summary": "LTX-2 视频生成节点集：身份保持、潜空间锚定与采样提速"
+    },
+    "ai-pose-gallery-zh": {
+      "category": "controlnet_pose",
+      "tags": [
+        "姿态",
+        "图库"
+      ],
+      "summary": "姿态参考图库：选择姿态图用于控制生成"
+    },
+    "anomalous_model_browser": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "🚀 Anomalous Model Browser Make ComfyUI less annoying. A 100% local companion for ComfyUI's everyday chores — zero custom nodes, zero VRAM. 让 ComfyUI 玩起来顺手点。 零自…"
+    },
+    "anomalous_tts": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "Anomalous TTS GPT SoVITS 在 ComfyUI 里用训练好的 GPT SoVITS 角色模型读台词：多句一起生成，可以切换情绪、多人对话、插入停顿。 不需要另外安装 GPT SoVITS 整合包 ：推理代码已经精简后放在节点包里，直接用 ComfyUI 的 PyTorch 和显卡。 它是 Ano…"
+    },
+    "anyswitch": {
+      "category": "node_toolkit",
+      "tags": [
+        "开关",
+        "逻辑"
+      ],
+      "summary": "万能判断切换节点：按条件在多个输入间自动路由"
+    },
+    "audio-separation-nodes-comfyui": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "worklow picture https://github.com/christian byrne/audio separation nodes comfyui/blob/demo files/wiki/pics/Selection 016.png?raw=true https://github.com/user …"
+    },
+    "bsai-asset-library-auto-list": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "素材清单"
+      ],
+      "summary": "从分镜/工作流中自动整理素材清单"
+    },
+    "bsai-comfyui-fasth3": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "BSAI ComfyUI FastH3 BSAI · ComfyUI 快速生成 H3 视频插件套件 / Fast H3 Video Generation Nodes for ComfyUI 4 步蒸馏 FastH3（v1/v0.2）+ 8 步 V2 （2026 09 15 发布）+ 3 步 TaoMate （阿里淘天…"
+    },
+    "bsai-comfyui-h3-accel-selector": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI H3 Accel Selector 按基座自动筛选 MiniMax H3 加速 LoRA 的插件。 为什么需要它 MiniMax H3 有两棵主干： fl2va （文生/首尾帧）和 ref2va （参考生）。这两棵主干的 张量 key 集合完全相同 。所有公开的加速 LoRA 都是针对其中一…"
+    },
+    "bsai-comfyui-h3-film-factory": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI H3 Film Factory ｜ BSAI ComfyUI H3 Film Factory MiniMax H3 电影工厂 — 多 Clip 分镜逐帧生成 + 单 Clip 重渲染 + 参考图资产库 + 二次采样画质修复 + per Clip 实时预览解码 A complete film …"
+    },
+    "bsai-comfyui-sol-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI Sol H3 ｜ BSAI ComfyUI Sol H3 MiniMax H3 一键高速推理插件 — Sol Attn 稀疏注意力 + FastH3 4 步蒸馏 + Fused Modulation + Chunk FeedForward + 双采 Self Lift One click h…"
+    },
+    "bsai-comfyui-vdn-minimax-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI vdn minimax h3 ｜ BSAI ComfyUI vdn minimax h3 VDN H3（Video DeltaNet on MiniMax H3）一站式节点套件 / All in one node suite for VDN H3 中英双语文档 / Bilingual doc…"
+    },
+    "bsai-comfyui_contextual-series": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI Contextual Series Extract reference frames from a previously generated video to maintain visual consistency characters, scenes, props, lighting, c…"
+    },
+    "bsai-h3-upscale-4k": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "BSAI H3 upscale 4K English overview — full details in Chinese sections below. / 英文概览，详细中文说明见下文。 AI 4K Upscale plugin for MiniMax H3 video/images ComfyUI pixel …"
+    },
+    "bsai-lora-stack": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "BSAI Lora Stack（BSAI LoRA 集） 中文 | English README.en.md 一个节点串联加载多条 LoRA，面向 Qwen Image 2.1（及任意扩散模型）工作流。 功能 lora count 路数开关（1 ~ 12，默认 3） ：节点只显示前 N 行，其余自动隐藏（节点短而整洁…"
+    },
+    "bsai-minimax-h3-prompt": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI MiniMAX H3 Prompt English overview full Chinese details below . / 英文总览，详细中文说明见下文。 What This Is / 插件简介 A ComfyUI custom node pack that turns MiniMax H3 tex…"
+    },
+    "bsai-qwen-prompt-enhancer": {
+      "category": "llm_vision",
+      "tags": [
+        "提示词增强",
+        "Qwen"
+      ],
+      "summary": "基于 Qwen 的提示词自动增强节点"
+    },
+    "bsai_comfyui_nodes": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "BSAI ComfyUI Nodes ｜ BSAI ComfyUI Nodes BSAI 自定义 ComfyUI 节点合集 / BSAI Custom Nodes Collection for ComfyUI 整合视频处理、图像处理、音频处理、LLM 推理、AI 生成等多种功能节点，共 28 个节点 。 A coll…"
+    },
+    "bsai_premiere_pro": {
+      "category": "video",
+      "tags": [
+        "视频处理"
+      ],
+      "summary": "BSAI Premiere Pro 视频处理节点"
+    },
+    "cg-use-everywhere": {
+      "category": "node_toolkit",
+      "tags": [
+        "连线增强"
+      ],
+      "summary": "数据广播节点：无需连线即可把值发送到任意节点"
+    },
+    "civitai-comfy-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "Civitai",
+        "API"
+      ],
+      "summary": "通过 Civitai Orchestration API 调用云端模型生成图像/视频的节点"
+    },
+    "comfyliterals": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "Nodes: Int, Float, String, Operation, Checkpoint"
+    },
+    "comfymath": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Provides Math Nodes for ComfyUI. Boolean Logic, Integer Arithmetic, Floating Point Arithmetic and Functions, Vec2, Vec3, and Vec4 Arithmetic and Functions"
+    },
+    "comfyui-advanced-controlnet": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Nodes for scheduling ControlNet strength across timesteps and batched latents, as well as applying custom weights and attention masks."
+    },
+    "comfyui-aicg3d": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "AICG3D 短剧工作台：面向 MiniMax H3 的无限时长视频、智能分段、独立素材库与无缝合成 ComfyUI 工作流。"
+    },
+    "comfyui-aicg3d-csr": {
+      "category": "video",
+      "tags": [
+        "短剧",
+        "MiniMax H3"
+      ],
+      "summary": "AICG3D 短剧工作流节点"
+    },
+    "comfyui-aicg3d-skills": {
+      "category": "video",
+      "tags": [
+        "短剧",
+        "MiniMax H3"
+      ],
+      "summary": "AICG3D 短剧工作流技能包"
+    },
+    "comfyui-allor": {
+      "category": "node_toolkit",
+      "tags": [
+        "透明度",
+        "性能"
+      ],
+      "summary": "注重透明度与性能优化的 ComfyUI 辅助节点"
+    },
+    "comfyui-anima-lllite": {
+      "category": "video",
+      "tags": [
+        "Anima",
+        "LLLite"
+      ],
+      "summary": "Anima LLLite 视频模型适配节点"
+    },
+    "comfyui-animatediff-evolved": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Improved AnimateDiff integration for ComfyUI."
+    },
+    "comfyui-apt_preset": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "ComfyUI Preset Manager, supporting various preset templates and workflow management"
+    },
+    "comfyui-art-venture": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "综合工具节点集，侧重实用小功能"
+    },
+    "comfyui-artfat-moss-bbox": {
+      "category": "image_edit",
+      "tags": [
+        "MOSS",
+        "框选布局"
+      ],
+      "summary": "MOSS-Image 布局框选：在画布上画框生成参考布局图"
+    },
+    "comfyui-artfat-resolution": {
+      "category": "node_toolkit",
+      "tags": [
+        "分辨率"
+      ],
+      "summary": "分辨率预设与计算工具节点"
+    },
+    "comfyui-berninistudio": {
+      "category": "video",
+      "tags": [
+        "视频编辑",
+        "Bernini"
+      ],
+      "summary": "Bernini 视频编辑单节点封装"
+    },
+    "comfyui-box_bridge": {
+      "category": "node_toolkit",
+      "tags": [
+        "桥接"
+      ],
+      "summary": "Comfyui-Box 桥接节点"
+    },
+    "comfyui-charactercardstudio": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "ComfyUI Character Card Studio version https://img.shields.io/badge/version 1.2.1 blue 面向 Qwen Image 2.1 的 ComfyUI 角色卡与场景多视图自动生成插件。 一张角色图或任意场景图 → 自动补全多视图 / 表情 /…"
+    },
+    "comfyui-crystools": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "With this suit, you can see the resources monitor, progress bar & time elapsed, metadata and compare between two images, compare between two JSONs, show any va…"
+    },
+    "comfyui-custom-scripts": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Enhancements & experiments for ComfyUI, mostly focusing on UI features"
+    },
+    "comfyui-danbooru-gallery": {
+      "category": "node_toolkit",
+      "tags": [
+        "图库",
+        "标签"
+      ],
+      "summary": "Danbooru 图库迁移与标签管理工具"
+    },
+    "comfyui-dasiwa-nodes": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI nodes for MiniMax H3 video/audio authoring, continuity and latent refinement, RTX enhancement, LLM prompting, media export and workflow utilities."
+    },
+    "comfyui-depthcrafter-nodes": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Implementation of DepthCrafter nodes for ComfyUI, create consistent depth maps for your videos."
+    },
+    "comfyui-easy-media": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "A ComfyUI custom node package for streamlined media loading and video pipeline assembly. Provides intuitive nodes that simplify media resource loading with use…"
+    },
+    "comfyui-easy-sam3": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "A ComfyUI custom node package for segment anything 3"
+    },
+    "comfyui-easy-use": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "To enhance the usability of ComfyUI, optimizations and integrations have been implemented for several commonly used nodes."
+    },
+    "comfyui-ergouzi-dgnjd": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "灵仙儿和二狗子 docs/LOGO2.png \"LOGO2\" 哈喽！我是二狗子（2🐕）！这是一套comfyui的多功能自定义节点套件，涵盖了提示词管理，水印添加，图像细化，指定保存图像路径，常规文本、图像处理等40+节点 Hello I am Er Gouzi （2🐕）！This is a multifunction…"
+    },
+    "comfyui-feihou-easy-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "MiniMax H3 generation for ComfyUI with an embedded 9-image, 3-video, and 3-audio reference gallery."
+    },
+    "comfyui-feihou-toolbox": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "FeiHou Toolbox: API image/video generation, standalone multimodal media loading, reference-image, mask, seed-noise, and one-file VHS video saving tools."
+    },
+    "comfyui-fisher-pose": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Fisher Pose 摆好姿势，定好镜头。 在 ComfyUI 中编辑单人或双人姿势，用 Qwen Image 2.1 生成对应画面。 下载插件 https://github.com/Work Fisher/ComfyUI Fisher Pose/archive/refs/heads/main.zip · 下载工作…"
+    },
+    "comfyui-flashvsr_ultra_fast": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "ComfyUI FlashVSR Ultra Fast 在低显存环境下运行 FlashVSR，同时保持无伪影高质量输出。 📃English ./readme.md 更新日志 2025 10 24 新增长视频管道, 可显著降低长视频放大的显存用量 2025 10 21 项目首次发布, 引入了 tile dit 等功能,…"
+    },
+    "comfyui-florence2": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "Nodes to use Florence2 VLM for image vision tasks: object detection, captioning, segmentation and ocr"
+    },
+    "comfyui-frame-interpolation": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI Frame Interpolation ComfyUI VFI WIP A custom node set for Video Frame Interpolation in ComfyUI. UPDATE Memory management is improved. Now this extensio…"
+    },
+    "comfyui-gguf": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "GGUF Quantization support for native ComfyUI models."
+    },
+    "comfyui-gimm-vfi": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI nodes to use GIMM-VFI frame interpolation"
+    },
+    "comfyui-h3-image": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "comfyui h3 image ComfyUI Custom Node https://img.shields.io/badge/ComfyUI Custom%20Node 2ea44f?style=flat square https://www.comfy.org/ MiniMax H3 https://img.…"
+    },
+    "comfyui-h3-multishot": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Multi-shot chaining for MiniMax-H3 audio+video: carry identity, voice and framing across shots so a sequence reads as one take."
+    },
+    "comfyui-image-resize-plus": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "comfyui image resize plus An extraction of the one node I actually wanted from ComfyUI essentials"
+    },
+    "comfyui-impact-pack": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This node pack offers various detector nodes and detailer nodes that allow you to configure a workflow that automatically enhances facial details. And provide …"
+    },
+    "comfyui-impact-subpack": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This node pack provides nodes that complement the Impact Pack, such as the UltralyticsDetectorProvider."
+    },
+    "comfyui-inpaint-cropandstitch": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "The '✂️ Inpaint Crop' and '✂️ Inpaint Stitch' nodes enable inpainting only on masked area very easily: crop the image around the masked area with the Crop node…"
+    },
+    "comfyui-inpaint-nodes": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Nodes for better inpainting with ComfyUI. Adds various ways to pre-process inpaint areas. Supports the Fooocus inpaint model, a small and flexible patch which …"
+    },
+    "comfyui-inspire-pack": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This extension provides various nodes to support Lora Block Weight, Regional Nodes, Backend Cache, Prompt Utils, List Utils, Noise(Seed) Utils, ... and the Imp…"
+    },
+    "comfyui-jzl-minimax-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "JZL MiniMax H3 nodes for ComfyUI: reference-to-video conditioning, one-click comic creation tools and llama-cpp model loader (V1 + V3 hybrid)."
+    },
+    "comfyui-ki-nodes": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "comfyui ki nodes 19 个 ComfyUI 自定义节点合集：360° 全景预览、MiniMax H3 音视频增强、Z Image 采样加速、SelfLift 渐进分辨率采样、视频调色台、宫格拼图。 ComfyUI https://img.shields.io/badge/ComfyUI Custom%…"
+    },
+    "comfyui-kjnodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": ""
+    },
+    "comfyui-krea2-conditioning": {
+      "category": "sampling_accel",
+      "tags": [
+        "条件控制",
+        "Krea 2"
+      ],
+      "summary": "Krea 2 逐层条件控制，尽量保持画质"
+    },
+    "comfyui-krea2-controlnet": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "ComfyUI Krea2 Control 这是一个用于在 ComfyUI 中运行 Krea2 Control LoRA 的自定义节点。插件保留 ComfyUI 原生 Krea2 推理流程，在采样时使用 LoRA checkpoint 中扩展后的输入投影层，并注入由 VAE 编码得到的控制图 latent。 节点 K…"
+    },
+    "comfyui-krea2-styletransfer": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Training-free Krea2 style reference nodes for ComfyUI, with LoRA-like single-image transfer, experimental two-reference blending, low content leakage, and pres…"
+    },
+    "comfyui-krea2edit": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Krea 2 Identity Edit — in-context instruction-edit nodes for the Krea 2 model: source-image appearance preservation (VAE reference tokens + 3D-RoPE), image-gro…"
+    },
+    "comfyui-lcs": {
+      "category": "image_edit",
+      "tags": [
+        "调色",
+        "潜空间"
+      ],
+      "summary": "潜空间色彩调整：亮度、色调与对比度"
+    },
+    "comfyui-licon-msr": {
+      "category": "video",
+      "tags": [
+        "参考视频"
+      ],
+      "summary": "从定帧 MP4 生成参考视频，用于视频生成参考控制"
+    },
+    "comfyui-llama-cpp_vlm": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "Run LLM/VLM models natively in ComfyUI based on llama.cpp"
+    },
+    "comfyui-llama-te-english": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "ComfyUI Llama TE An ultra fast inference node for loading and running inference on Qwen / Gemma4 multimodal GGUF models within ComfyUI. Updates v3.4 Added a Sk…"
+    },
+    "comfyui-llama_dapao": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "集成 Google Gemma 4 与阿里 Qwen 3.5 最新模型，为 ComfyUI 提供原生 LLM 调用能力，支持文本生成、图像理解及多模态工作流编排。"
+    },
+    "comfyui-llm-prompter-v2": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "Artfat LLM Prompter v2 One ComfyUI node that turns a brief plus reference images into a finished image prompt with a resident llama.cpp VLM, and encodes the re…"
+    },
+    "comfyui-load-lora-from-url": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "Collection of custom nodes"
+    },
+    "comfyui-logicutils": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Logic Utilities for someone who wants ~~prime list calculation in comfyui~~ Proper documentation is being prepared, however there are too many nodes image http…"
+    },
+    "comfyui-lora-manager": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "Revolutionize your workflow with the ultimate LoRA companion for ComfyUI!"
+    },
+    "comfyui-ltxvideo": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Custom nodes for LTX-Video support in ComfyUI"
+    },
+    "comfyui-lumi-batcher": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "ComfyUI Lumi Batcher is a batch processing extension plugin designed for ComfyUI, aiming to improve workflow debugging efficiency. Traditional debugging method…"
+    },
+    "comfyui-manage-downloads-button": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "ComfyUI Download Manager — Model Download Hub for the New Frontend A ComfyUI download manager bridge: bring ComfyUI Manager’s model catalog and download hub to…"
+    },
+    "comfyui-manager": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "ComfyUI-Manager provides features to install and manage custom nodes for ComfyUI, as well as various functionalities to assist with ComfyUI."
+    },
+    "comfyui-melbandroformer": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "ComfyUI wrapper nodes for WanVideo"
+    },
+    "comfyui-minimax-h3-audio-t8": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "MiniMax H3 joint AV, audio refine, long-video, reference control, motion analysis, temporal restoration, and acceleration nodes for ComfyUI"
+    },
+    "comfyui-minimax-h3-pdd-acc": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI MiniMax H3 PDD Acc Native ComfyUI support for the official MiniMax H3 8 step PDD acceleration LoRAs alibaba pai/MiniMax H3 Acc LoRAs https://huggingfac…"
+    },
+    "comfyui-minimax-h3-prompt-enhancer-t8": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Enhance MiniMax H3 video and image prompts, Seedance and HappyWan video prompts, Music 3 and YuE2 music text, Qwen Image and MOSS Image prompts with cloud, loc…"
+    },
+    "comfyui-minimax-h3-turbo": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI MiniMax H3 Turbo Run MiniMax H3 https://docs.comfy.org/tutorials/video/minimax/minimax h3 — joint video + synchronized audio — in 4 sampling steps inst…"
+    },
+    "comfyui-mixlab-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "3D, ScreenShareNode & FloatingVideoNode, SpeechRecognition & SpeechSynthesis, GPT, LoadImagesFromLocal, Layers, Other Nodes, ..."
+    },
+    "comfyui-moss-merge-presets": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "ComfyUI preset and per-layer Base+SFT merge node for MOSS-Image"
+    },
+    "comfyui-mxtoolkit": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "实用节点集：种子复用等常用辅助"
+    },
+    "comfyui-painternodes": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Video and image generation nodes for MiniMax H3, LTX, Wan2.2, Bernini, qwen image edit,flux image edit, and utility nodes."
+    },
+    "comfyui-pixaroma": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "ComfyUI Pixaroma Nodes and canvas tools that make ComfyUI easier to use. Load, resize, preview and save images. Write and reuse prompts. Switch parts of a work…"
+    },
+    "comfyui-pose-gallery": {
+      "category": "controlnet_pose",
+      "tags": [
+        "姿态",
+        "图库"
+      ],
+      "summary": "姿态参考图库与控制节点"
+    },
+    "comfyui-prompt-assistant": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "Prompt Assistant is a versatile, all-in-one prompt utility that offers one-click access to any online or local LLM. It features seamless prompt translation, re…"
+    },
+    "comfyui-promptlibrarysuite": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词库"
+      ],
+      "summary": "提示词库套件：提示词管理与复用"
+    },
+    "comfyui-promptrelay": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "ComfyUI Prompt Relay WORK IN PROGRESS Original project: https://gordonchen19.github.io/Prompt Relay/ Prompt Relay Encode Smart The Smart node accepts a single …"
+    },
+    "comfyui-qwen-image-2.1-blockcache-t8": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "Experimental native Qwen-Image-2.1 block cache, spectral forecasting, and attention adapters."
+    },
+    "comfyui-qweneditutils": {
+      "category": "image_edit",
+      "tags": [
+        "Qwen"
+      ],
+      "summary": "Qwen 图像编辑常用工具节点集"
+    },
+    "comfyui-qwenmultiangle": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "A ComfyUI node for 3D camera angle control, outputs angle prompts for multi-angle image generation"
+    },
+    "comfyui-qwenvl": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "QwenVL for ComfyUI ComfyUI QwenVL 为 ComfyUI 提供全方位的视觉语言与深度推理能力。全面支持阿里巴巴 Qwen3 VL 全系列模型（2B 至 32B，含 Instruct 与 Thinking 深度思考版）、Qwen3.5 VL、Qwen3.6 VL MoE 混合专家 、Qwe…"
+    },
+    "comfyui-reservedvram": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "A simple node that can dynamically adjust the reserved memory of a workflow in real-time."
+    },
+    "comfyui-rtx-simple": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "RTX"
+      ],
+      "summary": "基于 RTX 的视频超分放大节点"
+    },
+    "comfyui-scail-pose": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "ComfyUI nodes for SCAIL pose processing The code is cleaned, simplified version of: https://github.com/zai org/SCAIL Pose For face and hands, instead of DWPose…"
+    },
+    "comfyui-secnodes": {
+      "category": "image_edit",
+      "tags": [
+        "视频分割",
+        "蒙版"
+      ],
+      "summary": "SeC 视频目标分割节点，输出高质量蒙版"
+    },
+    "comfyui-seedvr2_videoupscaler": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "SeedVR2 official ComfyUI integration: ByteDance-Seed's one-step diffusion-based video/image upscaling with memory-efficient inference"
+    },
+    "comfyui-solattn": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "ComfyUI SolAttn A ComfyUI node that makes MiniMax H3 video generation faster. It runs NVIDIA's Sol Attn on RTX 50 series cards, which NVIDIA's own code refuses…"
+    },
+    "comfyui-spectrum-minimax-h3": {
+      "category": "sampling_accel",
+      "tags": [
+        "采样加速",
+        "MiniMax H3"
+      ],
+      "summary": "Spectrum 频谱特征预测，加速 MiniMax H3 采样"
+    },
+    "comfyui-supir": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "Wrapper nodes to use SUPIR upscaling process in ComfyUI"
+    },
+    "comfyui-tbox": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Nodes:ImageLoader, ImageSaver, ImagesSaver, ImageResize, ImageSize, GFPGANNode, MaskAddNode, Video Load, ..."
+    },
+    "comfyui-text-randomizer": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "ComfyUI Text Randomizer 1.0.1 About comfyui text randomizer 100 | Custom nodes custom nodes | Workflows workflows | Tips tips A simple text randomizer for Comf…"
+    },
+    "comfyui-textonsegs": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Add a node for drawing text with CR Draw Text of ComfyUI_Comfyroll_CustomNodes to the area of SEGS detected by Ultralytics Detector of ComfyUI-Impact-Pack."
+    },
+    "comfyui-utils-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Some Utils for ComfyUI LoadImageWithSwitch Modified the official LoadImage node by adding a switch. When turned off, it will not load the image. LoadImageMaskW…"
+    },
+    "comfyui-various": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "JW 系列基础节点：整数/浮点/字符串/图像加载与缩放"
+    },
+    "comfyui-vfi": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI VFI Video Frame Interpolation nodes for ComfyUI using RIFE Real Time Intermediate Flow Estimation . RIFE ./docs/image.png Features High quality frame i…"
+    },
+    "comfyui-videohelpersuite": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Nodes related to video workflows"
+    },
+    "comfyui-vosr2": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "ComfyUI VOSR2 ComfyUI nodes for VOSR 2.0 — the one step, 1.4B parameter image super resolution model LightningDiT + Qwen Image 2D VAE + DINOv2 L conditioning .…"
+    },
+    "comfyui-vrgamedevgirl": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "音乐视频"
+      ],
+      "summary": "场景化音乐视频与短片构建工具"
+    },
+    "comfyui-wananimatepreprocess": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "ComfyUI helper nodes for Wan video 2.2 Animate preprocessing https://github.com/Wan Video/Wan2.2/tree/main/wan/modules/animate/preprocess Nodes to run the ViTP…"
+    },
+    "comfyui-wanmoeksampler": {
+      "category": "sampling_accel",
+      "tags": [
+        "采样器",
+        "Wan"
+      ],
+      "summary": "Wan MoE 专用 K 采样器"
+    },
+    "comfyui-wanvideowrapper": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI wrapper nodes for WanVideo"
+    },
+    "comfyui-whitejade-image": {
+      "category": "image_edit",
+      "tags": [
+        "高低频分离"
+      ],
+      "summary": "Photoshop 式高低频分离/混合与潜空间预设节点"
+    },
+    "comfyui-workflow-encrypt": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "Encrypt your comfyui workflow, and share it with key"
+    },
+    "comfyui-workflow-models-downloader": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "Scan workflows for required models and download them automatically from HuggingFace, CivitAI, and other sources. Features include filter dropdowns, Tavily AI-p…"
+    },
+    "comfyui-workflowfixer": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "ComfyUI WorkflowFixer 一个强大的 ComfyUI 工作流修复插件，智能解决模型缺失和路径不一致问题。 🎯 核心功能 三步完整解决方案：检测 → 定位 → 修复 1. 智能检测 扫描工作流中所有缺失的模型文件 2. 本地定位 使用多种匹配策略在本地查找可替代文件 3. 一键修复 自动替换或从在线源…"
+    },
+    "comfyui-xiaozhuguang": {
+      "category": "audio",
+      "tags": [
+        "TTS",
+        "音色克隆"
+      ],
+      "summary": "AudioDiT 离线 TTS、音色克隆与媒体库"
+    },
+    "comfyui-yaser-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "yaser 综合工具节点"
+    },
+    "comfyui-yino-prompt": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "Yino 提示词插件 comfyui yino prompt ComfyUI 自定义节点 — 中文自然语言人物提示词生成器，输出流畅中文描述，适配 Krea2 / SDXL / Flux 等模型。 功能亮点 Yino提示词生成器 — 17 类人物提示词，支持手动/随机/关闭三态，一键生成完整人物描述 Yino提示词编…"
+    },
+    "comfyui-yuan-tool": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI Yuan Tool ComfyUI 自定义节点集，面向 MiniMax H3 视频生成的 时间轴工作流 工具，含图像、文本、音频、CLIP 时间轴与引导注入等节点。 安装 依赖（ requirements.txt ）： opencv python 、 numpy 、 Pillow 、 color ma…"
+    },
+    "comfyui-yuancut": {
+      "category": "video",
+      "tags": [
+        "视频剪辑"
+      ],
+      "summary": "视频剪辑与裁切处理节点"
+    },
+    "comfyui-zimagepowernodes": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "A set of ComfyUI nodes designed specifically for the Z-Image / Z-Image-Turbo models. Pushing the best image generation model to its limits!"
+    },
+    "comfyui-zml-image": {
+      "category": "image_edit",
+      "tags": [
+        "图像",
+        "蒙版"
+      ],
+      "summary": "图像与蒙版相关的实用节点集"
+    },
+    "comfyui_3dposeeditor": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Nodes:3D Pose Editor"
+    },
+    "comfyui_bernini_director": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "中文文档已移至默认 README 本仓库默认文档为中文，请直接查看： → README.md README.md English version: README EN.md README EN.md"
+    },
+    "comfyui_comfyroll_customnodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Custom nodes for SDXL and SD1.5 including Multi-ControlNet, LoRA, Aspect Ratio, Process Switches, and many more nodes. NOTE: Maintainer is changed to Suzie1 fr…"
+    },
+    "comfyui_controlnet_aux": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Plug-and-play ComfyUI node sets for making ControlNet hint images"
+    },
+    "comfyui_custom_nodes_alekpet": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Nodes: PoseNode, PainterNode, TranslateTextNode, TranslateCLIPTextEncodeNode, DeepTranslatorTextNode, DeepTranslatorCLIPTextEncodeNode, ArgosTranslateTextNode,…"
+    },
+    "comfyui_essentials": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Essential nodes that are weirdly missing from ComfyUI core. With few exceptions they are new features and not commodities."
+    },
+    "comfyui_faceanalysis": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "This extension uses DLib or InsightFace to calculate the vicinity between two faces and to perform other operation on faces."
+    },
+    "comfyui_fill-nodes": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "🏵️ Fill Nodes If you enjoy this project, consider supporting me on Patreon Fill Nodes is a versatile collection of custom nodes for ComfyUI that extends functi…"
+    },
+    "comfyui_instantid": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "Native InstantID support for ComfyUI. This extension differs from the many already available as it doesn't use diffusers but instead implements InstantID nativ…"
+    },
+    "comfyui_ipadapter_plus": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "ComfyUI reference implementation for the IPAdapter models. The IPAdapter are very powerful models for image conditioning. The style and composition of a refere…"
+    },
+    "comfyui_layerstyle": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "A set of nodes for ComfyUI it generate image like Adobe Photoshop's Layer Style. the Drop Shadow is first completed node, and follow-up work is in progress."
+    },
+    "comfyui_layerstyle_advance": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "The nodes detached from ComfyUI Layer Style are mainly those with complex requirements for dependency packages."
+    },
+    "comfyui_lazybuxuexi": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Wan Remix Director ceshi 基于导演台时间线的 Wan2.2 Remix NSFW I2V 双专家工作流： Wan2.2 Remix NSFW i2v 14b high lighting fp8 e4m3fn v3.0.safetensors Wan2.2 Remix NSFW i2v 14b …"
+    },
+    "comfyui_lg_tools": {
+      "category": "image_edit",
+      "tags": [
+        "图像工具"
+      ],
+      "summary": "老狗工具集：图像处理相关实用节点"
+    },
+    "comfyui_memory_cleanup": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "�� \u0000 \u0000C\u0000o\u0000m\u0000f\u0000y\u0000u\u0000i\u0000 \u0000M\u0000e\u0000m\u0000o\u0000r\u0000y\u0000 \u0000C\u0000l\u0000e\u0000a\u0000n\u0000u\u0000p\u0000 \u0000 \u0000 \u0000 \u0000C\u0000o\u0000m\u0000f\u0000y\u0000u\u0000i\u0000 \u0000M\u0000e\u0000m\u0000o\u0000r\u0000y\u0000 \u0000C\u0000l\u0000e\u0000a\u0000n\u0000u\u0000p\u0000 \u0000/f\u0000N N u�N \u0000C\u0000o\u0000m\u0000f\u0000y\u0000U\u0000I\u0000 \u0000�vꁚ IN���p ��c�O�QX \u0005n\u0006t�R�…"
+    },
+    "comfyui_minimax_h3_latent_upscaler": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "English · 中文 ComfyUI Minimax H3 Latent Upscaler Minimax H3 视频生成专用 Latent 神经网络放大节点 学习型 · 高保真 · 2D 与 3D 双版本 📰 更新动态 2026 11 10 🚀 发布 2D 卷积版本 minimax h3 latent upsc…"
+    },
+    "comfyui_minimaxh3_director": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Multi-segment MiniMax H3 Director — official MiniMaxH3ImageToVideo / ReferenceToVideo pipeline."
+    },
+    "comfyui_muye": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "ComfyUI Muye nodes 📁 插件节点预览 2026年7月13日 更新:新增 图像反推相关节点 图像反推节点 基于 Qwen2.5 VL / Qwen3 VL / LLaVA 等多模态模型的图像描述与提示词处理节点。 🦞 反推模型加载 加载多模态模型供下游节点使用。自动扫描 Caption checkpo…"
+    },
+    "comfyui_pulid_flux_ll_facenet": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "English README.md 解决插件 ComfyUI PuLID Flux https://github.com/balazik/ComfyUI PuLID Flux 存在的模型污染问题。 🆕 支持商业友好的FaceNet实现 作为InsightFace的替代方案，用于商业用途，无许可证限制。 支持使用 Te…"
+    },
+    "comfyui_segment_anything": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Based on GroundingDino and SAM, use semantic strings to segment any element in an image. The comfyui version of sd-webui-segment-anything."
+    },
+    "comfyui_stringops": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "StringOps is a versatile text processing toolkit built for ComfyUI's node-based workflows"
+    },
+    "comfyui_text_translation": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "文本翻译 该自定义节点扩展 适用于 ComfyUI https://github.com/comfyanonymous/ComfyUI 。 现版本无需申请翻译API的密钥，直接使用即可。 该节点调用 Translators https://github.com/UlionTse/translators 库进行翻译，在…"
+    },
+    "comfyui_ttp_toolset": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "This is a workflow for my simple logic amazing upscale node for DIT model. it can be common use for Flux,Hunyuan,SD3 It can simple tile the initial image into …"
+    },
+    "comfyui_ultimatesdupscale": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "ComfyUI nodes for the Ultimate Stable Diffusion Upscale script by Coyote-A."
+    },
+    "comfyui_uniblockswap": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "A universal swap node that supports ComfyUI native workflow, allowing 4_6G users to experience Klein9B or other large models"
+    },
+    "comfyui_vnccs": {
+      "category": "face_character",
+      "tags": [
+        "角色",
+        "视觉小说"
+      ],
+      "summary": "VNCCS 视觉小说角色创建套件"
+    },
+    "comfyui_vnccs_utils": {
+      "category": "controlnet_pose",
+      "tags": [
+        "姿态",
+        "3D"
+      ],
+      "summary": "VNCCS 工具节点：Pose Studio、UniCanvas 与 3D Factory"
+    },
+    "controlaltai-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "QoL",
+        "分辨率计算"
+      ],
+      "summary": "ControlAltAI 效率节点：分辨率计算与常用辅助"
+    },
+    "derfuu_comfyui_moddednodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "Derfuu 实用节点集"
+    },
+    "duck_nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "数据读取"
+      ],
+      "summary": "从 Google Sheets/Docs、Excel、Word、TXT 读取数据"
+    },
+    "editutils": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑"
+      ],
+      "summary": "图像编辑实用节点"
+    },
+    "flashvsr": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "FlashVSR锛歍owards Real-Time Diffusion-Based Streaming Video Super-Resolution锛寉ou can use it in comfyUI"
+    },
+    "github.com/11dogzi/comfyui-ergouzi-dgnjd": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "灵仙儿和二狗子 docs/LOGO2.png \"LOGO2\" 哈喽！我是二狗子（2🐕）！这是一套comfyui的多功能自定义节点套件，涵盖了提示词管理，水印添加，图像细化，指定保存图像路径，常规文本、图像处理等40+节点 Hello I am Er Gouzi （2🐕）！This is a multifunction…"
+    },
+    "github.com/9nate-drake/comfyui-secnodes": {
+      "category": "image_edit",
+      "tags": [
+        "视频分割",
+        "蒙版"
+      ],
+      "summary": "SeC 视频目标分割节点，输出高质量蒙版"
+    },
+    "github.com/aaalice233/comfyui-danbooru-gallery": {
+      "category": "node_toolkit",
+      "tags": [
+        "图库",
+        "标签"
+      ],
+      "summary": "Danbooru 图库迁移与标签管理工具"
+    },
+    "github.com/acly/comfyui-inpaint-nodes": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Nodes for better inpainting with ComfyUI. Adds various ways to pre-process inpaint areas. Supports the Fooocus inpaint model, a small and flexible patch which …"
+    },
+    "github.com/ahekot/comfyui_vnccs": {
+      "category": "face_character",
+      "tags": [
+        "角色",
+        "视觉小说"
+      ],
+      "summary": "VNCCS 视觉小说角色创建套件"
+    },
+    "github.com/ahekot/comfyui_vnccs_utils": {
+      "category": "controlnet_pose",
+      "tags": [
+        "姿态",
+        "3D"
+      ],
+      "summary": "VNCCS 工具节点：Pose Studio、UniCanvas 与 3D Factory"
+    },
+    "github.com/ai-shizuka/comfyui-tbox": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Nodes:ImageLoader, ImageSaver, ImagesSaver, ImageResize, ImageSize, GFPGANNode, MaskAddNode, Video Load, ..."
+    },
+    "github.com/aimixer/comfyui_bernini_director": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "中文文档已移至默认 README 本仓库默认文档为中文，请直接查看： → README.md README.md English version: README EN.md README EN.md"
+    },
+    "github.com/aimixer/comfyui_minimaxh3_director": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Multi-segment MiniMax H3 Director — official MiniMaxH3ImageToVideo / ReferenceToVideo pipeline."
+    },
+    "github.com/akatz-ai/comfyui-depthcrafter-nodes": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Implementation of DepthCrafter nodes for ComfyUI, create consistent depth maps for your videos."
+    },
+    "github.com/alekpet/comfyui_custom_nodes_alekpet": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Nodes: PoseNode, PainterNode, TranslateTextNode, TranslateCLIPTextEncodeNode, DeepTranslatorTextNode, DeepTranslatorCLIPTextEncodeNode, ArgosTranslateTextNode,…"
+    },
+    "github.com/anhao/ai-pose-gallery-zh": {
+      "category": "controlnet_pose",
+      "tags": [
+        "姿态",
+        "图库"
+      ],
+      "summary": "姿态参考图库：选择姿态图用于控制生成"
+    },
+    "github.com/arcanima/snapref": {
+      "category": "face_character",
+      "tags": [
+        "参考图",
+        "角色一致"
+      ],
+      "summary": "MOSS-Image 参考图适配：保持角色/主体一致性"
+    },
+    "github.com/arcanima/snapref-forge-neo": {
+      "category": "face_character",
+      "tags": [
+        "参考图",
+        "角色一致"
+      ],
+      "summary": "SnapRef 参考图适配（Forge Neo 版）"
+    },
+    "github.com/artfat-creator/comfyui-artfat-moss-bbox": {
+      "category": "image_edit",
+      "tags": [
+        "MOSS",
+        "框选布局"
+      ],
+      "summary": "MOSS-Image 布局框选：在画布上画框生成参考布局图"
+    },
+    "github.com/badcafecode/masquerade-nodes-comfyui": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This is a low-dependency node pack primarily dealing with masks. The author recommends using Impact-Pack instead (unless you specifically have trouble installi…"
+    },
+    "github.com/betadoggo/comfyui-image-resize-plus": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "comfyui image resize plus An extraction of the one node I actually wanted from ComfyUI essentials"
+    },
+    "github.com/betadoggo/comfyui-rtx-simple": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "RTX"
+      ],
+      "summary": "基于 RTX 的视频超分放大节点"
+    },
+    "github.com/bingkool/comfyui-yino-prompt": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "Yino 提示词插件 comfyui yino prompt ComfyUI 自定义节点 — 中文自然语言人物提示词生成器，输出流畅中文描述，适配 Krea2 / SDXL / Flux 等模型。 功能亮点 Yino提示词生成器 — 17 类人物提示词，支持手动/随机/关闭三态，一键生成完整人物描述 Yino提示词编…"
+    },
+    "github.com/bollerdominik/comfyui-load-lora-from-url": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "Collection of custom nodes"
+    },
+    "github.com/bytedance/comfyui-lumi-batcher": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "ComfyUI Lumi Batcher is a batch processing extension plugin designed for ComfyUI, aiming to improve workflow debugging efficiency. Traditional debugging method…"
+    },
+    "github.com/cardenluo/comfyui-apt_preset": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "ComfyUI Preset Manager, supporting various preset templates and workflow management"
+    },
+    "github.com/ccpt5/comfyui-berninistudio": {
+      "category": "video",
+      "tags": [
+        "视频编辑",
+        "Bernini"
+      ],
+      "summary": "Bernini 视频编辑单节点封装"
+    },
+    "github.com/chflame163/comfyui_layerstyle": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "A set of nodes for ComfyUI it generate image like Adobe Photoshop's Layer Style. the Drop Shadow is first completed node, and follow-up work is in progress."
+    },
+    "github.com/chflame163/comfyui_layerstyle_advance": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "The nodes detached from ComfyUI Layer Style are mainly those with complex requirements for dependency packages."
+    },
+    "github.com/chrisgoringe/cg-use-everywhere": {
+      "category": "node_toolkit",
+      "tags": [
+        "连线增强"
+      ],
+      "summary": "数据广播节点：无需连线即可把值发送到任意节点"
+    },
+    "github.com/city96/comfyui-gguf": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "GGUF Quantization support for native ComfyUI models."
+    },
+    "github.com/civitai/civitai-comfy-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "Civitai",
+        "API"
+      ],
+      "summary": "通过 Civitai Orchestration API 调用云端模型生成图像/视频的节点"
+    },
+    "github.com/clownsharkbatwing/res4lyf": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "Advanced samplers with new noise scaling math to enable SDE sampling with all publicly available rectified flow models; new unsampling/noise inversion methods …"
+    },
+    "github.com/crystian/comfyui-crystools": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "With this suit, you can see the resources monitor, progress bar & time elapsed, metadata and compare between two images, compare between two JSONs, show any va…"
+    },
+    "github.com/cubiq/comfyui_essentials": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Essential nodes that are weirdly missing from ComfyUI core. With few exceptions they are new features and not commodities."
+    },
+    "github.com/cubiq/comfyui_faceanalysis": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "This extension uses DLib or InsightFace to calculate the vicinity between two faces and to perform other operation on faces."
+    },
+    "github.com/cubiq/comfyui_instantid": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "Native InstantID support for ComfyUI. This extension differs from the many already available as it doesn't use diffusers but instead implements InstantID nativ…"
+    },
+    "github.com/cubiq/comfyui_ipadapter_plus": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "ComfyUI reference implementation for the IPAdapter models. The IPAdapter are very powerful models for image conditioning. The style and composition of a refere…"
+    },
+    "github.com/darksidewalker/comfyui-dasiwa-nodes": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI nodes for MiniMax H3 video/audio authoring, continuity and latent refinement, RTX enhancement, LLM prompting, media export and workflow utilities."
+    },
+    "github.com/demongatanjieu/anomalous_model_browser": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "🚀 Anomalous Model Browser Make ComfyUI less annoying. A 100% local companion for ComfyUI's everyday chores — zero custom nodes, zero VRAM. 让 ComfyUI 玩起来顺手点。 零自…"
+    },
+    "github.com/demongatanjieu/anomalous_tts": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "Anomalous TTS GPT SoVITS 在 ComfyUI 里用训练好的 GPT SoVITS 角色模型读台词：多句一起生成，可以切换情绪、多人对话、插入停顿。 不需要另外安装 GPT SoVITS 整合包 ：推理代码已经精简后放在节点包里，直接用 ComfyUI 的 PyTorch 和显卡。 它是 Ano…"
+    },
+    "github.com/duckmartians/duck_nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "数据读取"
+      ],
+      "summary": "从 Google Sheets/Docs、Excel、Word、TXT 读取数据"
+    },
+    "github.com/evanspearman/comfymath": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Provides Math Nodes for ComfyUI. Boolean Logic, Integer Arithmetic, Floating Point Arithmetic and Functions, Vec2, Vec3, and Vec4 Arithmetic and Functions"
+    },
+    "github.com/facok/comfyui-krea2-controlnet": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "ComfyUI Krea2 Control 这是一个用于在 ComfyUI 中运行 Krea2 Control LoRA 的自定义节点。插件保留 ComfyUI 原生 Krea2 推理流程，在采样时使用 LoRA checkpoint 中扩展后的输入投影层，并注入由 VAE 编码得到的控制图 latent。 节点 K…"
+    },
+    "github.com/facok/comfyui-lcs": {
+      "category": "image_edit",
+      "tags": [
+        "调色",
+        "潜空间"
+      ],
+      "summary": "潜空间色彩调整：亮度、色调与对比度"
+    },
+    "github.com/fannovel16/comfyui_controlnet_aux": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Plug-and-play ComfyUI node sets for making ControlNet hint images"
+    },
+    "github.com/fx-feihou/comfyui-feihou-easy-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "MiniMax H3 generation for ComfyUI with an embedded 9-image, 3-video, and 3-audio reference gallery."
+    },
+    "github.com/fx-feihou/comfyui-feihou-toolbox": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "FeiHou Toolbox: API image/video generation, standalone multimodal media loading, reference-image, mask, seed-noise, and one-file VHS video saving tools."
+    },
+    "github.com/gaclove/comfyui-vfi": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI VFI Video Frame Interpolation nodes for ComfyUI using RIFE Real Time Intermediate Flow Estimation . RIFE ./docs/image.png Features High quality frame i…"
+    },
+    "github.com/goohai/goohaitools-comfyui": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "孤海工具箱：综合实用节点集"
+    },
+    "github.com/gseth/controlaltai-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "QoL",
+        "分辨率计算"
+      ],
+      "summary": "ControlAltAI 效率节点：分辨率计算与常用辅助"
+    },
+    "github.com/hinablue/comfyui_3dposeeditor": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Nodes:3D Pose Editor"
+    },
+    "github.com/huwhitememes/comfyui-krea2-conditioning": {
+      "category": "sampling_accel",
+      "tags": [
+        "条件控制",
+        "Krea 2"
+      ],
+      "summary": "Krea 2 逐层条件控制，尽量保持画质"
+    },
+    "github.com/jalen-brunson/comfyui-minimax-h3-pdd-acc": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI MiniMax H3 PDD Acc Native ComfyUI support for the official MiniMax H3 8 step PDD acceleration LoRAs alibaba pai/MiniMax H3 Acc LoRAs https://huggingfac…"
+    },
+    "github.com/jameswalker55/comfyui-various": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "JW 系列基础节点：整数/浮点/字符串/图像加载与缩放"
+    },
+    "github.com/jgrfw/comfyui-aicg3d": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "AICG3D 短剧工作台：面向 MiniMax H3 的无限时长视频、智能分段、独立素材库与无缝合成 ComfyUI 工作流。"
+    },
+    "github.com/jgrfw/comfyui-aicg3d-csr": {
+      "category": "video",
+      "tags": [
+        "短剧",
+        "MiniMax H3"
+      ],
+      "summary": "AICG3D 短剧工作流节点"
+    },
+    "github.com/jgrfw/comfyui-aicg3d-skills": {
+      "category": "video",
+      "tags": [
+        "短剧",
+        "MiniMax H3"
+      ],
+      "summary": "AICG3D 短剧工作流技能包"
+    },
+    "github.com/jgrfw/comfyui-charactercardstudio": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "ComfyUI Character Card Studio version https://img.shields.io/badge/version 1.2.1 blue 面向 Qwen Image 2.1 的 ComfyUI 角色卡与场景多视图自动生成插件。 一张角色图或任意场景图 → 自动补全多视图 / 表情 /…"
+    },
+    "github.com/jianzeki-dot/comfyui-ki-nodes": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "comfyui ki nodes 19 个 ComfyUI 自定义节点合集：360° 全景预览、MiniMax H3 音视频增强、Z Image 采样加速、SelfLift 渐进分辨率采样、视频调色台、宫格拼图。 ComfyUI https://img.shields.io/badge/ComfyUI Custom%…"
+    },
+    "github.com/jieg9341-lab/comfyui-krea2-styletransfer": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Training-free Krea2 style reference nodes for ComfyUI, with LoRA-like single-image transfer, experimental two-reference blending, low content leakage, and pres…"
+    },
+    "github.com/jlucasmcrell/comfyui-h3-multishot": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Multi-shot chaining for MiniMax-H3 audio+video: carry identity, voice and framing across shots so a sequence reads as one take."
+    },
+    "github.com/jtydhr88/comfyui-qwenmultiangle": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "A ComfyUI node for 3D camera angle control, outputs angle prompts for multi-angle image generation"
+    },
+    "github.com/jtydhr88/comfyui-workflow-encrypt": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "Encrypt your comfyui workflow, and share it with key"
+    },
+    "github.com/kevinzilin/anyswitch": {
+      "category": "node_toolkit",
+      "tags": [
+        "开关",
+        "逻辑"
+      ],
+      "summary": "万能判断切换节点：按条件在多个输入间自动路由"
+    },
+    "github.com/kijai/comfyui-florence2": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "Nodes to use Florence2 VLM for image vision tasks: object detection, captioning, segmentation and ocr"
+    },
+    "github.com/kijai/comfyui-gimm-vfi": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI nodes to use GIMM-VFI frame interpolation"
+    },
+    "github.com/kijai/comfyui-melbandroformer": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "ComfyUI wrapper nodes for WanVideo"
+    },
+    "github.com/kijai/comfyui-promptrelay": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "ComfyUI Prompt Relay WORK IN PROGRESS Original project: https://gordonchen19.github.io/Prompt Relay/ Prompt Relay Encode Smart The Smart node accepts a single …"
+    },
+    "github.com/kijai/comfyui-supir": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "Wrapper nodes to use SUPIR upscaling process in ComfyUI"
+    },
+    "github.com/kijai/comfyui-wanvideowrapper": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI wrapper nodes for WanVideo"
+    },
+    "github.com/kohya-ss/comfyui-anima-lllite": {
+      "category": "video",
+      "tags": [
+        "Anima",
+        "LLLite"
+      ],
+      "summary": "Anima LLLite 视频模型适配节点"
+    },
+    "github.com/kosinkadink/comfyui-advanced-controlnet": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "Nodes for scheduling ControlNet strength across timesteps and batched latents, as well as applying custom weights and attention masks."
+    },
+    "github.com/kosinkadink/comfyui-animatediff-evolved": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Improved AnimateDiff integration for ComfyUI."
+    },
+    "github.com/kosinkadink/comfyui-videohelpersuite": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Nodes related to video workflows"
+    },
+    "github.com/ky-2000/comfyui_pulid_flux_ll_facenet": {
+      "category": "face_character",
+      "tags": [
+        "人脸",
+        "角色一致性"
+      ],
+      "summary": "English README.md 解决插件 ComfyUI PuLID Flux https://github.com/balazik/ComfyUI PuLID Flux 存在的模型污染问题。 🆕 支持商业友好的FaceNet实现 作为InsightFace的替代方案，用于商业用途，无许可证限制。 支持使用 Te…"
+    },
+    "github.com/laogou-666/comfyui_lg_tools": {
+      "category": "image_edit",
+      "tags": [
+        "图像工具"
+      ],
+      "summary": "老狗工具集：图像处理相关实用节点"
+    },
+    "github.com/lbh-123-ai/comfyui_minimax_h3_latent_upscaler": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "English · 中文 ComfyUI Minimax H3 Latent Upscaler Minimax H3 视频生成专用 Latent 神经网络放大节点 学习型 · 高保真 · 2D 与 3D 双版本 📰 更新动态 2026 11 10 🚀 发布 2D 卷积版本 minimax h3 latent upsc…"
+    },
+    "github.com/lbouaraba/comfyui-krea2edit": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Krea 2 Identity Edit — in-context instruction-edit nodes for the Krea 2 model: source-image appearance preservation (VAE reference tokens + 3D-RoPE), image-gro…"
+    },
+    "github.com/liconstudio/comfyui-licon-msr": {
+      "category": "video",
+      "tags": [
+        "参考视频"
+      ],
+      "summary": "从定帧 MP4 生成参考视频，用于视频生成参考控制"
+    },
+    "github.com/lightricks/comfyui-ltxvideo": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Custom nodes for LTX-Video support in ComfyUI"
+    },
+    "github.com/lihaoyun6/comfyui-flashvsr_ultra_fast": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "ComfyUI FlashVSR Ultra Fast 在低显存环境下运行 FlashVSR，同时保持无伪影高质量输出。 📃English ./readme.md 更新日志 2025 10 24 新增长视频管道, 可显著降低长视频放大的显存用量 2025 10 21 项目首次发布, 引入了 tile dit 等功能,…"
+    },
+    "github.com/lihaoyun6/comfyui-llama-cpp_vlm": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "Run LLM/VLM models natively in ComfyUI based on llama.cpp"
+    },
+    "github.com/lquesada/comfyui-inpaint-cropandstitch": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "The '✂️ Inpaint Crop' and '✂️ Inpaint Stitch' nodes enable inpainting only on masked area very easily: crop the image around the masked area with the Crop node…"
+    },
+    "github.com/lrzjason/comfyui-qweneditutils": {
+      "category": "image_edit",
+      "tags": [
+        "Qwen"
+      ],
+      "summary": "Qwen 图像编辑常用工具节点集"
+    },
+    "github.com/ltdrdata/comfyui-impact-pack": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This node pack offers various detector nodes and detailer nodes that allow you to configure a workflow that automatically enhances facial details. And provide …"
+    },
+    "github.com/ltdrdata/comfyui-impact-subpack": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This node pack provides nodes that complement the Impact Pack, such as the UltralyticsDetectorProvider."
+    },
+    "github.com/ltdrdata/comfyui-inspire-pack": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This extension provides various nodes to support Lora Block Weight, Regional Nodes, Backend Cache, Prompt Utils, List Utils, Noise(Seed) Utils, ... and the Imp…"
+    },
+    "github.com/ltdrdata/comfyui-manager": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "ComfyUI-Manager provides features to install and manage custom nodes for ComfyUI, as well as various functionalities to assist with ComfyUI."
+    },
+    "github.com/ltdrdata/was-node-suite-comfyui": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "A massive node pack consisting of over 200 nodes, including image processing, masking, text handling, and arithmetic operations. NOTE: A replacement node pack …"
+    },
+    "github.com/m1kep/comfyliterals": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "Nodes: Int, Float, String, Operation, Checkpoint"
+    },
+    "github.com/martin-rizzo/comfyui-zimagepowernodes": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "A set of ComfyUI nodes designed specifically for the Z-Image / Z-Image-Turbo models. Pushing the best image generation model to its limits!"
+    },
+    "github.com/meeeyoai/comfyui_stringops": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "StringOps is a versatile text processing toolkit built for ComfyUI's node-based workflows"
+    },
+    "github.com/muyexiuluo/comfyui_muye": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "ComfyUI Muye nodes 📁 插件节点预览 2026年7月13日 更新:新增 图像反推相关节点 图像反推节点 基于 Qwen2.5 VL / Qwen3 VL / LLaVA 等多模态模型的图像描述与提示词处理节点。 🦞 反推模型加载 加载多模态模型供下游节点使用。自动扫描 Caption checkpo…"
+    },
+    "github.com/nkchocoai/comfyui-textonsegs": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Add a node for drawing text with CR Draw Text of ComfyUI_Comfyroll_CustomNodes to the area of SEGS detected by Ultralytics Detector of ComfyUI-Impact-Pack."
+    },
+    "github.com/noname19921992/comfyui-llama-te-english": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "ComfyUI Llama TE An ultra fast inference node for loading and running inference on Qwen / Gemma4 multimodal GGUF models within ComfyUI. Updates v3.4 Added a Sk…"
+    },
+    "github.com/noname19921992/goohaitools-comfyui-english": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "孤海工具箱（英文版）：综合实用节点集"
+    },
+    "github.com/nourepide/comfyui-allor": {
+      "category": "node_toolkit",
+      "tags": [
+        "透明度",
+        "性能"
+      ],
+      "summary": "注重透明度与性能优化的 ComfyUI 辅助节点"
+    },
+    "github.com/numz/comfyui-seedvr2_videoupscaler": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "SeedVR2 official ComfyUI integration: ByteDance-Seed's one-step diffusion-based video/image upscaling with memory-efficient inference"
+    },
+    "github.com/osterman-designs/comfyui-manage-downloads-button": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "ComfyUI Download Manager — Model Download Hub for the New Frontend A ComfyUI download manager bridge: bring ComfyUI Manager’s model catalog and download hub to…"
+    },
+    "github.com/paolaoshi/comfyui-llama_dapao": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "集成 Google Gemma 4 与阿里 Qwen 3.5 最新模型，为 ComfyUI 提供原生 LLM 调用能力，支持文本生成、图像理解及多模态工作流编排。"
+    },
+    "github.com/princepainter/comfyui-painternodes": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Video and image generation nodes for MiniMax H3, LTX, Wan2.2, Bernini, qwen image edit,flux image edit, and utility nodes."
+    },
+    "github.com/pythongosssss/comfyui-custom-scripts": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Enhancements & experiments for ComfyUI, mostly focusing on UI features"
+    },
+    "github.com/rgthree/rgthree-comfy": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Making ComfyUI more comfortable."
+    },
+    "github.com/sandiegodude/scg_localvlm": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "ComfyUI Qwen VL Nodes This repository provides ComfyUI nodes that wrap the latest vision language and language only checkpoints from the Qwen family. Both Qwen…"
+    },
+    "github.com/shadowcz007/comfyui-mixlab-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "3D, ScreenShareNode & FloatingVideoNode, SpeechRecognition & SpeechSynthesis, GPT, LoadImagesFromLocal, Layers, Other Nodes, ..."
+    },
+    "github.com/sipherxyz/comfyui-art-venture": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "综合工具节点集，侧重实用小功能"
+    },
+    "github.com/slahiri/comfyui-workflow-models-downloader": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "Scan workflows for required models and download them automatically from HuggingFace, CivitAI, and other sources. Features include filter dropdowns, Tavily AI-p…"
+    },
+    "github.com/slmonker/comfyui-moss-merge-presets": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "ComfyUI preset and per-layer Base+SFT merge node for MOSS-Image"
+    },
+    "github.com/smirnov75/comfyui-mxtoolkit": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "实用节点集：种子复用等常用辅助"
+    },
+    "github.com/smthemex/comfyui_flashvsr": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "FlashVSR锛歍owards Real-Time Diffusion-Based Streaming Video Super-Resolution锛寉ou can use it in comfyUI"
+    },
+    "github.com/smthemex/comfyui_uniblockswap": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "A universal swap node that supports ComfyUI native workflow, allowing 4_6G users to experience Klein9B or other large models"
+    },
+    "github.com/ssitu/comfyui_ultimatesdupscale": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "ComfyUI nodes for the Ultimate Stable Diffusion Upscale script by Coyote-A."
+    },
+    "github.com/stduhpf/comfyui-wanmoeksampler": {
+      "category": "sampling_accel",
+      "tags": [
+        "采样器",
+        "Wan"
+      ],
+      "summary": "Wan MoE 专用 K 采样器"
+    },
+    "github.com/storyicon/comfyui_segment_anything": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "Based on GroundingDino and SAM, use semantic strings to segment any element in an image. The comfyui version of sd-webui-segment-anything."
+    },
+    "github.com/sumeetprashant/comfyui-solattn": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "ComfyUI SolAttn A ComfyUI node that makes MiniMax H3 video generation faster. It runs NVIDIA's Sol Attn on RTX 50 series cards, which NVIDIA's own code refuses…"
+    },
+    "github.com/suzie1/comfyui_comfyroll_customnodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Custom nodes for SDXL and SD1.5 including Multi-ControlNet, LoRA, Aspect Ratio, Process Switches, and many more nodes. NOTE: Maintainer is changed to Suzie1 fr…"
+    },
+    "github.com/t8mars/comfyui-minimax-h3-audio-t8": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "MiniMax H3 joint AV, audio refine, long-video, reference control, motion analysis, temporal restoration, and acceleration nodes for ComfyUI"
+    },
+    "github.com/t8mars/comfyui-minimax-h3-prompt-enhancer-t8": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "Enhance MiniMax H3 video and image prompts, Seedance and HappyWan video prompts, Music 3 and YuE2 music text, Qwen Image and MOSS Image prompts with cloud, loc…"
+    },
+    "github.com/t8mars/comfyui-qwen-image-2.1-blockcache-t8": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "Experimental native Qwen-Image-2.1 block cache, spectral forecasting, and attention adapters."
+    },
+    "github.com/tenstrip/10s-comfy-nodes": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "LTX-2"
+      ],
+      "summary": "LTX-2 视频生成节点集：身份保持、潜空间锚定与采样提速"
+    },
+    "github.com/tfl-tfl/comfyui_text_translation": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "文本翻译 该自定义节点扩展 适用于 ComfyUI https://github.com/comfyanonymous/ComfyUI 。 现版本无需申请翻译API的密钥，直接使用即可。 该节点调用 Translators https://github.com/UlionTse/translators 库进行翻译，在…"
+    },
+    "github.com/tl2012tl/te-speed-vosr2": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "TE Speed VOSR2 1.0 VOSR2 图片与视频超分辨率放大 ComfyUI 节点，使用多项加速策略，对VOSR2在comfyui中的使用极致加速。为 VOSR https://github.com/cswry/VOSR 加入分块推理、显存调度、视频处理优化和 SageAttention。 模型下载： h…"
+    },
+    "github.com/tl2012tl/te_man": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "TE MAN v3.8.3 TE MAN 是首个专为 ComfyUI 打造的本地 + 在线 API 双线兼容无限画布插件，覆盖漫剧创作、提示词扩写、分镜生成、生图生视频、素材管理与AI助手等。插件为 ComfyUI 本地带来无限画布的创作体验，支持一键分镜、一键三视图、一键故事板、一键九宫格、自由裁切、多任务并发、资…"
+    },
+    "github.com/vrgamegirl19/comfyui-vrgamedevgirl": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "音乐视频"
+      ],
+      "summary": "场景化音乐视频与短片构建工具"
+    },
+    "github.com/wangweihong/comfyui-pose-gallery": {
+      "category": "controlnet_pose",
+      "tags": [
+        "姿态",
+        "图库"
+      ],
+      "summary": "姿态参考图库与控制节点"
+    },
+    "github.com/whatdreamscost/whatdreamscost-comfyui": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "LTX Director and a variety of other custom ComfyUI nodes and workflows"
+    },
+    "github.com/willmiao/comfyui-lora-manager": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "工作流",
+        "管理/下载"
+      ],
+      "summary": "Revolutionize your workflow with the ultimate LoRA companion for ComfyUI!"
+    },
+    "github.com/windecay/comfyui-reservedvram": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "A simple node that can dynamically adjust the reserved memory of a workflow in real-time."
+    },
+    "github.com/wjluoxiao/comfyui-jzl-minimax-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "JZL MiniMax H3 nodes for ComfyUI: reference-to-video conditioning, one-click comic creation tools and llama-cpp model loader (V1 + V3 hybrid)."
+    },
+    "github.com/wjluoxiao/xb_toolbox": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "XB_ToolBox: An easy-to-use ComfyUI custom node suite that streamlines workflow generation. Featuring exclusive data-flow logic and pioneering experimental kern…"
+    },
+    "github.com/xm6018924/bsai-asset-library-auto-list": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "素材清单"
+      ],
+      "summary": "从分镜/工作流中自动整理素材清单"
+    },
+    "github.com/xm6018924/bsai-comfyui-fasth3": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "BSAI ComfyUI FastH3 BSAI · ComfyUI 快速生成 H3 视频插件套件 / Fast H3 Video Generation Nodes for ComfyUI 4 步蒸馏 FastH3（v1/v0.2）+ 8 步 V2 （2026 09 15 发布）+ 3 步 TaoMate （阿里淘天…"
+    },
+    "github.com/xm6018924/bsai-comfyui-h3-accel-selector": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI H3 Accel Selector 按基座自动筛选 MiniMax H3 加速 LoRA 的插件。 为什么需要它 MiniMax H3 有两棵主干： fl2va （文生/首尾帧）和 ref2va （参考生）。这两棵主干的 张量 key 集合完全相同 。所有公开的加速 LoRA 都是针对其中一…"
+    },
+    "github.com/xm6018924/bsai-comfyui-h3-film-factory": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI H3 Film Factory ｜ BSAI ComfyUI H3 Film Factory MiniMax H3 电影工厂 — 多 Clip 分镜逐帧生成 + 单 Clip 重渲染 + 参考图资产库 + 二次采样画质修复 + per Clip 实时预览解码 A complete film …"
+    },
+    "github.com/xm6018924/bsai-comfyui-sol-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI Sol H3 ｜ BSAI ComfyUI Sol H3 MiniMax H3 一键高速推理插件 — Sol Attn 稀疏注意力 + FastH3 4 步蒸馏 + Fused Modulation + Chunk FeedForward + 双采 Self Lift One click h…"
+    },
+    "github.com/xm6018924/bsai-comfyui-vdn-minimax-h3": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI vdn minimax h3 ｜ BSAI ComfyUI vdn minimax h3 VDN H3（Video DeltaNet on MiniMax H3）一站式节点套件 / All in one node suite for VDN H3 中英双语文档 / Bilingual doc…"
+    },
+    "github.com/xm6018924/bsai-comfyui_contextual-series": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI ComfyUI Contextual Series Extract reference frames from a previously generated video to maintain visual consistency characters, scenes, props, lighting, c…"
+    },
+    "github.com/xm6018924/bsai-h3-upscale-4k": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "BSAI H3 upscale 4K English overview — full details in Chinese sections below. / 英文概览，详细中文说明见下文。 AI 4K Upscale plugin for MiniMax H3 video/images ComfyUI pixel …"
+    },
+    "github.com/xm6018924/bsai-lora-stack": {
+      "category": "model_loading",
+      "tags": [
+        "模型",
+        "LoRA"
+      ],
+      "summary": "BSAI Lora Stack（BSAI LoRA 集） 中文 | English README.en.md 一个节点串联加载多条 LoRA，面向 Qwen Image 2.1（及任意扩散模型）工作流。 功能 lora count 路数开关（1 ~ 12，默认 3） ：节点只显示前 N 行，其余自动隐藏（节点短而整洁…"
+    },
+    "github.com/xm6018924/bsai-minimax-h3-prompt": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "BSAI MiniMAX H3 Prompt English overview full Chinese details below . / 英文总览，详细中文说明见下文。 What This Is / 插件简介 A ComfyUI custom node pack that turns MiniMax H3 tex…"
+    },
+    "github.com/xm6018924/bsai-qwen-prompt-enhancer": {
+      "category": "llm_vision",
+      "tags": [
+        "提示词增强",
+        "Qwen"
+      ],
+      "summary": "基于 Qwen 的提示词自动增强节点"
+    },
+    "github.com/xm6018924/bsai_comfyui_nodes": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "BSAI ComfyUI Nodes ｜ BSAI ComfyUI Nodes BSAI 自定义 ComfyUI 节点合集 / BSAI Custom Nodes Collection for ComfyUI 整合视频处理、图像处理、音频处理、LLM 推理、AI 生成等多种功能节点，共 28 个节点 。 A coll…"
+    },
+    "github.com/xm6018924/bsai_premiere_pro": {
+      "category": "video",
+      "tags": [
+        "视频处理"
+      ],
+      "summary": "BSAI Premiere Pro 视频处理节点"
+    },
+    "github.com/xmarre/comfyui-spectrum-minimax-h3": {
+      "category": "sampling_accel",
+      "tags": [
+        "采样加速",
+        "MiniMax H3"
+      ],
+      "summary": "Spectrum 频谱特征预测，加速 MiniMax H3 采样"
+    },
+    "github.com/yaserjaradeh/comfyui-yaser-nodes": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "yaser 综合工具节点"
+    },
+    "github.com/yawiii/comfyui-prompt-assistant": {
+      "category": "prompt_text",
+      "tags": [
+        "提示词",
+        "文本处理"
+      ],
+      "summary": "Prompt Assistant is a versatile, all-in-one prompt utility that offers one-click access to any online or local LLM. It features seamless prompt translation, re…"
+    },
+    "github.com/yolain/comfyui-easy-media": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "A ComfyUI custom node package for streamlined media loading and video pipeline assembly. Provides intuitive nodes that simplify media resource loading with use…"
+    },
+    "github.com/yolain/comfyui-easy-sam3": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "A ComfyUI custom node package for segment anything 3"
+    },
+    "github.com/yolain/comfyui-easy-use": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "To enhance the usability of ComfyUI, optimizations and integrations have been implemented for several commonly used nodes."
+    },
+    "github.com/yuan-sio2/comfyui-yuan-tool": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "ComfyUI Yuan Tool ComfyUI 自定义节点集，面向 MiniMax H3 视频生成的 时间轴工作流 工具，含图像、文本、音频、CLIP 时间轴与引导注入等节点。 安装 依赖（ requirements.txt ）： opencv python 、 numpy 、 Pillow 、 color ma…"
+    },
+    "github.com/yusu-02/yusu-whatdreamscost-comfyui": {
+      "category": "video",
+      "tags": [
+        "LTX",
+        "视频生成"
+      ],
+      "summary": "LTX Director 等视频生成相关节点与工作流"
+    },
+    "github.com/zml-w/comfyui-zml-image": {
+      "category": "image_edit",
+      "tags": [
+        "图像",
+        "蒙版"
+      ],
+      "summary": "图像与蒙版相关的实用节点集"
+    },
+    "gitlab.com/pixaroma/comfyui-pixaroma": {
+      "category": "image_edit",
+      "tags": [
+        "图像编辑",
+        "抠图/修复"
+      ],
+      "summary": "ComfyUI Pixaroma Nodes and canvas tools that make ComfyUI easier to use. Load, resize, preview and save images. Write and reuse prompts. Switch parts of a work…"
+    },
+    "goohai-imagelibrary-comfyui": {
+      "category": "image_edit",
+      "tags": [
+        "图库"
+      ],
+      "summary": "孤海图片库：本地图片浏览与载入"
+    },
+    "goohaitools-comfyui": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "孤海工具箱：综合实用节点集"
+    },
+    "goohaitools-comfyui-english": {
+      "category": "node_toolkit",
+      "tags": [
+        "工具集"
+      ],
+      "summary": "孤海工具箱（英文版）：综合实用节点集"
+    },
+    "masquerade-nodes-comfyui": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "This is a low-dependency node pack primarily dealing with masks. The author recommends using Impact-Pack instead (unless you specifically have trouble installi…"
+    },
+    "qwen3-tts-comfyui": {
+      "category": "audio",
+      "tags": [
+        "音频",
+        "语音/TTS"
+      ],
+      "summary": "ComfyUI Qwen TTS English README.md | 中文版 节点截图 example/example.png 基于阿里巴巴 Qwen 团队开源的 Qwen3 TTS 项目，为 ComfyUI 实现的语音合成自定义节点。 📋 更新日志 2026 04 12 v1.0.7 : 移除 QwenTTSC…"
+    },
+    "res4lyf": {
+      "category": "sampling_accel",
+      "tags": [
+        "加速",
+        "显存优化"
+      ],
+      "summary": "Advanced samplers with new noise scaling math to enable SDE sampling with all publicly available rectified flow models; new unsampling/noise inversion methods …"
+    },
+    "rgthree-comfy": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "Making ComfyUI more comfortable."
+    },
+    "scg_localvlm": {
+      "category": "llm_vision",
+      "tags": [
+        "大模型",
+        "视觉理解/反推"
+      ],
+      "summary": "ComfyUI Qwen VL Nodes This repository provides ComfyUI nodes that wrap the latest vision language and language only checkpoints from the Qwen family. Both Qwen…"
+    },
+    "sdpose-ood": {
+      "category": "controlnet_pose",
+      "tags": [
+        "ControlNet",
+        "姿态控制"
+      ],
+      "summary": "中文说明 README ZH.md SDPose OOD for ComfyUI Introduction This project is a ComfyUI custom node implementation of SDPose OOD https://github.com/T S Liang/SDPose OO…"
+    },
+    "snapref": {
+      "category": "face_character",
+      "tags": [
+        "参考图",
+        "角色一致"
+      ],
+      "summary": "MOSS-Image 参考图适配：保持角色/主体一致性"
+    },
+    "snapref-forge-neo": {
+      "category": "face_character",
+      "tags": [
+        "参考图",
+        "角色一致"
+      ],
+      "summary": "SnapRef 参考图适配（Forge Neo 版）"
+    },
+    "snapref-moss": {
+      "category": "face_character",
+      "tags": [
+        "参考图",
+        "角色一致"
+      ],
+      "summary": "MOSS-Image 参考图适配：保持角色/主体一致性"
+    },
+    "te-speed-vosr2": {
+      "category": "upscale_restore",
+      "tags": [
+        "超分",
+        "画质修复"
+      ],
+      "summary": "TE Speed VOSR2 1.0 VOSR2 图片与视频超分辨率放大 ComfyUI 节点，使用多项加速策略，对VOSR2在comfyui中的使用极致加速。为 VOSR https://github.com/cswry/VOSR 加入分块推理、显存调度、视频处理优化和 SageAttention。 模型下载： h…"
+    },
+    "te_man": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "TE MAN v3.8.3 TE MAN 是首个专为 ComfyUI 打造的本地 + 在线 API 双线兼容无限画布插件，覆盖漫剧创作、提示词扩写、分镜生成、生图生视频、素材管理与AI助手等。插件为 ComfyUI 本地带来无限画布的创作体验，支持一键分镜、一键三视图、一键故事板、一键九宫格、自由裁切、多任务并发、资…"
+    },
+    "was-node-suite-comfyui": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "A massive node pack consisting of over 200 nodes, including image processing, masking, text handling, and arithmetic operations. NOTE: A replacement node pack …"
+    },
+    "whatdreamscost-comfyui": {
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "动画"
+      ],
+      "summary": "LTX Director and a variety of other custom ComfyUI nodes and workflows"
+    },
+    "xb_toolbox": {
+      "category": "node_toolkit",
+      "tags": [
+        "节点增强",
+        "效率工具"
+      ],
+      "summary": "XB_ToolBox: An easy-to-use ComfyUI custom node suite that streamlines workflow generation. Featuring exclusive data-flow logic and pioneering experimental kern…"
+    },
+    "yusu-whatdreamscost-comfyui": {
+      "category": "video",
+      "tags": [
+        "LTX",
+        "视频生成"
+      ],
+      "summary": "LTX Director 等视频生成相关节点与工作流"
+    }
+  }
+}

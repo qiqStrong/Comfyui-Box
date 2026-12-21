@@ -1726,7 +1726,9 @@
       "updates": "Updates",
       "updatesOnly": "Updates Only",
       "hideDisabled": "Hide Disabled Plugins",
-      "showDisabled": "Show Disabled Plugins"
+      "showDisabled": "Show Disabled Plugins",
+      "category": "Filter by category",
+      "allCategories": "All categories ({count})"
     },
     "badge": {
       "show": "Show sidebar update badge",
@@ -1765,7 +1767,8 @@
         "installDate": "Install Date",
         "updateTime": "Update Time",
         "actions": "Actions"
-      }
+      },
+      "noMatchingPlugins": "No plugins match the current filters"
     },
     "row": {
       "dependencies": "Deps",
@@ -1852,6 +1855,14 @@
       "extendedEmptyTitle": "No more plugins found",
       "extendedEmptyDesc": "GitHub returned no marketplace-missing plugins matching this keyword, or they are all already in the marketplace.",
       "extendedSearchHint": "No initial results — click \"Extended Search\" above to search GitHub for more."
+    },
+    "readme": {
+      "view": "View README",
+      "noReadme": "This plugin has no README",
+      "subtitle": "README content from the plugin folder, selected by your interface language",
+      "loading": "Loading README...",
+      "loadFailed": "Failed to load README",
+      "openFolder": "Open folder"
     }
   },
   "pluginMarket": {
@@ -1997,7 +2008,7 @@
       "links": "Links",
       "types": "Types",
       "plugins": "Plugins",
-      "virtualHint": "{{count}} more virtual nodes (Reroute / Note), not counted"
+      "virtualHint": "{count} more virtual nodes (Reroute / Note), not counted"
     },
     "info": {
       "title": "Workflow Info",
@@ -2051,7 +2062,12 @@
       "graph": "Node Graph",
       "noRawData": "Cannot read the raw data of this workflow",
       "loadingRawData": "Loading raw data…",
-      "apiFormatHint": "This file is in API format: nodes can be counted but no graph can be drawn"
+      "apiFormatHint": "This file is in API format: nodes can be counted but no graph can be drawn",
+      "analyzeNodes": "Analyze nodes & plugins",
+      "analyzing": "Analyzing nodes…",
+      "analyzeHint": "Resolve which plugins this workflow uses on demand; custom_nodes is scanned only when the local map is missing or stale, never on page entry.",
+      "analyzeFailed": "Analysis failed, please try again later",
+      "rescan": "Rescan"
     },
     "viewModes": {
       "list": "Compact List",
@@ -3041,16 +3057,16 @@
         "description": "Detected Git repository permission issue, cannot access version info. This usually happens after switching user accounts or copying the repository from another location.",
         "hint": "Tip: The fix operation will add this repository to Git's safe directory list."
       },
-  "network": {
-    "title": "Network Connection Failed",
-    "description": "Cannot connect to remote repository. Please check network connection or remote repository URL.",
-    "hint": "Tip: If using proxy, please ensure proxy settings are correct."
-  },
-  "repoBroken": {
-    "title": "ComfyUI Repository Corrupted",
-    "description": "A Git reference file is corrupted (for example, a branch ref with empty content), so Git refuses every fetch. This is not a network problem - retrying or changing proxy will not help. Invalid references have been cleaned automatically; click retry. If the version list appears, simply switch to the target version to recover; only reinstall the ComfyUI core when the list is still empty.",
-    "hint": "Tip: Reinstalling the core keeps models and custom_nodes, it only rebuilds the Git repository."
-  },
+      "network": {
+        "title": "Network Connection Failed",
+        "description": "Cannot connect to remote repository. Please check network connection or remote repository URL.",
+        "hint": "Tip: If using proxy, please ensure proxy settings are correct."
+      },
+      "repoBroken": {
+        "title": "ComfyUI Repository Corrupted",
+        "description": "A Git reference file is corrupted (for example, a branch ref with empty content), so Git refuses every fetch. This is not a network problem - retrying or changing proxy will not help. Invalid references have been cleaned automatically; click retry. If the version list appears, simply switch to the target version to recover; only reinstall the ComfyUI core when the list is still empty.",
+        "hint": "Tip: Reinstalling the core keeps models and custom_nodes, it only rebuilds the Git repository."
+      },
       "branchNotFound": {
         "title": "Remote Branch Not Found",
         "description": "Remote branch '{branch}' does not exist. May be wrong branch name or remote hasn't pushed this branch yet.",
@@ -3515,7 +3531,8 @@
       "previewShortEdge": "Preview Short Edge",
       "previewShortEdgeTooltip": "Preview image short edge in pixels, range 100-400",
       "saveConfig": "Save Configuration"
-    }
+    },
+    "loadingMore": "Showing {shown} of {total}, scroll for more"
   },
   "workspace": {
     "saveFailed": "Save failed",

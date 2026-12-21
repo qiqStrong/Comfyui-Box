@@ -1,0 +1,418 @@
+{
+  "10s-comfy-nodes": {
+    "category": "video",
+    "tags": [
+      "视频生成",
+      "LTX-2"
+    ],
+    "summary": "LTX-2 视频生成节点集：身份保持、潜空间锚定与采样提速"
+  },
+  "ai-pose-gallery": {
+    "category": "controlnet_pose",
+    "tags": [
+      "姿态",
+      "图库"
+    ],
+    "summary": "姿态参考图库：选择姿态图用于控制生成"
+  },
+  "ai-pose-gallery-zh": {
+    "category": "controlnet_pose",
+    "tags": [
+      "姿态",
+      "图库"
+    ],
+    "summary": "姿态参考图库：选择姿态图用于控制生成"
+  },
+  "anyswitch": {
+    "category": "node_toolkit",
+    "tags": [
+      "开关",
+      "逻辑"
+    ],
+    "summary": "万能判断切换节点：按条件在多个输入间自动路由"
+  },
+  "bsai-asset-library-auto-list": {
+    "category": "workflow_mgmt",
+    "tags": [
+      "素材清单"
+    ],
+    "summary": "从分镜/工作流中自动整理素材清单"
+  },
+  "bsai-qwen-prompt-enhancer": {
+    "category": "llm_vision",
+    "tags": [
+      "提示词增强",
+      "Qwen"
+    ],
+    "summary": "基于 Qwen 的提示词自动增强节点"
+  },
+  "bsai_premiere_pro": {
+    "category": "video",
+    "tags": [
+      "视频处理"
+    ],
+    "summary": "BSAI Premiere Pro 视频处理节点"
+  },
+  "cg-use-everywhere": {
+    "category": "node_toolkit",
+    "tags": [
+      "连线增强"
+    ],
+    "summary": "数据广播节点：无需连线即可把值发送到任意节点"
+  },
+  "civitai-comfy-nodes": {
+    "category": "node_toolkit",
+    "tags": [
+      "Civitai",
+      "API"
+    ],
+    "summary": "通过 Civitai Orchestration API 调用云端模型生成图像/视频的节点"
+  },
+  "comfyui-3dposeeditor": {
+    "category": "controlnet_pose",
+    "tags": [
+      "姿态",
+      "3D"
+    ],
+    "summary": "3D 姿态编辑器：摆姿势导出姿态图"
+  },
+  "comfyui-aicg3d-csr": {
+    "category": "video",
+    "tags": [
+      "短剧",
+      "MiniMax H3"
+    ],
+    "summary": "AICG3D 短剧工作流节点"
+  },
+  "comfyui-aicg3d-skills": {
+    "category": "video",
+    "tags": [
+      "短剧",
+      "MiniMax H3"
+    ],
+    "summary": "AICG3D 短剧工作流技能包"
+  },
+  "comfyui-allor": {
+    "category": "node_toolkit",
+    "tags": [
+      "透明度",
+      "性能"
+    ],
+    "summary": "注重透明度与性能优化的 ComfyUI 辅助节点"
+  },
+  "comfyui-anima-lllite": {
+    "category": "video",
+    "tags": [
+      "Anima",
+      "LLLite"
+    ],
+    "summary": "Anima LLLite 视频模型适配节点"
+  },
+  "comfyui-art-venture": {
+    "category": "node_toolkit",
+    "tags": [
+      "工具集"
+    ],
+    "summary": "综合工具节点集，侧重实用小功能"
+  },
+  "comfyui-artfat-moss-bbox": {
+    "category": "image_edit",
+    "tags": [
+      "MOSS",
+      "框选布局"
+    ],
+    "summary": "MOSS-Image 布局框选：在画布上画框生成参考布局图"
+  },
+  "comfyui-artfat-resolution": {
+    "category": "node_toolkit",
+    "tags": [
+      "分辨率"
+    ],
+    "summary": "分辨率预设与计算工具节点"
+  },
+  "comfyui-berninistudio": {
+    "category": "video",
+    "tags": [
+      "视频编辑",
+      "Bernini"
+    ],
+    "summary": "Bernini 视频编辑单节点封装"
+  },
+  "comfyui-box_bridge": {
+    "category": "node_toolkit",
+    "tags": [
+      "桥接"
+    ],
+    "summary": "Comfyui-Box 桥接节点"
+  },
+  "comfyui-danbooru-gallery": {
+    "category": "node_toolkit",
+    "tags": [
+      "图库",
+      "标签"
+    ],
+    "summary": "Danbooru 图库迁移与标签管理工具"
+  },
+  "comfyui-krea2-conditioning": {
+    "category": "sampling_accel",
+    "tags": [
+      "条件控制",
+      "Krea 2"
+    ],
+    "summary": "Krea 2 逐层条件控制，尽量保持画质"
+  },
+  "comfyui-lcs": {
+    "category": "image_edit",
+    "tags": [
+      "调色",
+      "潜空间"
+    ],
+    "summary": "潜空间色彩调整：亮度、色调与对比度"
+  },
+  "comfyui-licon-msr": {
+    "category": "video",
+    "tags": [
+      "参考视频"
+    ],
+    "summary": "从定帧 MP4 生成参考视频，用于视频生成参考控制"
+  },
+  "comfyui-mxtoolkit": {
+    "category": "node_toolkit",
+    "tags": [
+      "工具集"
+    ],
+    "summary": "实用节点集：种子复用等常用辅助"
+  },
+  "comfyui-pose-gallery": {
+    "category": "controlnet_pose",
+    "tags": [
+      "姿态",
+      "图库"
+    ],
+    "summary": "姿态参考图库与控制节点"
+  },
+  "comfyui-prompt-library-suite": {
+    "category": "prompt_text",
+    "tags": [
+      "提示词库"
+    ],
+    "summary": "提示词库套件：提示词管理与复用"
+  },
+  "comfyui-promptlibrarysuite": {
+    "category": "prompt_text",
+    "tags": [
+      "提示词库"
+    ],
+    "summary": "提示词库套件：提示词管理与复用"
+  },
+  "comfyui-qweneditutils": {
+    "category": "image_edit",
+    "tags": [
+      "Qwen"
+    ],
+    "summary": "Qwen 图像编辑常用工具节点集"
+  },
+  "comfyui-rtx-simple": {
+    "category": "upscale_restore",
+    "tags": [
+      "超分",
+      "RTX"
+    ],
+    "summary": "基于 RTX 的视频超分放大节点"
+  },
+  "comfyui-secnodes": {
+    "category": "image_edit",
+    "tags": [
+      "视频分割",
+      "蒙版"
+    ],
+    "summary": "SeC 视频目标分割节点，输出高质量蒙版"
+  },
+  "comfyui-spectrum-minimax-h3": {
+    "category": "sampling_accel",
+    "tags": [
+      "采样加速",
+      "MiniMax H3"
+    ],
+    "summary": "Spectrum 频谱特征预测，加速 MiniMax H3 采样"
+  },
+  "comfyui-various": {
+    "category": "node_toolkit",
+    "tags": [
+      "工具集"
+    ],
+    "summary": "JW 系列基础节点：整数/浮点/字符串/图像加载与缩放"
+  },
+  "comfyui-vrgamedevgirl": {
+    "category": "video",
+    "tags": [
+      "视频生成",
+      "音乐视频"
+    ],
+    "summary": "场景化音乐视频与短片构建工具"
+  },
+  "comfyui-wanmoeksampler": {
+    "category": "sampling_accel",
+    "tags": [
+      "采样器",
+      "Wan"
+    ],
+    "summary": "Wan MoE 专用 K 采样器"
+  },
+  "comfyui-whitejade-image": {
+    "category": "image_edit",
+    "tags": [
+      "高低频分离"
+    ],
+    "summary": "Photoshop 式高低频分离/混合与潜空间预设节点"
+  },
+  "comfyui-xiaozhuguang": {
+    "category": "audio",
+    "tags": [
+      "TTS",
+      "音色克隆"
+    ],
+    "summary": "AudioDiT 离线 TTS、音色克隆与媒体库"
+  },
+  "comfyui-yaser-nodes": {
+    "category": "node_toolkit",
+    "tags": [
+      "工具集"
+    ],
+    "summary": "yaser 综合工具节点"
+  },
+  "comfyui-yuancut": {
+    "category": "video",
+    "tags": [
+      "视频剪辑"
+    ],
+    "summary": "视频剪辑与裁切处理节点"
+  },
+  "comfyui-zml-image": {
+    "category": "image_edit",
+    "tags": [
+      "图像",
+      "蒙版"
+    ],
+    "summary": "图像与蒙版相关的实用节点集"
+  },
+  "comfyui_lg_tools": {
+    "category": "image_edit",
+    "tags": [
+      "图像工具"
+    ],
+    "summary": "老狗工具集：图像处理相关实用节点"
+  },
+  "comfyui_painternodes": {
+    "category": "image_edit",
+    "tags": [
+      "多模型生成"
+    ],
+    "summary": "MiniMax H3、LTX、Wan 等模型的图像/视频生成节点"
+  },
+  "comfyui_vnccs": {
+    "category": "face_character",
+    "tags": [
+      "角色",
+      "视觉小说"
+    ],
+    "summary": "VNCCS 视觉小说角色创建套件"
+  },
+  "comfyui_vnccs_utils": {
+    "category": "controlnet_pose",
+    "tags": [
+      "姿态",
+      "3D"
+    ],
+    "summary": "VNCCS 工具节点：Pose Studio、UniCanvas 与 3D Factory"
+  },
+  "comfyui_yan-cut": {
+    "category": "video",
+    "tags": [
+      "视频剪辑"
+    ],
+    "summary": "视频剪辑与裁切处理节点"
+  },
+  "controlaltai-nodes": {
+    "category": "node_toolkit",
+    "tags": [
+      "QoL",
+      "分辨率计算"
+    ],
+    "summary": "ControlAltAI 效率节点：分辨率计算与常用辅助"
+  },
+  "derfuu_comfyui_moddednodes": {
+    "category": "node_toolkit",
+    "tags": [
+      "工具集"
+    ],
+    "summary": "Derfuu 实用节点集"
+  },
+  "duck_nodes": {
+    "category": "node_toolkit",
+    "tags": [
+      "数据读取"
+    ],
+    "summary": "从 Google Sheets/Docs、Excel、Word、TXT 读取数据"
+  },
+  "editutils": {
+    "category": "image_edit",
+    "tags": [
+      "图像编辑"
+    ],
+    "summary": "图像编辑实用节点"
+  },
+  "goohai-imagelibrary-comfyui": {
+    "category": "image_edit",
+    "tags": [
+      "图库"
+    ],
+    "summary": "孤海图片库：本地图片浏览与载入"
+  },
+  "goohaitools-comfyui": {
+    "category": "node_toolkit",
+    "tags": [
+      "工具集"
+    ],
+    "summary": "孤海工具箱：综合实用节点集"
+  },
+  "goohaitools-comfyui-english": {
+    "category": "node_toolkit",
+    "tags": [
+      "工具集"
+    ],
+    "summary": "孤海工具箱（英文版）：综合实用节点集"
+  },
+  "snapref": {
+    "category": "face_character",
+    "tags": [
+      "参考图",
+      "角色一致"
+    ],
+    "summary": "MOSS-Image 参考图适配：保持角色/主体一致性"
+  },
+  "snapref-forge-neo": {
+    "category": "face_character",
+    "tags": [
+      "参考图",
+      "角色一致"
+    ],
+    "summary": "SnapRef 参考图适配（Forge Neo 版）"
+  },
+  "snapref-moss": {
+    "category": "face_character",
+    "tags": [
+      "参考图",
+      "角色一致"
+    ],
+    "summary": "MOSS-Image 参考图适配：保持角色/主体一致性"
+  },
+  "yusu-whatdreamscost-comfyui": {
+    "category": "video",
+    "tags": [
+      "LTX",
+      "视频生成"
+    ],
+    "summary": "LTX Director 等视频生成相关节点与工作流"
+  }
+}

@@ -473,6 +473,30 @@ class GalleryStorage:
                 return asset
         return None
 
+    def update_assets_batch(self, updates: dict[str, dict]) -> int:
+        """批量更新资产字段并只落盘一次（用于视频缩略图回填等批量场景）
+
+        Args:
+            updates: {asset_id: {字段名: 值}}
+        Returns:
+            实际命中的资产数量
+        """
+        if not updates:
+            return 0
+        data = self.load()
+        updated = 0
+        for asset in data.assets:
+            changes = updates.get(asset.id)
+            if not changes:
+                continue
+            for key, value in changes.items():
+                if hasattr(asset, key):
+                    setattr(asset, key, value)
+            updated += 1
+        if updated:
+            self.save()
+        return updated
+
     def delete_asset(self, asset_id: str) -> bool:
         """删除资产（从数据中移除）"""
         data = self.load()

@@ -8,7 +8,7 @@
 
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Edit2, Trash2, AlertTriangle } from 'lucide-react'
+import { Edit2, Trash2, AlertTriangle, Star } from 'lucide-react'
 import { Button } from '../ui/Button'
 import {
   Dialog,
@@ -20,6 +20,10 @@ interface PromptListProps {
   presets: SystemPromptPreset[]
   onEdit: (preset: SystemPromptPreset) => void
   onDelete: (presetId: string) => void
+  /** 当前全局默认预设 ID */
+  defaultPresetId?: string | null
+  /** 设为默认预设回调 */
+  onSetDefault?: (presetId: string) => void
   className?: string
 }
 
@@ -27,6 +31,8 @@ export const PromptList: React.FC<PromptListProps> = React.memo(({
   presets,
   onEdit,
   onDelete,
+  defaultPresetId = null,
+  onSetDefault,
   className = ''
 }) => {
   const { t } = useTranslation()
@@ -79,8 +85,13 @@ export const PromptList: React.FC<PromptListProps> = React.memo(({
           >
             {/* 预设信息 */}
             <div className="min-w-0 flex-1">
-              <h4 className="mb-1 text-sm font-medium text-foreground">
-                {preset.name}
+              <h4 className="mb-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
+                <span className="truncate">{preset.name}</span>
+                {preset.id === defaultPresetId && (
+                  <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-normal text-primary">
+                    默认
+                  </span>
+                )}
               </h4>
               <p className="line-clamp-1 text-xs text-muted-foreground">
                 {preset.content}
@@ -88,7 +99,18 @@ export const PromptList: React.FC<PromptListProps> = React.memo(({
             </div>
             
             {/* 操作按钮 */}
-            <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+            <div className="flex items-center gap-1">
+              {onSetDefault && preset.id !== defaultPresetId && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onSetDefault(preset.id)}
+                  title="设为默认预设"
+                  className="size-8"
+                >
+                  <Star className="size-4" />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"

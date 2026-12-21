@@ -1,0 +1,73 @@
+{
+  "_说明": "把本文件复制到 <用户数据根>/config/plugin_categories.user.json 后按需修改；改动保存后下次打开插件管理自动生效，无需重启，也无需改随包文件。",
+  "_字段说明": {
+    "categories": "新增或覆盖分类：id/name/description/strong_keywords/keywords/tags；同 id 会覆盖随包分类定义",
+    "user_rules": "自定义分类规则，按顺序匹配；match 内 names/urls/keywords 同时填写时为 AND，同一字段多个值为 OR；names 支持通配符（如 wan-*），urls 为仓库地址子串，keywords 匹配 插件名+仓库+简介+README",
+    "overrides": "按插件目录名或仓库地址直接指定分类，优先级最高"
+  },
+  "categories": [
+    {
+      "id": "my_favorite",
+      "name": "我的常用",
+      "description": "个人重点关注的插件",
+      "strong_keywords": [
+        "my-plugin"
+      ],
+      "keywords": [],
+      "tags": [
+        "常用"
+      ]
+    }
+  ],
+  "user_rules": [
+    {
+      "match": {
+        "names": [
+          "wan-*",
+          "ComfyUI-*-H3*"
+        ],
+        "keywords": [
+          "video"
+        ]
+      },
+      "category": "video",
+      "tags": [
+        "视频生成",
+        "MiniMax"
+      ],
+      "summary": "视频生成相关插件"
+    },
+    {
+      "match": {
+        "urls": [
+          "github.com/minimax-ai"
+        ]
+      },
+      "category": "video",
+      "tags": [
+        "MiniMax"
+      ]
+    },
+    {
+      "match": {
+        "names": [
+          "*face*",
+          "*instantid*"
+        ]
+      },
+      "category": "face_character",
+      "tags": [
+        "人脸"
+      ]
+    }
+  ],
+  "overrides": {
+    "ComfyUI-Manager": {
+      "category": "workflow_mgmt",
+      "tags": [
+        "插件管理"
+      ],
+      "summary": "插件与自定义节点安装管理器"
+    }
+  }
+}

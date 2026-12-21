@@ -38,6 +38,8 @@ export const PromptManagementDialog: React.FC<PromptManagementDialogProps> = Rea
     createPreset,
     updatePreset,
     deletePreset,
+    defaultPresetId,
+    setDefaultPreset,
     isLoading,
     error
   } = useSystemPromptStore()
@@ -64,6 +66,11 @@ export const PromptManagementDialog: React.FC<PromptManagementDialogProps> = Rea
     setShowForm(true)
   }
   
+  // 处理设为默认预设
+  const handleSetDefault = async (presetId: string) => {
+    await setDefaultPreset(presetId)
+  }
+
   // 处理删除预设
   const handleDelete = async (presetId: string) => {
     const success = await deletePreset(presetId)
@@ -164,6 +171,8 @@ export const PromptManagementDialog: React.FC<PromptManagementDialogProps> = Rea
                   presets={presets}
                   onEdit={handleEdit}
                   onDelete={handleDelete}
+                  defaultPresetId={defaultPresetId}
+                  onSetDefault={handleSetDefault}
                 />
               )}
             </div>

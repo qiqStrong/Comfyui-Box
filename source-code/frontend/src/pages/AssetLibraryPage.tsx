@@ -124,7 +124,35 @@ export default function AssetLibraryPage() {
     incrementalScanLibrary()
   }, [loadData, incrementalScanLibrary])
 
-  const filteredAssets = getFilteredAssets()
+  // 逐项订阅筛选条件：getFilteredAssets 内部读取 store，若不订阅这些字段，
+  // 切换类型/模型/日期等筛选时页面不会重渲染，网格仍停留在旧结果
+  const searchQuery = useAssetStore((state) => state.searchQuery)
+  const typeFilter = useAssetStore((state) => state.typeFilter)
+  const onlyWithWorkflow = useAssetStore((state) => state.onlyWithWorkflow)
+  const modelFilter = useAssetStore((state) => state.modelFilter)
+  const dateFilter = useAssetStore((state) => state.dateFilter)
+  const ratingFilter = useAssetStore((state) => state.ratingFilter)
+  const sortBy = useAssetStore((state) => state.sortBy)
+  const sortDir = useAssetStore((state) => state.sortDir)
+  const showFoldersInList = useAssetStore((state) => state.showFoldersInList)
+  const filteredAssets = useMemo(
+    () => getFilteredAssets(),
+    [
+      getFilteredAssets,
+      assets,
+      categories,
+      selectedCategoryId,
+      searchQuery,
+      typeFilter,
+      onlyWithWorkflow,
+      modelFilter,
+      dateFilter,
+      ratingFilter,
+      sortBy,
+      sortDir,
+      showFoldersInList
+    ]
+  )
 
   const theaterAsset = useMemo(
     () => (theaterAssetId ? assets.find((a) => a.id === theaterAssetId) ?? null : null),

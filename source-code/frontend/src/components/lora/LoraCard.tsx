@@ -61,6 +61,9 @@ const isVideoFile = (filename: string): boolean => {
   return ext === 'mp4' || ext === 'webm' || ext === 'mov'
 }
 
+// 预览文件列表缓存（按模型 id），卸载重挂后无需再请求桥接
+const previewListCache = new Map<string, string[]>()
+
 export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraCard({
   id,
   name,
@@ -149,11 +152,16 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
   useEffect(() => { setEditedWeight(defaultWeight || '') }, [defaultWeight])
   useEffect(() => { setEditedSampler(recommendedSampler || '') }, [recommendedSampler])
 
-  // 加载预览图
-  const loadPreviewFiles = useCallback(async () => {
+  // 加载预览图（同会话内缓存 + 仅在卡片进入视口后才请求，避免进页面就发上百次桥接调用）
+  const loadPreviewFiles = useCallback(async (force: boolean = false) => {
+    if (!force && previewListCache.has(id)) {
+      setPreviewFiles(previewListCache.get(id) || [])
+      return
+    }
     try {
       const result = await bridgeService.loraGetPreviewList(id)
       if (result.success && result.files) {
+        previewListCache.set(id, result.files)
         setPreviewFiles(result.files)
       }
     } catch (error) {
@@ -161,9 +169,36 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
     }
   }, [id])
 
+  const [isVisible, setIsVisible] = useState(false)
   useEffect(() => {
+    if (isVisible) return
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '240px 0px' }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [isVisible])
+
+  useEffect(() => {
+    if (!isVisible) return
+    const cached = previewListCache.get(id)
+    if (cached) {
+      setPreviewFiles(cached)
+      return
+    }
     loadPreviewFiles()
-  }, [loadPreviewFiles])
+  }, [isVisible, id, loadPreviewFiles])
 
   // 极简模式：监听点击外部区域
   useEffect(() => {
@@ -310,7 +345,7 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
     try {
       const result = await bridgeService.loraUploadPreview(id, file)
       if (result.success) {
-        await loadPreviewFiles()
+        await loadPreviewFiles(true)
         setCurrentPreviewIndex(previewFiles.length)
       }
     } catch (error) {
@@ -336,7 +371,7 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
     try {
       const result = await bridgeService.loraDeletePreview(id, currentFile)
       if (result.success) {
-        await loadPreviewFiles()
+        await loadPreviewFiles(true)
         if (currentPreviewIndex >= previewFiles.length - 1) {
           setCurrentPreviewIndex(Math.max(0, previewFiles.length - 2))
         }
@@ -508,6 +543,8 @@ export const LoraCard = forwardRef<HTMLDivElement, LoraCardProps>(function LoraC
             <img
               src={getPreviewUrl(previewFiles[currentPreviewIndex])}
               alt="Preview"
+              loading="lazy"
+              decoding="async"
               className={cn("w-full h-full object-cover transition-all duration-300", isBlurred && "blur-lg scale-[1.15]")}
             />
           )}

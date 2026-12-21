@@ -1305,48 +1305,48 @@ class WorkflowController:
     
     def get_local_node_map(self) -> Dict[str, Any]:
         """
-        获取本地节点映射表
-        
-        如果缓存不存在或需要重新扫描，会自动触发扫描
-        
+        获取本地节点映射表（只读缓存，不触发扫描）
+
+        扫描耗时较长，必须由用户显式点击"分析/刷新"或调用 scan_local_nodes 触发，
+        避免进入工作流页面时同步阻塞。缓存缺失时返回 success=False 且 needs_scan=True；
+        缓存过期时仍返回旧数据并标记 needs_scan=True，由前端提示刷新。
+
         Returns:
             本地节点映射表
         """
         if not self._environment_manager:
-            return {"success": False, "error": "环境管理器未设置"}
-        
+            return {"success": False, "error": "环境管理器未设置", "needs_scan": False}
+
         current_env = self._environment_manager.get_current_environment()
         if not current_env or not current_env.path:
-            return {"success": False, "error": "当前环境未设置"}
-        
+            return {"success": False, "error": "当前环境未设置", "needs_scan": False}
+
         try:
             from backend.src.utils.node_mapper import node_mapper
-            
+
             node_mapper.set_comfyui_path(current_env.path)
-            
-            # 检查是否需要重新扫描
+
             status = node_mapper.get_local_scan_status()
             needs_rescan = status.get("needsRescan", True)
-            has_cache = status.get("hasCache", False)
-            
-            # 如果需要重新扫描或缓存不存在，自动触发扫描
-            if needs_rescan or not has_cache:
-                logger.info("检测到需要重新扫描本地节点，正在自动扫描...")
-                scan_result = node_mapper.scan_local_nodes(force=not has_cache)
-                if not scan_result.get("success"):
-                    logger.warning(f"自动扫描失败: {scan_result.get('error')}")
-            
             node_map = node_mapper.get_local_node_map()
-            
+
             if node_map:
-                return {"success": True, "data": node_map}
-            else:
-                return {"success": False, "error": "本地节点映射表不存在"}
-                
+                return {
+                    "success": True,
+                    "data": node_map,
+                    "needs_scan": bool(needs_rescan),
+                    "stale": bool(needs_rescan),
+                }
+            return {
+                "success": False,
+                "error": "本地节点映射表尚未生成，请先扫描本地节点",
+                "needs_scan": True,
+            }
+
         except Exception as e:
             logger.error(f"获取本地节点映射表失败: {e}")
-            return {"success": False, "error": str(e)}
-    
+            return {"success": False, "error": str(e), "needs_scan": False}
+
     def get_local_scan_status(self) -> Dict[str, Any]:
         """
         获取本地扫描状态

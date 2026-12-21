@@ -61,6 +61,39 @@ export interface PluginInfo {
   git_fetch_error_solutions?: string | null;
   /** 插件来源: "primary" | 外置 model_path_config 的名称 */
   source?: string;
+  /** 插件目录下是否存在 README 文档 */
+  has_readme?: boolean;
+  /** 分类 ID（未命中为 uncategorized） */
+  category?: string;
+  /** 分类显示名 */
+  category_name?: string;
+  /** 分类标签 */
+  tags?: string[];
+  /** 一句话简介（来自映射表或 README） */
+  summary?: string;
+}
+
+/**
+ * 插件分类定义
+ */
+export interface PluginCategory {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+/**
+ * 插件 README 响应
+ */
+export interface PluginReadmeResponse {
+  success: boolean;
+  name?: string;
+  file_name?: string;
+  content?: string;
+  truncated?: boolean;
+  size?: number;
+  has_readme?: boolean;
+  error?: string;
 }
 
 /**

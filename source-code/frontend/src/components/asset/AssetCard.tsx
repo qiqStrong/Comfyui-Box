@@ -4,7 +4,7 @@
 
 import { forwardRef, memo, useState, useCallback, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Check, Eye, EyeOff, Maximize2, Send, Trash2 } from 'lucide-react'
+import { Copy, Check, Eye, EyeOff, Maximize2, Send, Trash2, ImageOff, Film } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { useAssetStore } from '@/stores/useAssetStore'
@@ -41,6 +41,8 @@ const AssetCardInner = forwardRef<HTMLDivElement, AssetCardProps>(
     const showWorkspaceIframe = useProcessStore((state) => state.showWorkspaceIframe)
     const { success, warning, error } = useToast()
     const [isLoaded, setIsLoaded] = useState(false)
+    const [isVideoReady, setIsVideoReady] = useState(false)
+    const [thumbnailFailed, setThumbnailFailed] = useState(false)
     const [isLocalDragging, setIsLocalDragging] = useState(false)
     const [isPushing, setIsPushing] = useState(false)
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -228,6 +230,12 @@ const AssetCardInner = forwardRef<HTMLDivElement, AssetCardProps>(
     const isGrid = variant === 'grid'
     const isVideo = asset.type === 'video'
 
+  useEffect(() => {
+    setIsLoaded(false)
+    setIsVideoReady(false)
+    setThumbnailFailed(false)
+  }, [asset.id])
+
     // 视频悬停时自动播放，离开时暂停并重置到首帧
     useEffect(() => {
       if (!isVideo || !videoRef.current) return
@@ -267,37 +275,77 @@ const AssetCardInner = forwardRef<HTMLDivElement, AssetCardProps>(
           className={cn('relative w-full', isGrid && 'min-h-0 flex-1')}
           style={isGrid ? undefined : { paddingBottom: `${asset.width > 0 && asset.height > 0 ? (asset.height / asset.width) * 100 : 56.25}%` }}
         >
-          {!isLoaded && !isVideo && (
+          {!isLoaded && (
             <div className="absolute inset-0 animate-pulse bg-surface-active" />
           )}
           {isVideo ? (
-            <video
-              ref={videoRef}
-              src={asset.url}
-              poster={asset.thumbnail || undefined}
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              onLoadedData={() => setIsLoaded(true)}
-              className={cn(
-                'absolute inset-0 size-full object-cover transition-opacity duration-300',
-                isLoaded ? 'opacity-100' : 'opacity-0',
-                isBlurred && 'scale-[1.15] blur-lg'
+            <>
+              {/* 封面用后端预生成的 webp 缩略图，进入页面即异步加载显示。
+                  不能依赖 <video poster> + loadeddata：preload=none/metadata 时该事件
+                  在 WebView2 里常常不触发，会把 poster 一起藏成黑块。 */}
+              {thumbnailFailed ? (
+                <div className="absolute inset-0 flex items-center justify-center bg-surface-active text-muted-foreground" data-testid="video-thumb-fallback">
+                  <Film className="size-9 opacity-40" />
+                </div>
+              ) : (
+                <img
+                  src={asset.thumbnail}
+                  alt={asset.filename}
+                  loading="lazy"
+                  decoding="async"
+                  onLoad={() => setIsLoaded(true)}
+                  onError={() => {
+                    setThumbnailFailed(true)
+                    setIsLoaded(true)
+                  }}
+                  className={cn(
+                    'absolute inset-0 size-full object-cover transition-opacity duration-300',
+                    isLoaded ? 'opacity-100' : 'opacity-0',
+                    isBlurred && 'scale-[1.15] blur-lg'
+                  )}
+                />
               )}
-            />
+              {/* 视频仅在悬浮且缓冲到可播放时叠加；离开即淡出并暂停重置到封面 */}
+              <video
+                ref={videoRef}
+                src={asset.url}
+                muted
+                loop
+                playsInline
+                preload="none"
+                onCanPlay={() => setIsVideoReady(true)}
+                className={cn(
+                  'absolute inset-0 size-full object-cover transition-opacity duration-300',
+                  isVideoReady && isHovered ? 'opacity-100' : 'opacity-0',
+                  isBlurred && 'scale-[1.15] blur-lg'
+                )}
+              />
+            </>
           ) : (
-            <img
-              src={asset.thumbnail}
-              alt={asset.filename}
-              loading="lazy"
-              onLoad={() => setIsLoaded(true)}
-              className={cn(
-                'absolute inset-0 size-full object-cover transition-opacity duration-300',
-                isLoaded ? 'opacity-100' : 'opacity-0',
-                isBlurred && 'scale-[1.15] blur-lg'
-              )}
-            />
+            <>
+            {thumbnailFailed ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-surface-active text-muted-foreground" data-testid="image-thumb-fallback">
+                <ImageOff className="size-9 opacity-40" />
+              </div>
+            ) : (
+              <img
+                src={asset.thumbnail}
+                alt={asset.filename}
+                loading="lazy"
+                decoding="async"
+                onLoad={() => setIsLoaded(true)}
+                onError={() => {
+                  setThumbnailFailed(true)
+                  setIsLoaded(true)
+                }}
+                className={cn(
+                  'absolute inset-0 size-full object-cover transition-opacity duration-300',
+                  isLoaded ? 'opacity-100' : 'opacity-0',
+                  isBlurred && 'scale-[1.15] blur-lg'
+                )}
+              />
+            )}
+            </>
           )}
 
           {showBlurToggle && (

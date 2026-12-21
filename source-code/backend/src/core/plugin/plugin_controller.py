@@ -18,6 +18,8 @@ from .dependency_checker import DependencyChecker
 from .models import PluginInfo
 from .git_permission_fixer import GitPermissionFixer
 from .git_utils import GitUtils
+from .plugin_classifier import PluginClassifier
+from .plugin_readme import find_readme_info, read_plugin_readme
 
 # 导入日志工具
 from ...utils.logger import app_logger as logger
@@ -56,6 +58,9 @@ class PluginController:
         self.dependency_manager = DependencyManager(python_path=python_path)
         self.git_concurrent = GitConcurrent(git_utils=git_utils, max_workers=max_workers)
         self.dependency_checker = DependencyChecker()
+        # 插件分类器与 README 信息（按 名称+git_url 缓存，避免重复读盘）
+        self.classifier = PluginClassifier()
+        self._plugin_meta_cache: Dict[tuple, Dict[str, Any]] = {}
         
         # 初始化 Git 权限修复器
         self.git_permission_fixer = GitPermissionFixer(
@@ -123,9 +128,11 @@ class PluginController:
         Returns:
             插件目录路径，未找到返回 None
         """
+        if not plugin_name or any(sep in plugin_name for sep in ('/', '\\', '..')):
+            return None
         for base_path in self.custom_nodes_paths:
             plugin_path = base_path / plugin_name
-            if plugin_path.exists():
+            if plugin_path.is_dir():
                 return plugin_path
         return None
     
@@ -716,6 +723,7 @@ class PluginController:
                     }
             
             # 立即加载并返回缓存数据
+            self._plugin_meta_cache.clear()
             cached = self.cache.load_plugins_cache(self.current_env_id)
             
             # 快速扫描目录（检测新增/删除，多路径聚合）
@@ -2371,53 +2379,112 @@ class PluginController:
                 'error': str(e)
             }
     
+    def _get_plugin_meta(self, plugin: PluginInfo) -> Dict[str, Any]:
+        """获取插件的分类与 README 元数据（带缓存）"""
+        try:
+            dir_mtime = Path(plugin.path).stat().st_mtime
+        except OSError:
+            dir_mtime = 0.0
+        cache_key = (plugin.name, (plugin.git_url or '').strip().lower(), dir_mtime)
+        cached = self._plugin_meta_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        meta: Dict[str, Any] = {
+            'has_readme': False,
+            'category': 'uncategorized',
+            'category_name': '未分类',
+            'tags': [],
+            'summary': '',
+        }
+        try:
+            plugin_path = Path(plugin.path)
+            has_readme, readme_file = find_readme_info(plugin_path)
+            meta['has_readme'] = has_readme
+            meta['readme_file'] = readme_file
+            result = self.classifier.classify(plugin.name, plugin_path, plugin.git_url or '')
+            meta['category'] = result.get('category') or 'uncategorized'
+            meta['category_name'] = result.get('category_name') or '未分类'
+            meta['tags'] = result.get('tags') or []
+            meta['summary'] = result.get('summary') or ''
+        except Exception as e:
+            logger.debug(f"[PluginController] 获取插件元数据失败 {plugin.name}: {e}")
+        self._plugin_meta_cache[cache_key] = meta
+        return meta
+
+    def _build_plugin_payload(self, p: PluginInfo) -> Dict[str, Any]:
+        """构建插件序列化字典（含分类、标签、简介与 README 标记）"""
+        meta = self._get_plugin_meta(p)
+        return {
+            'name': p.name,
+            'path': str(p.path),
+            'is_git_repo': p.is_git_repo,
+            'git_url': p.git_url,
+            'branch': p.branch,
+            'default_branch': p.default_branch,
+            'commit_hash': p.commit_hash,
+            'commit_date': p.commit_date,
+            'has_update': p.has_update,
+            'behind_commits': p.behind_commits,
+            'dependency_updated': p.dependency_updated,
+            'dependency_viewed': p.dependency_viewed,
+            'git_fetch_error': p.git_fetch_error,
+            'git_fetch_error_detail': p.git_fetch_error_detail,
+            'git_fetch_error_type': p.git_fetch_error_type,
+            'git_fetch_error_causes': p.git_fetch_error_causes,
+            'git_fetch_error_solutions': p.git_fetch_error_solutions,
+            'install_date': p.install_date,
+            'source': p.source,
+            'has_readme': meta['has_readme'],
+            'category': meta['category'],
+            'category_name': meta['category_name'],
+            'tags': meta['tags'],
+            'summary': meta['summary'],
+        }
+
+    def get_plugin_readme(self, plugin_name: str, language: str = 'zh') -> Dict[str, Any]:
+        """读取指定插件的 README 内容（语言优先级：指定语言 → 英文 → 任意）"""
+        try:
+            plugin_path = self._find_plugin_path(plugin_name)
+            if not plugin_path:
+                return {'success': False, 'error': f'未找到插件: {plugin_name}'}
+            readme = read_plugin_readme(plugin_path, language)
+            if not readme:
+                return {'success': False, 'error': '该插件没有提供 README 文档', 'has_readme': False}
+            return {
+                'success': True,
+                'name': plugin_name,
+                'file_name': readme.get('filename', ''),
+                'content': readme.get('content', ''),
+                'truncated': bool(readme.get('truncated', False)),
+                'size': readme.get('size', 0),
+            }
+        except Exception as e:
+            logger.error(f"[PluginController] 读取插件 README 失败 {plugin_name}: {e}")
+            return {'success': False, 'error': str(e)}
+
+    def get_plugin_categories(self) -> Dict[str, Any]:
+        """返回分类定义列表（按配置顺序，末尾追加未分类），供前端筛选/分组使用"""
+        try:
+            config = self.classifier._load_config()  # noqa: SLF001 - 同包内复用配置缓存
+            categories = [
+                {
+                    'id': c.get('id', ''),
+                    'name': c.get('name', ''),
+                    'description': c.get('description', ''),
+                }
+                for c in config.get('categories', [])
+                if c.get('id')
+            ]
+            categories.append({'id': 'uncategorized', 'name': '未分类', 'description': '未匹配到明确分类的插件'})
+            return {'success': True, 'categories': categories}
+        except Exception as e:
+            logger.error(f"[PluginController] 获取插件分类失败: {e}")
+            return {'success': False, 'error': str(e), 'categories': []}
+
     def _serialize_plugins(self, plugins: List[PluginInfo]) -> List[Dict]:
         """序列化插件列表"""
-        return [
-            {
-                'name': p.name,
-                'path': str(p.path),
-                'is_git_repo': p.is_git_repo,
-                'git_url': p.git_url,
-                'branch': p.branch,
-                'default_branch': p.default_branch,
-                'commit_hash': p.commit_hash,
-                'commit_date': p.commit_date,
-                'has_update': p.has_update,
-                'behind_commits': p.behind_commits,
-                'dependency_updated': p.dependency_updated,
-                'dependency_viewed': p.dependency_viewed,
-                'git_fetch_error': p.git_fetch_error,
-                'git_fetch_error_detail': p.git_fetch_error_detail,
-                'git_fetch_error_type': p.git_fetch_error_type,
-                'git_fetch_error_causes': p.git_fetch_error_causes,
-                'git_fetch_error_solutions': p.git_fetch_error_solutions,
-                'install_date': p.install_date,
-                'source': p.source
-            }
-            for p in plugins
-        ]
+        return [self._build_plugin_payload(p) for p in plugins]
 
     def _plugin_to_dict(self, plugin: PluginInfo) -> Dict:
         """序列化单个插件信息"""
-        return {
-            'name': plugin.name,
-            'path': str(plugin.path),
-            'is_git_repo': plugin.is_git_repo,
-            'git_url': plugin.git_url,
-            'branch': plugin.branch,
-            'default_branch': plugin.default_branch,
-            'commit_hash': plugin.commit_hash,
-            'commit_date': plugin.commit_date,
-            'has_update': plugin.has_update,
-            'behind_commits': plugin.behind_commits,
-            'dependency_updated': plugin.dependency_updated,
-            'dependency_viewed': plugin.dependency_viewed,
-            'git_fetch_error': plugin.git_fetch_error,
-            'git_fetch_error_detail': plugin.git_fetch_error_detail,
-            'git_fetch_error_type': plugin.git_fetch_error_type,
-            'git_fetch_error_causes': plugin.git_fetch_error_causes,
-            'git_fetch_error_solutions': plugin.git_fetch_error_solutions,
-            'install_date': plugin.install_date,
-            'source': plugin.source
-        }
+        return self._build_plugin_payload(plugin)

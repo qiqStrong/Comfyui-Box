@@ -121,4 +121,51 @@ describe('AssetCard', () => {
     render(<AssetCard asset={makeAsset('a')} isBatchMode />)
     expect(screen.queryByTestId('delete-asset-a')).toBeNull()
   })
+
+  it('视频卡片默认展示缩略图封面，视频仅在悬浮且可播放时才显示', () => {
+    const videoAsset: Asset = {
+      ...makeAsset('v'),
+      filename: 'clip.mp4',
+      type: 'video',
+      thumbnail: '/thumb/v',
+      url: '/asset/v'
+    }
+    const { container } = render(<AssetCard asset={videoAsset} isBatchMode={false} />)
+
+    // 封面用 img 加载后端预生成的缩略图，进入页面即可见
+    const cover = container.querySelector(`img[src="${videoAsset.thumbnail}"]`)
+    expect(cover).not.toBeNull()
+
+    // 视频元素本身不预加载（preload=none），默认透明，不阻塞封面显示
+    const video = container.querySelector('video')
+    expect(video).not.toBeNull()
+    expect(video?.getAttribute('preload')).toBe('none')
+    expect(video?.className).toContain('opacity-0')
+  })
+
+  it('视频封面加载失败时显示占位图标而不是裂图', () => {
+    const videoAsset: Asset = {
+      ...makeAsset('v'),
+      filename: 'clip.mp4',
+      type: 'video',
+      thumbnail: '/thumb/v',
+      url: '/asset/v'
+    }
+    const { container } = render(<AssetCard asset={videoAsset} isBatchMode={false} />)
+
+    const cover = container.querySelector(`img[src="${videoAsset.thumbnail}"]`) as HTMLImageElement
+    fireEvent.error(cover)
+
+    expect(screen.getByTestId('video-thumb-fallback')).toBeInTheDocument()
+    expect(container.querySelector(`img[src="${videoAsset.thumbnail}"]`)).toBeNull()
+  })
+
+  it('图片缩略图加载失败时显示占位图标', () => {
+    const { container } = render(<AssetCard asset={makeAsset('img-fail')} isBatchMode={false} />)
+
+    const img = container.querySelector('img[src="/thumb/img-fail"]') as HTMLImageElement
+    fireEvent.error(img)
+
+    expect(screen.getByTestId('image-thumb-fallback')).toBeInTheDocument()
+  })
 })

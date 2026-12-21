@@ -155,7 +155,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
     const { getActiveConfig, defaultConfigId } = useModelSelectorStore.getState()
     const { configs } = useAPIConfigStore.getState()
     const { getWebSearchEnabled } = useSearchStore.getState()
-    const { getActivePresetContent } = useSystemPromptStore.getState()
+    const { getSystemPromptContent } = useSystemPromptStore.getState()
     
     if (!currentTopicId) {
       console.error('[MessageItem] 当前话题 ID 为空')
@@ -175,8 +175,8 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
       return
     }
     
-    // 获取系统提示词和联网搜索状态
-    const systemPrompt = getActivePresetContent(currentTopicId)
+    // 获取系统提示词（未显式设置时使用默认预设；显式“无”传空串）
+    const systemPrompt = getSystemPromptContent(currentTopicId) ?? ''
     const webSearchEnabled = getWebSearchEnabled(currentTopicId)
     
     // 删除当前 AI 消息

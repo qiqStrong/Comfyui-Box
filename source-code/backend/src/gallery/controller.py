@@ -25,6 +25,9 @@ from .scanner import gallery_scanner
 from .models import Asset, AssetCategory
 
 
+_thumbnail_backfill_started = False
+
+
 class GalleryController:
     """资产库控制器"""
 
@@ -55,6 +58,7 @@ class GalleryController:
         try:
             # 历史视频资产缺少内嵌提示词，首次取列表时补一次（进程内幂等）
             gallery_scanner.backfill_video_metadata()
+            self._start_thumbnail_backfill()
 
             assets = gallery_storage.get_assets()
             categories = gallery_storage.get_categories()
@@ -1197,9 +1201,29 @@ class GalleryController:
             logger.error(f"[GalleryController] 删除分类失败：{e}")
             return {"success": False, "error_message": str(e)}
 
+    def _start_thumbnail_backfill(self) -> None:
+        """后台补齐缺失的视频缩略图（不阻塞资产列表返回；进程内只启动一次）"""
+        global _thumbnail_backfill_started
+        if _thumbnail_backfill_started:
+            return
+        _thumbnail_backfill_started = True
+        import threading
+
+        def _run():
+            try:
+                gallery_scanner.backfill_video_thumbnails()
+            except Exception as e:
+                logger.warning(f"[GalleryController] 后台补齐视频缩略图失败：{e}")
+
+        threading.Thread(target=_run, name="gallery-thumb-backfill", daemon=True).start()
+
     def gallery_get_thumbnail(self, asset_id: str) -> Optional[Response]:
         """
         获取资产缩略图
+
+        视频资产只返回缩略图（webp）：缩略图缺失时按需生成一次，仍失败则返回 None（路由 404），
+        绝不回退成原始 mp4/webm —— 那样 <img> 会显示黑块或裂图。
+        图片资产缺失缩略图时回退到原图。
 
         Args:
             asset_id: 资产 ID
@@ -1213,18 +1237,31 @@ class GalleryController:
                 logger.warning(f"[GalleryController] 资产不存在：{asset_id}")
                 return None
 
-            # 优先使用缩略图，如果没有则使用原图
-            thumbnail_path = asset.thumbnail_path
-            if not thumbnail_path:
-                file_path = Path(asset.file_path)
-            else:
-                file_path = self._data_dir / thumbnail_path
+            file_path: Optional[Path] = None
+            if asset.thumbnail_path:
+                candidate = self._data_dir / asset.thumbnail_path
+                if candidate.exists():
+                    file_path = candidate
 
-            if not file_path.exists():
-                logger.warning(f"[GalleryController] 文件不存在：{file_path}")
+            original_path = Path(asset.file_path)
+            is_video = asset.asset_type == "video" or original_path.suffix.lower() in ('.mp4', '.webm')
+
+            if file_path is None and is_video:
+                # 按需生成（旧资产没有缩略图或文件被清理），结果写回数据库
+                rel_path = gallery_scanner.ensure_video_thumbnail(asset)
+                if rel_path:
+                    generated = self._data_dir / rel_path
+                    if generated.exists():
+                        file_path = generated
+
+            if file_path is None and not is_video:
+                if original_path.exists():
+                    file_path = original_path
+
+            if file_path is None:
+                logger.warning(f"[GalleryController] 缩略图不可用：asset={asset_id}")
                 return None
 
-            # 根据文件扩展名确定 MIME 类型
             ext = file_path.suffix.lower()
             mimetype_map = {
                 '.png': 'image/png',
@@ -1232,10 +1269,11 @@ class GalleryController:
                 '.jpeg': 'image/jpeg',
                 '.webp': 'image/webp',
                 '.gif': 'image/gif',
-                '.mp4': 'video/mp4',
-                '.webm': 'video/webm'
             }
             mimetype = mimetype_map.get(ext, 'application/octet-stream')
+            if ext in ('.mp4', '.webm'):
+                logger.warning(f"[GalleryController] 拒绝以缩略图接口返回视频原文件：{asset_id}")
+                return None
 
             return send_file(str(file_path), mimetype=mimetype)
         except Exception as e:

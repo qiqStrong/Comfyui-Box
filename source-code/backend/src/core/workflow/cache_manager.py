@@ -98,18 +98,40 @@ class LocalNodeMapCacheManager:
             logger.error(f"保存缓存失败: {e}")
             return False
 
+    def _iter_plugin_dirs(self, custom_nodes_path: Path):
+        """
+        统一枚举参与扫描的插件目录。
+
+        元数据保存与缓存有效性判定必须共用同一口径，否则会出现"目录集合永远不相等"
+        的假变更，导致每次读取缓存都触发全量重扫。这里与 LocalNodeScanner._do_scan
+        的筛选条件保持一致。
+        """
+        if not custom_nodes_path.exists():
+            return
+        for plugin_dir in custom_nodes_path.iterdir():
+            if not plugin_dir.is_dir():
+                continue
+            if plugin_dir.name in ('__pycache__', '.disabled'):
+                continue
+            if plugin_dir.name.endswith('.disabled'):
+                continue
+            yield plugin_dir
+
+    def _plugin_mtime(self, plugin_dir: Path) -> Optional[float]:
+        """返回插件入口文件的修改时间；无 __init__.py 时返回 None。"""
+        init_file = plugin_dir / "__init__.py"
+        if init_file.exists():
+            return init_file.stat().st_mtime
+        return None
+
     def _save_metadata(self) -> None:
         metadata_path = self.get_metadata_path()
-        
+
         custom_nodes_path = self.comfyui_path / "custom_nodes"
-        plugin_mtimes: Dict[str, float] = {}
-        
-        if custom_nodes_path.exists():
-            for plugin_dir in custom_nodes_path.iterdir():
-                if plugin_dir.is_dir() and not plugin_dir.name.endswith(".disabled"):
-                    init_file = plugin_dir / "__init__.py"
-                    if init_file.exists():
-                        plugin_mtimes[plugin_dir.name] = init_file.stat().st_mtime
+        plugin_mtimes: Dict[str, Optional[float]] = {}
+
+        for plugin_dir in self._iter_plugin_dirs(custom_nodes_path):
+            plugin_mtimes[plugin_dir.name] = self._plugin_mtime(plugin_dir)
 
         metadata = {
             "timestamp": time.time(),
@@ -159,23 +181,22 @@ class LocalNodeMapCacheManager:
             return True
 
         stored_mtimes = metadata.get("plugin_mtimes", {})
-        
-        current_plugins = set()
-        for plugin_dir in custom_nodes_path.iterdir():
-            if plugin_dir.is_dir() and not plugin_dir.name.endswith(".disabled"):
-                current_plugins.add(plugin_dir.name)
-                
-                init_file = plugin_dir / "__init__.py"
-                if init_file.exists():
-                    current_mtime = init_file.stat().st_mtime
-                    stored_mtime = stored_mtimes.get(plugin_dir.name)
-                    
-                    if stored_mtime is None or current_mtime > stored_mtime:
-                        logger.info(f"插件 {plugin_dir.name} 已更新，需要重新扫描")
-                        return True
+
+        # 与 _save_metadata 使用同一套目录枚举口径（含无 __init__.py 的插件目录），
+        # 避免把"目录存在但无入口文件"的插件误判为列表变更。
+        current_plugins: Dict[str, Optional[float]] = {}
+        for plugin_dir in self._iter_plugin_dirs(custom_nodes_path):
+            current_plugins[plugin_dir.name] = self._plugin_mtime(plugin_dir)
+
+        for plugin_name, current_mtime in current_plugins.items():
+            stored_mtime = stored_mtimes.get(plugin_name)
+            # 只有两边都记录到入口文件时间时才比较；无入口文件的插件保持 None 不触发重扫
+            if stored_mtime is not None and current_mtime is not None and current_mtime > stored_mtime:
+                logger.info(f"插件 {plugin_name} 已更新，需要重新扫描")
+                return True
 
         stored_plugins = set(stored_mtimes.keys())
-        if current_plugins != stored_plugins:
+        if set(current_plugins) != stored_plugins:
             logger.info("插件列表已变更，需要重新扫描")
             return True
 
