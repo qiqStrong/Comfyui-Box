@@ -434,7 +434,14 @@ CI 用它回写 `version.json` 的 `download_url` / `file_size` / `file_hash`；
 
 **数据隔离**：运行数据（日志 / 缓存 / WebView2）按环境隔离；用户数据（资产库 / 提示词 / 工作流）由用户首次启动时选择
 
-### 7.2 核心模块
+### 7.2 开发 / 测试环境隔离红线
+
+- **禁止**把 dev / test 实例的 userdata（`config/environments.json`、`config/workflow_config.json`、`data_spaces` 等）指向用户正在使用的真实 ComfyUI 整合包或其正式 userdata（`%LOCALAPPDATA%\Comfyui-Box\userdata`）。
+- 测试必须使用独立沙盒：隔离的 ComfyUI 目录（少量代表性插件 + 工作流副本）+ 独立的用户数据副本。本地沙盒位于 `.workbuddy-ai/sandbox`（环境）与 `.workbuddy-ai/perf-test-userdata`（用户数据副本，其 `ds_legacy` 指向自身）。隔离配置示例见反馈清单「测试数据隔离整改」章节。
+- 测试实例统一用 `--user-data-dir <隔离目录> --instance-name <唯一名>` 启动，验证完立即停止；不得对真实插件目录执行更新 / 备份 / 恢复，不得在真实 input / output 目录做写入或删除。
+- 若测试已写入正式环境：必须在反馈文档登记影响清单（文件 / 时间 / 处理方式），能恢复的恢复，不能恢复的向用户说明。
+
+### 7.3 核心模块
 
 | 模块 | 位置 | 职责 |
 |---|---|---|
