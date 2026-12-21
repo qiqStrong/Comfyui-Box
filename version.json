@@ -1,8 +1,8 @@
 {
   "version": "v1.0.23",
-  "published_at": "2026-12-17T13:47:31Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.22/Comfyui-Box-v1.0.22-win64.zip",
-  "file_size": 116740133,
-  "file_hash": "471a9b78cc1ef04da3d3c0f58bb05420c9e37fa02f66deb2199f576c2fa21b07",
-  "release_notes": "## V1.0.22\n\n### 修复：PyPI 镜像设置未真正生效\n\n- **关闭「PyPI 镜像加速」后仍走清华源**：依赖管理页默认镜像源是「自动调度（auto）」，旧逻辑在镜像未启用时回退到 tuna，导致设置页开关形同虚设。现在未启用时 auto 固定解析为官方源；PyTorch 安装同理。\n- **所有 pip 安装路径显式固定索引**：单包安装、依赖修复、插件静默安装、插件依赖安装、pipdeptree、WHL 安装此前在官方源模式下不传 `--index-url`，会被本机 `pip.ini` 劫持；现在统一显式指定，使用镜像时追加官方源兜底。\n- **依赖更新 / Requirements 安装 / 插件市场依赖**：沿用 V1.0.21 的显式 `--index-url` 逻辑。\n\n### 测试\n\n- 新增 `tests/unit/bridge/test_pypi_mirror_resolution.py`（auto 关闭→官方、开启→当前镜像、显式源不受开关影响、PyTorch auto 解析）\n- 新增 `pip_install` 索引参数测试\n- 后端全量单测 499 passed / 2 skipped；前端 tsc 零错误；打包产物静态资源校验通过\n\n### 构建信息\n\n- 发布包: Comfyui-Box-v1.0.22-win64.zip (111.33 MB)\n- SHA256: 471a9b78cc1ef04da3d3c0f58bb05420c9e37fa02f66deb2199f576c2fa21b07\n"
+  "published_at": "2026-12-21T15:49:39Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.23/Comfyui-Box-v1.0.23-win64.zip",
+  "file_size": 129178957,
+  "file_hash": "35e4b33291795ff95a4920d066a72d33ccc33d419bd3e46cbc0161dadd0e6a8a",
+  "release_notes": "## V1.0.23\n\n### 修复（来自 V1.0.22 试用反馈）\n\n- **插件管理：大量\"获取超时\"**：批量检测超时改为从任务真正开始执行起算，失败自动重试并区分排队 / 网络 / 仓库错误提示，不再把排队误判为网络超时。\n- **插件管理：README 阅读弹框**：已安装插件新增文档按钮，按界面语言优先读取插件目录下 README（大小写不敏感、无 README 置灰）。\n- **插件管理：插件分类与简介**：按用途归为 12 类，列表显示分类徽章与简介，支持按分类筛选、搜索覆盖简介。\n- **AI 助手：系统提示词\"默认\"**：支持设置默认预设，新对话与自动 AI 自动关联默认预设，仍可手动切换或显式选择\"无\"。\n- **工作流库 / LoRA 响应速度**：进入页面立即渲染；工作流详情不再预加载节点映射，按需点击\"分析节点与插件\"；LoRA 分批渲染、预览图懒加载。\n- **资产库：视频封面**：视频卡片默认显示封面，缺失的缩略图启动后自动补齐；详情面板不再出现破图。\n- **全局：标题栏拖动**：改用 Windows 原生拖动，去除跨桥延迟，拖动跟手、松手不再漂移。\n\n### 修复（补充反馈）\n\n- **工作流依赖清单出现 Unknown**：\n  - 支持节点 `properties.aux_id` 与工作流子图（subgraph）展开，统计口径与实际节点一致；\n  - 跳过 `Note` / `MarkdownNote` 等虚拟节点，`cnr_id` 直接映射优先于模糊匹配；\n  - 无法解析 GitHub 地址的项单独显示为\"未识别插件\"，不再计入\"缺失 N 个插件\"，也不再显示红色 Unknown 与无效安装按钮。\n- **插件更新并发冲突**：\n  - 更新进度弹窗与批量更新弹窗防重复发起；\n  - 后端同一插件的更新 / 切换版本 / 切换分支串行化，控制器拒绝重复请求并明确提示；\n  - 备份跳过 `.git` / `__pycache__`、备份目录唯一化；恢复改为临时目录整包复制后原子切换、失败回滚，不再先删除原插件目录；git 操作失败保留备份以便恢复；\n  - 插件临时目录清理兼容只读文件。\n- **开发 / 测试环境隔离**：测试实例不再关联正式 ComfyUI 环境与正式用户数据（内部工程整改，见仓库 AGENTS.md）。\n\n### 测试\n\n- 后端单元测试 551 passed / 2 skipped（仅 1 个既有的环境相关失败 `test_user_level_dirs_derived_from_root`，与本次改动无关）；\n- 前端 `tsc --noEmit` 零错误、`npm run build` 成功，新增/相关用例全部通过（`workflowParser.pluginResolve`、`PluginUpdateProgressDialog.dedup` 等）；\n- 静态资源检查与 build spec 注解校验通过。\n\n### 构建信息\n\n- 发布包: Comfyui-Box-v1.0.23-win64.zip (123.19 MB)\n- SHA256: 35e4b33291795ff95a4920d066a72d33ccc33d419bd3e46cbc0161dadd0e6a8a\n"
 }
