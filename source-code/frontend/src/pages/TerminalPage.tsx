@@ -13,7 +13,8 @@ import {
   ArrowDown,
   Copy,
   Languages,
-  Loader2
+  Loader2,
+  ScrollText
 } from 'lucide-react'
 import { Button, Switch } from '@/components/ui'
 import { useProcessStore } from '@/stores/useProcessStore'
@@ -741,6 +742,17 @@ export default function TerminalPage() {
             >
               <Trash2 className="mr-2 size-4" />
               {t('common.clear')}
+            </Button>
+
+            {/* 跳转日志中心 - ComfyUI 日志 */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate('/logs?tab=comfyui')}
+              title={t('terminal.openLogCenterHint')}
+            >
+              <ScrollText className="mr-2 size-4" />
+              {t('terminal.openLogCenter')}
             </Button>
           </div>
         </div>

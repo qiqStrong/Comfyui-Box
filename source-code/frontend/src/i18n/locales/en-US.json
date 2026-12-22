@@ -2512,7 +2512,9 @@
     "confirmBatchPush": "Confirm Batch Push",
     "noApiConfig": "Please configure API key first",
     "analyzeAllLogs": "Analyze All Logs",
-    "analyzeSelectedLogs": "Analyze Selected Logs"
+    "analyzeSelectedLogs": "Analyze Selected Logs",
+    "openLogCenter": "Log Center",
+    "openLogCenterHint": "Open Log Center - ComfyUI history logs"
   },
   "onboarding": {
     "title": "First run: choose your data source",

@@ -3,8 +3,8 @@
  * 系统日志（Box 运行日志）/ ComfyUI 终端日志 / 日志管理（清理与备份）
  */
 
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { FileText, ScrollText, Settings2, Terminal } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { cn } from '@/lib/utils'
@@ -13,9 +13,21 @@ import { LogManagement } from '@/components/log-center/LogManagement'
 
 type LogTab = 'system' | 'comfyui' | 'manage'
 
+const LOG_TABS: LogTab[] = ['system', 'comfyui', 'manage']
+
+function resolveLogTab(value: string | null): LogTab {
+  return LOG_TABS.includes(value as LogTab) ? (value as LogTab) : 'system'
+}
+
 export default function LogCenterPage() {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState<LogTab>('system')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = resolveLogTab(searchParams.get('tab'))
+
+  // 切换页签时同步到 URL，支持外部以 /logs?tab=comfyui 直达指定页签
+  const setActiveTab = (tab: LogTab) => {
+    setSearchParams(tab === 'system' ? {} : { tab }, { replace: true })
+  }
 
   const tabs: { id: LogTab; label: string; icon: React.ReactNode }[] = [
     { id: 'system', label: t('logCenter.tabs.system'), icon: <FileText className="size-4" /> },
