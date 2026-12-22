@@ -275,266 +275,261 @@ export function LogManagement() {
 
   return (
     <div className="space-y-6">
+      {/* 按行对齐的网格：同一行左右卡片等高，备份列表独占整行 */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* 左列：规则 + 定时清理设置 */}
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Database className="size-5" />
-                {t('logCenter.manage.rulesTitle')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <LogRulesList values={form} showHeader={false} />
-            </CardContent>
-          </Card>
+        <Card className="flex flex-col lg:col-start-1 lg:row-start-1">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Database className="size-5" />
+              {t('logCenter.manage.rulesTitle')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1">
+            <LogRulesList values={form} showHeader={false} />
+          </CardContent>
+        </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Eraser className="size-5" />
-                {t('logCenter.manage.cleanupTitle')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <Label className="text-sm font-medium">{t('logCenter.manage.autoCleanup')}</Label>
-                  <p className="text-xs text-muted-foreground">
-                    {t('logCenter.manage.autoCleanupHint')}
-                  </p>
-                </div>
-                <Switch
-                  aria-label={t('logCenter.manage.autoCleanup')}
-                  checked={form.autoCleanup}
-                  onCheckedChange={(checked) => setForm({ ...form, autoCleanup: checked })}
-                />
+        <Card className="flex flex-col lg:col-start-1 lg:row-start-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Eraser className="size-5" />
+              {t('logCenter.manage.cleanupTitle')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <Label className="text-sm font-medium">{t('logCenter.manage.autoCleanup')}</Label>
+                <p className="text-xs text-muted-foreground">
+                  {t('logCenter.manage.autoCleanupHint')}
+                </p>
               </div>
+              <Switch
+                aria-label={t('logCenter.manage.autoCleanup')}
+                checked={form.autoCleanup}
+                onCheckedChange={(checked) => setForm({ ...form, autoCleanup: checked })}
+              />
+            </div>
 
-              <div className="flex items-center justify-between gap-4">
-                <Label className="text-sm font-medium">{t('logCenter.manage.interval')}</Label>
-                <div className="flex items-center gap-2">
-                  <NativeSelect
-                    value={String(form.cleanupIntervalHours)}
-                    onValueChange={(value) =>
-                      setForm({ ...form, cleanupIntervalHours: Number(value) || 24 })
-                    }
-                    className="w-28"
-                    disabled={!form.autoCleanup}
-                  >
-                    {CLEANUP_INTERVAL_OPTIONS.map((hours) => (
-                      <option key={hours} value={String(hours)}>
-                        {hours}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <span className="text-sm text-muted-foreground">
-                    {t('logCenter.manage.intervalUnit')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4">
-                <Label className="text-sm font-medium">{t('logCenter.manage.keepDays')}</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={form.keepDays}
-                    onChange={(event) =>
-                      setForm({ ...form, keepDays: Number(event.target.value) })
-                    }
-                    className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                  <span className="text-sm text-muted-foreground">
-                    {t('logCenter.manage.keepDaysUnit')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4">
-                <Label className="text-sm font-medium">{t('logCenter.manage.maxFiles')}</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={form.maxFiles}
-                    onChange={(event) =>
-                      setForm({ ...form, maxFiles: Number(event.target.value) })
-                    }
-                    className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                  <span className="text-sm text-muted-foreground">
-                    {t('logCenter.manage.maxFilesUnit')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4">
-                <Label className="text-sm font-medium">{t('logCenter.manage.maxFileSize')}</Label>
+            <div className="flex items-center justify-between gap-4">
+              <Label className="text-sm font-medium">{t('logCenter.manage.interval')}</Label>
+              <div className="flex items-center gap-2">
                 <NativeSelect
-                  value={String(form.maxFileSize)}
+                  value={String(form.cleanupIntervalHours)}
                   onValueChange={(value) =>
-                    setForm({ ...form, maxFileSize: Number(value) || 100 * 1024 * 1024 })
+                    setForm({ ...form, cleanupIntervalHours: Number(value) || 24 })
                   }
-                  className="w-32"
+                  className="w-28"
+                  disabled={!form.autoCleanup}
                 >
-                  {MAX_FILE_SIZE_OPTIONS.map((option) => (
-                    <option key={option.value} value={String(option.value)}>
-                      {option.label}
+                  {CLEANUP_INTERVAL_OPTIONS.map((hours) => (
+                    <option key={hours} value={String(hours)}>
+                      {hours}
                     </option>
                   ))}
                 </NativeSelect>
+                <span className="text-sm text-muted-foreground">
+                  {t('logCenter.manage.intervalUnit')}
+                </span>
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
 
-        {/* 右列：备份设置 + 立即操作 + 备份列表 */}
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Archive className="size-5" />
-                {t('logCenter.manage.backupTitle')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <Label className="text-sm font-medium">{t('logCenter.manage.autoBackup')}</Label>
-                  <p className="text-xs text-muted-foreground">
-                    {t('logCenter.manage.autoBackupHint')}
-                  </p>
-                </div>
-                <Switch
-                  aria-label={t('logCenter.manage.autoBackup')}
-                  checked={form.autoBackup}
-                  onCheckedChange={(checked) => setForm({ ...form, autoBackup: checked })}
+            <div className="flex items-center justify-between gap-4">
+              <Label className="text-sm font-medium">{t('logCenter.manage.keepDays')}</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={form.keepDays}
+                  onChange={(event) =>
+                    setForm({ ...form, keepDays: Number(event.target.value) })
+                  }
+                  className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
+                <span className="text-sm text-muted-foreground">
+                  {t('logCenter.manage.keepDaysUnit')}
+                </span>
               </div>
+            </div>
 
-              <div className="flex items-center justify-between gap-4">
-                <Label className="text-sm font-medium">{t('logCenter.manage.backupKeepCount')}</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={form.backupKeepCount}
-                    onChange={(event) =>
-                      setForm({ ...form, backupKeepCount: Number(event.target.value) })
-                    }
-                    className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                  <span className="text-sm text-muted-foreground">
-                    {t('logCenter.manage.backupKeepCountUnit')}
-                  </span>
-                </div>
+            <div className="flex items-center justify-between gap-4">
+              <Label className="text-sm font-medium">{t('logCenter.manage.maxFiles')}</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={form.maxFiles}
+                  onChange={(event) =>
+                    setForm({ ...form, maxFiles: Number(event.target.value) })
+                  }
+                  className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <span className="text-sm text-muted-foreground">
+                  {t('logCenter.manage.maxFilesUnit')}
+                </span>
               </div>
+            </div>
 
-            </CardContent>
-          </Card>
+            <div className="flex items-center justify-between gap-4">
+              <Label className="text-sm font-medium">{t('logCenter.manage.maxFileSize')}</Label>
+              <NativeSelect
+                value={String(form.maxFileSize)}
+                onValueChange={(value) =>
+                  setForm({ ...form, maxFileSize: Number(value) || 100 * 1024 * 1024 })
+                }
+                className="w-32"
+              >
+                {MAX_FILE_SIZE_OPTIONS.map((option) => (
+                  <option key={option.value} value={String(option.value)}>
+                    {option.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          </CardContent>
+        </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <HardDrive className="size-5" />
-                {t('logCenter.manage.actionsTitle')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-xs text-muted-foreground">
-                {t('logCenter.manage.storage', {
-                  system: systemSummary,
-                  comfyui: comfyuiSummary,
-                  backups: formatLogSize(backupsSize),
-                })}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setCleanupConfirmOpen(true)}
-                  disabled={busyAction !== null}
-                >
-                  {busyAction === 'cleanup' ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : (
-                    <Eraser className="mr-2 size-4" />
-                  )}
-                  {t('logCenter.manage.cleanupNow')}
-                </Button>
-                <Button variant="outline" onClick={handleBackup} disabled={busyAction !== null}>
-                  {busyAction === 'backup' ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : (
-                    <Archive className="mr-2 size-4" />
-                  )}
-                  {t('logCenter.manage.backupNow')}
-                </Button>
-                <Button variant="ghost" onClick={handleRefresh} disabled={busyAction !== null}>
-                  <RefreshCw className={busyAction === 'refresh' ? 'mr-2 size-4 animate-spin' : 'mr-2 size-4'} />
-                  {t('logCenter.viewer.refresh')}
-                </Button>
+        <Card className="flex flex-col lg:col-start-2 lg:row-start-1">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Archive className="size-5" />
+              {t('logCenter.manage.backupTitle')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <Label className="text-sm font-medium">{t('logCenter.manage.autoBackup')}</Label>
+                <p className="text-xs text-muted-foreground">
+                  {t('logCenter.manage.autoBackupHint')}
+                </p>
               </div>
-            </CardContent>
-          </Card>
+              <Switch
+                aria-label={t('logCenter.manage.autoBackup')}
+                checked={form.autoBackup}
+                onCheckedChange={(checked) => setForm({ ...form, autoBackup: checked })}
+              />
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Archive className="size-5" />
-                {t('logCenter.manage.backupList')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {backupDirectory && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="shrink-0">{t('logCenter.manage.backupDirectory')}:</span>
-                  <code className="truncate rounded bg-muted px-1.5 py-0.5" title={backupDirectory}>
-                    {backupDirectory}
-                  </code>
-                </div>
-              )}
-              {backups.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                  <p>{t('logCenter.manage.backupEmpty')}</p>
-                  <p className="mt-1 text-xs">{t('logCenter.manage.backupEmptyHint')}</p>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {backups.map((backup) => (
-                    <div
-                      key={backup.path}
-                      className="flex items-center justify-between gap-3 rounded-md p-2 hover:bg-muted/50"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-mono text-xs" title={backup.name}>
-                          {backup.name}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-muted-foreground">
-                          {backup.created_time} · {backup.size_formatted}
-                        </div>
+            <div className="flex items-center justify-between gap-4">
+              <Label className="text-sm font-medium">{t('logCenter.manage.backupKeepCount')}</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={form.backupKeepCount}
+                  onChange={(event) =>
+                    setForm({ ...form, backupKeepCount: Number(event.target.value) })
+                  }
+                  className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <span className="text-sm text-muted-foreground">
+                  {t('logCenter.manage.backupKeepCountUnit')}
+                </span>
+              </div>
+            </div>
+
+          </CardContent>
+        </Card>
+
+        <Card className="flex flex-col lg:col-start-2 lg:row-start-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <HardDrive className="size-5" />
+              {t('logCenter.manage.actionsTitle')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 space-y-4">
+            <p className="text-xs text-muted-foreground">
+              {t('logCenter.manage.storage', {
+                system: systemSummary,
+                comfyui: comfyuiSummary,
+                backups: formatLogSize(backupsSize),
+              })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setCleanupConfirmOpen(true)}
+                disabled={busyAction !== null}
+              >
+                {busyAction === 'cleanup' ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Eraser className="mr-2 size-4" />
+                )}
+                {t('logCenter.manage.cleanupNow')}
+              </Button>
+              <Button variant="outline" onClick={handleBackup} disabled={busyAction !== null}>
+                {busyAction === 'backup' ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Archive className="mr-2 size-4" />
+                )}
+                {t('logCenter.manage.backupNow')}
+              </Button>
+              <Button variant="ghost" onClick={handleRefresh} disabled={busyAction !== null}>
+                <RefreshCw className={busyAction === 'refresh' ? 'mr-2 size-4 animate-spin' : 'mr-2 size-4'} />
+                {t('logCenter.viewer.refresh')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="flex flex-col lg:col-span-2 lg:row-start-3">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Archive className="size-5" />
+              {t('logCenter.manage.backupList')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {backupDirectory && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="shrink-0">{t('logCenter.manage.backupDirectory')}:</span>
+                <code className="truncate rounded bg-muted px-1.5 py-0.5" title={backupDirectory}>
+                  {backupDirectory}
+                </code>
+              </div>
+            )}
+            {backups.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                <p>{t('logCenter.manage.backupEmpty')}</p>
+                <p className="mt-1 text-xs">{t('logCenter.manage.backupEmptyHint')}</p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {backups.map((backup) => (
+                  <div
+                    key={backup.path}
+                    className="flex items-center justify-between gap-3 rounded-md p-2 hover:bg-muted/50"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-mono text-xs" title={backup.name}>
+                        {backup.name}
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="shrink-0 text-destructive hover:text-destructive"
-                        onClick={() => setDeleteTarget(backup)}
-                      >
-                        <Trash2 className="mr-1 size-3.5" />
-                        {t('logCenter.manage.deleteBackup')}
-                      </Button>
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        {backup.created_time} · {backup.size_formatted}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0 text-destructive hover:text-destructive"
+                      onClick={() => setDeleteTarget(backup)}
+                    >
+                      <Trash2 className="mr-1 size-3.5" />
+                      {t('logCenter.manage.deleteBackup')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
