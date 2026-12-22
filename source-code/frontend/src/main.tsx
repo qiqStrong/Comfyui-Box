@@ -411,7 +411,13 @@ function AppInitializer() {
   // 阶段 3: 渲染应用
   return (
     <>
-      <RouterProvider router={router} />
+      {/*
+        关闭路由状态更新默认的 startTransition：
+        懒加载路由的 chunk 未就绪时，过渡更新会保留旧页面、不显示 Suspense 兜底，
+        菜单高亮已切但内容停在旧页，chunk 慢或失败时看起来就是“点了没反应”。
+        关闭后导航按紧急更新提交，立即切到加载态并显示兜底。
+      */}
+      <RouterProvider router={router} unstable_useTransitions={false} />
       <ChangelogDialog
         open={showChangelog}
         onClose={handleChangelogClose}

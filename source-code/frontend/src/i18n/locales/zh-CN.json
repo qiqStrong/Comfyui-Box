@@ -17,6 +17,13 @@
     "filter": "筛选",
     "refresh": "刷新",
     "loading": "加载中...",
+    "routeError": {
+      "title": "页面加载失败",
+      "description": "页面渲染时出现异常，请重新加载页面后重试。",
+      "chunkTitle": "页面资源加载失败",
+      "chunkDescription": "应用可能刚刚更新或资源暂时不可用，请重新加载页面获取最新版本。",
+      "reload": "重新加载页面"
+    },
     "success": "成功",
     "error": "错误",
     "warning": "警告",

@@ -17,6 +17,13 @@
     "filter": "Filter",
     "refresh": "Refresh",
     "loading": "Loading...",
+    "routeError": {
+      "title": "Failed to load page",
+      "description": "Something went wrong while rendering this page. Please reload and try again.",
+      "chunkTitle": "Failed to load page resources",
+      "chunkDescription": "The app may have just been updated or resources are temporarily unavailable. Please reload to get the latest version.",
+      "reload": "Reload page"
+    },
     "success": "Success",
     "error": "Error",
     "warning": "Warning",

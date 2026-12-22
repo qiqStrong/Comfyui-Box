@@ -9,6 +9,7 @@ import { TitleBar } from './TitleBar'
 import { SideBar } from './SideBar'
 import { ResizeHandles } from './ResizeHandles'
 import { Loading } from '@/components/ui'
+import { RouteErrorBoundary } from '@/components/common/RouteErrorBoundary'
 import { ProcessConflictDialog } from '@/components/process/ProcessConflictDialog'
 import { DataDirSetupDialog } from '@/components/settings/DataDirSetupDialog'
 import { WorkspaceFrame } from '@/components/workspace/WorkspaceFrame'
@@ -144,13 +145,15 @@ export function MainLayout() {
               display: (isWorkspacePage && comfyUIUrl) ? 'none' : 'block' 
             }}
           >
-            <Suspense fallback={
-              <div className="flex h-full items-center justify-center">
-                <Loading size="lg" text={t('common.loading')} />
-              </div>
-            }>
-              <Outlet />
-            </Suspense>
+            <RouteErrorBoundary resetKey={location.pathname}>
+              <Suspense fallback={
+                <div className="flex h-full items-center justify-center">
+                  <Loading size="lg" text={t('common.loading')} />
+                </div>
+              }>
+                <Outlet />
+              </Suspense>
+            </RouteErrorBoundary>
           </div>
         </main>
       </div>
