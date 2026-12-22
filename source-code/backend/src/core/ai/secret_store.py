@@ -10,8 +10,8 @@ AI 服务商密钥的本机存储与加解密
 - 密钥位置：``get_data_dir()/secrets/ai_fernet.key``（即用户数据根的
   ``<userdata>/data/secrets/``；开发态与打包态一致，随用户数据一起迁移）
 - 首次使用时 ``Fernet.generate_key()`` 生成，**原子写入**（临时文件 + ``os.replace``），
-  权限尽力收敛到当前用户（Windows 用 ``icacls`` 断开继承并只授权当前用户，POSIX 用 ``0o600``）
-- 解密顺序：本机密钥 → 历史共享密钥（仅用于迁移）。用历史密钥能解开时返回
+  权限强制收敛到当前用户（Windows 用 ``icacls`` 断开继承并只授权当前用户并回读校验，POSIX 用 ``0o600`` 并校验）
+- 解密顺序：本机密钥 → 历史共享密钥（仅用于旧版本升级迁移）。用历史密钥能解开时返回
   ``reencrypt_required=True``，由 ``ConfigManager`` 用新密钥重新落库；迁移是幂等的
 - 对外只应暴露掩码：``mask_api_key()``
 
@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import stat
 import subprocess
 import tempfile
 import threading
@@ -36,8 +37,9 @@ logger = logging.getLogger(__name__)
 #: 加密值在数据库中携带的前缀，用于区分"已加密"与"历史明文"
 ENCRYPTED_PREFIX = "encrypted:"
 
-#: **仅供迁移使用**的历史硬编码密钥。它在 git 历史中是公开的，不具备保密性；
-#: 迁移完成后可以连同 `LEGACY_TOKEN_TTL` 一起删除。
+#: **仅供旧版本升级迁移使用**的历史硬编码密钥。它在 git 历史中是公开的，不具备保密性；
+#: 只在用户旧数据仍由该密钥加密时用于一次性迁移重加密。待确认升级迁移窗口结束后，
+#: 再整体删除本常量与 `decrypt_secret()` 中的历史密钥回退分支。
 LEGACY_KEY = b"ZmDfcTF7_60GrrY167zsiPd67pEvs0aGOv2oasOM1Pg="
 
 _KEY_FILENAME = "ai_fernet.key"
@@ -68,23 +70,24 @@ def get_key_path() -> Path:
 
 
 def _restrict_permissions(path: Path) -> None:
-    """尽力把文件权限收敛到当前用户；失败只告警，不影响功能。"""
-    # POSIX：直接 0600
+    """强制把文件权限收敛到当前用户；无法收敛或校验失败时抛 SecretKeyError。"""
+    # POSIX：直接 0600 并回读校验
     if os.name == "posix":
         try:
             os.chmod(path, 0o600)
-            return
+            mode = stat.S_IMODE(os.stat(path).st_mode)
         except OSError as exc:  # pragma: no cover - 依赖平台
-            logger.warning("[密钥] chmod 0600 失败: %s", exc)
-            return
+            raise SecretKeyError(f"无法设置密钥文件权限 0600: {exc}") from exc
+        if mode != 0o600:
+            raise SecretKeyError(f"密钥文件权限校验失败: {oct(mode)} != 0o600")
+        return
 
     if os.name != "nt":  # pragma: no cover
         return
 
     user = os.environ.get("USERNAME") or os.environ.get("USER")
     if not user:
-        logger.warning("[密钥] 无法确定当前用户名，跳过 ACL 设置")
-        return
+        raise SecretKeyError("无法确定当前用户名，无法收敛密钥文件权限")
     domain = os.environ.get("USERDOMAIN")
     principal = f"{domain}\\{user}" if domain and domain.upper() != user.upper() else user
 
@@ -104,15 +107,32 @@ def _restrict_permissions(path: Path) -> None:
             timeout=15,
             check=False,
         )
-        if result.returncode != 0:
-            logger.warning(
-                "[密钥] icacls 设置失败（退出码 %s）: %s",
-                result.returncode,
-                (result.stderr or result.stdout or "").strip()[:200],
-            )
     except (OSError, subprocess.SubprocessError) as exc:  # pragma: no cover
-        logger.warning("[密钥] 调用 icacls 出错，跳过 ACL: %s", exc)
+        raise SecretKeyError(f"调用 icacls 失败: {exc}") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()[:200]
+        raise SecretKeyError(f"icacls 设置失败（退出码 {result.returncode}）: {detail}")
 
+    # 回读校验：确认继承已断开且只剩当前用户明确授权
+    try:
+        verify = subprocess.run(  # noqa: S603 - 固定参数，无 shell
+            ["icacls", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:  # pragma: no cover
+        raise SecretKeyError(f"校验 icacls 输出失败: {exc}") from exc
+    if verify.returncode != 0:
+        raise SecretKeyError(f"校验密钥文件权限失败（退出码 {verify.returncode}）")
+    output = (verify.stdout or "").lower()
+    if "(i)" in output:
+        raise SecretKeyError("密钥文件权限校验失败：仍存在继承权限")
+    if "everyone" in output or "authenticated users" in output:
+        raise SecretKeyError("密钥文件权限校验失败：仍对宽泛主体可读")
+    if user.lower() not in output:
+        raise SecretKeyError("密钥文件权限校验失败：未找到当前用户的授权项")
 
 def _read_key(path: Path) -> Optional[bytes]:
     try:
@@ -165,6 +185,7 @@ def load_or_create_key() -> bytes:
     with _lock:
         existing = _read_key(path)
         if existing is not None:
+            _restrict_permissions(path)
             return existing
 
         key = Fernet.generate_key()

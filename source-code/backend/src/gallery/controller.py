@@ -1343,10 +1343,13 @@ class GalleryController:
             
             service = NSFWClassifyService()
             settings = gallery_storage.get_settings()
+            state = service.get_classifier_state()
             
             return {
                 "success": True,
-                "model_available": service.is_available(),
+                "model_available": state["status"] == "ok",
+                "model_status": state["status"],
+                "model_error": state.get("error"),
                 "nsfw_auto_classify": settings.nsfw_auto_classify,
                 "nsfw_threshold": settings.nsfw_threshold,
                 "nsfw_auto_blur": settings.nsfw_auto_blur,

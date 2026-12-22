@@ -140,3 +140,43 @@ def test_domain_instances_are_private_attributes():
     for attr in DOMAIN_ATTRS.values():
         assert attr in assigned, f"__init__ 未初始化 {attr}"
         assert attr.startswith("_"), "领域实例必须是私有属性，避免被 pywebview 暴露为嵌套对象"
+
+
+def test_routes_forward_to_domain_at_runtime_with_magicmock():
+    """用 MagicMock 领域对象运行每个路由方法：只访问领域对象、参数完整透传、返回值透传。"""
+    from unittest.mock import MagicMock
+
+    dummy = Api.__new__(Api)
+    domain_mocks = {}
+    for _domain_cls, attr in DOMAIN_ATTRS.items():
+        mock = MagicMock()
+        setattr(dummy, attr, mock)
+        domain_mocks[attr] = mock
+
+    sentinel = object()
+    for name, (domain_cls, attr) in _domain_public_methods().items():
+        mock = domain_mocks[attr]
+        method_mock = getattr(mock, name)
+        method_mock.reset_mock()
+        method_mock.return_value = {"sentinel": name}
+
+        sig = inspect.signature(getattr(Api, name))
+        args = []
+        kwargs = {}
+        for param in list(sig.parameters.values())[1:]:
+            if param.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD):
+                if param.default is inspect.Parameter.empty:
+                    args.append(sentinel)
+            elif param.kind == inspect.Parameter.KEYWORD_ONLY and param.default is inspect.Parameter.empty:
+                kwargs[param.name] = sentinel
+
+        result = getattr(dummy, name)(*args, **kwargs)
+        assert result == {"sentinel": name}, f"{name} 未透传领域返回值"
+        assert method_mock.call_count == 1, f"{name} 未调用领域方法"
+        expected_count = len([
+            p for p in inspect.signature(getattr(domain_cls, name)).parameters.values()
+            if p.name != "self" and p.kind not in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+        ])
+        forwarded = list(method_mock.call_args.args) + list(method_mock.call_args.kwargs)
+        assert len(forwarded) == expected_count, f"{name} 转发参数数量不一致"
+        assert sentinel in forwarded if args or kwargs else True, f"{name} 必填参数未透传"

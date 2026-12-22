@@ -117,7 +117,8 @@ class GalleryStorage:
         self,
         nsfw_auto_classify: Optional[bool] = None,
         nsfw_threshold: Optional[float] = None,
-        nsfw_auto_blur: Optional[bool] = None
+        nsfw_auto_blur: Optional[bool] = None,
+        nsfw_gpu_mem_limit_mb: Optional[int] = None,
     ) -> bool:
         """更新 NSFW 分级设置"""
         data = self.load()
@@ -127,6 +128,8 @@ class GalleryStorage:
             data.settings.nsfw_threshold = nsfw_threshold
         if nsfw_auto_blur is not None:
             data.settings.nsfw_auto_blur = nsfw_auto_blur
+        if nsfw_gpu_mem_limit_mb is not None:
+            data.settings.nsfw_gpu_mem_limit_mb = max(0, int(nsfw_gpu_mem_limit_mb))
         return self.save()
 
     def clear_all_data(self) -> bool:

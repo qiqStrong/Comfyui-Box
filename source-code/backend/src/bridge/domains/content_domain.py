@@ -36,6 +36,7 @@ class ContentDomain:
         self._gallery_controller = gallery_controller
         self._window = None
         self._node_map_init_started = False
+        self._lora_pull_scanner = None
 
     def _set_window(self, window):
         """注入主窗口引用（供需要前端回调的方法使用）。"""
@@ -430,8 +431,9 @@ class ContentDomain:
                 "message": str
             }
         """
-        from backend.src.core.lora import LoraScanner
-        LoraScanner.stop_pull()
+        scanner = self._lora_pull_scanner
+        if scanner is not None:
+            scanner.stop_pull()
         return {
             "success": True,
             "message": "已发送停止信号"
@@ -455,12 +457,12 @@ class ContentDomain:
                 } | null
             }
         """
-        from backend.src.core.lora import LoraScanner
+        scanner = self._lora_pull_scanner
         return {
             "success": True,
-            "pulling": LoraScanner.is_pulling(),
-            "stopping": LoraScanner.is_stopping(),
-            "progress": LoraScanner.get_pull_progress()
+            "pulling": bool(scanner and scanner.is_pulling()),
+            "stopping": bool(scanner and scanner.is_stopping()),
+            "progress": scanner.get_pull_progress() if scanner else None,
         }
 
     def lora_get_models(self):
@@ -1738,6 +1740,13 @@ class ContentDomain:
                     logger.warning(f"[API] 发送进度失败，停止后续更新: {str(e)}")
                     stop_progress[0] = True
         
+        active = self._lora_pull_scanner
+        if active is not None and active.is_pulling():
+            return {
+                "success": False,
+                "message": "已有拉取任务在进行中"
+            }
+        self._lora_pull_scanner = scanner
         try:
             return scanner.pull_from_civitai(full=full, progress_callback=progress_callback)
         except Exception as e:
@@ -1746,6 +1755,9 @@ class ContentDomain:
                 "success": False,
                 "message": f"拉取操作异常: {str(e)}"
             }
+        finally:
+            if self._lora_pull_scanner is scanner:
+                self._lora_pull_scanner = None
 
     def initialize_node_type_map_async(self) -> dict:
         """

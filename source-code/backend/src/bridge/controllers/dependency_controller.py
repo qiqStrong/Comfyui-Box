@@ -19,7 +19,7 @@ from ...utils.logger import app_logger as logger
 from ...utils.remote_data_urls import PYTORCH_MAPPING_URL as _PYTORCH_MAPPING_DATA_URL
 from ...utils.path_serializer import serialize_response
 from ...utils.python_command import PythonCommandBuilder
-from ...utils.subprocess_utils import popen_powershell, get_creation_flags
+from ...utils.subprocess_utils import popen_powershell, get_creation_flags, run_powershell_command
 from ...core.ai_analyzer import AIAnalyzer
 from ...core.plugin.dependency_manager import DependencyManager
 
@@ -1917,7 +1917,7 @@ class DependencyController:
             # 尝试使用 WMI 获取准确的 CPU 型号
             cpu_model = None
             try:
-                result = subprocess_utils.run_powershell_command(
+                result = run_powershell_command(
                     '(Get-CimInstance -ClassName Win32_Processor).Name',
                     timeout=5
                 )

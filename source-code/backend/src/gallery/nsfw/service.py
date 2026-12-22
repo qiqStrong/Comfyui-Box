@@ -8,7 +8,7 @@ import logging
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Dict, Optional
 
 from backend.src.utils.paths import get_nsfw_model_path
 from .classifier import NSFWClassifier
@@ -61,21 +61,45 @@ class NSFWClassifyService:
         """
         return get_nsfw_model_path().exists()
     
+    def _get_gpu_mem_limit_mb(self) -> Optional[int]:
+        """从资产库设置读取显存上限；读取失败时回退默认值。"""
+        try:
+            from backend.src.gallery.storage import gallery_storage
+            value = getattr(gallery_storage.get_settings(), "nsfw_gpu_mem_limit_mb", 512)
+            return None if value is None else int(value)
+        except Exception:
+            return 512
+
+    def get_classifier_state(self) -> Dict[str, object]:
+        """获取分类器状态：ok / missing / load_failed（附带 classifier 与 error）。"""
+        if self._classifier is not None:
+            return {"status": "ok", "classifier": self._classifier, "error": None}
+        if not self.is_available():
+            return {"status": "missing", "classifier": None, "error": None}
+        try:
+            self._classifier = NSFWClassifier(
+                get_nsfw_model_path(),
+                gpu_mem_limit_mb=self._get_gpu_mem_limit_mb(),
+            )
+            logger.info("NSFW 分类器加载成功")
+            return {"status": "ok", "classifier": self._classifier, "error": None}
+        except Exception as e:
+            logger.error(f"NSFW 分类器加载失败: {e}")
+            return {"status": "load_failed", "classifier": None, "error": str(e)}
+
+    def get_model_status(self) -> str:
+        """返回模型状态：ok / missing / load_failed。"""
+        return str(self.get_classifier_state()["status"])
+
     def get_classifier(self) -> Optional[NSFWClassifier]:
         """
         获取分类器实例（懒加载）
         
         Returns:
-            NSFWClassifier 实例，模型不可用时返回 None
+            NSFWClassifier 实例，模型缺失或加载失败时返回 None
+            （需要区分原因时使用 get_classifier_state() / get_model_status()）
         """
-        if self._classifier is None and self.is_available():
-            try:
-                self._classifier = NSFWClassifier(get_nsfw_model_path())
-                logger.info("NSFW 分类器加载成功")
-            except Exception as e:
-                logger.error(f"NSFW 分类器加载失败: {e}")
-                return None
-        return self._classifier
+        return self.get_classifier_state()["classifier"]
     
     def classify_image(
         self,

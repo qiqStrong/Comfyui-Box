@@ -83,10 +83,16 @@ if _runtime_dir.exists():
     _webview2_fixed = _runtime_dir / "webview2"
     _webview2_valid = False
     if _webview2_fixed.exists():
+        # Fixed Version 运行所需的关键文件（仅查 3 个 DLL 时，缺数据/配置文件会到运行时才失败）
         _webview2_required_files = [
             "msedge.dll",
             "msedge_elf.dll",
             "vk_swiftshader.dll",
+            "vk_swiftshader_icd.json",
+            "icudtl.dat",
+            "resources.pak",
+            "snapshot_blob.bin",
+            "v8_context_snapshot.bin",
         ]
         _missing_files = [f for f in _webview2_required_files if not (_webview2_fixed / f).exists()]
         if _missing_files:

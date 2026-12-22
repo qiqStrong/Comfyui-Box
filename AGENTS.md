@@ -598,6 +598,7 @@ python source-code/scripts/check_static_assets.py --packaged "build_scripts/打�
 | `check_log_security.py` | `source-code/scripts/` | 日志安全检查 |
 | `check_static_assets.py` | `source-code/scripts/` | 资源断链、孤儿、打包产物验证（`--packaged` 检查 _internal/resource） |
 | `check_spec_annotations.py` | `source-code/scripts/` | spec 注解与 validation 规则一致性检查（防止资源漂移） |
+| `check_undefined_names.py` | `source-code/scripts/` | 离线未定义全局名检查（F821 等价，扫描 backend/src 与 main.py） |
 | `dev_fixtures.py` | `source-code/scripts/` | dev/test 假数据生成（`list` / `seed` / `clean` / `status`） |
 | `sync_version.py` | `source-code/scripts/` | 版本号同步（仅覆盖 2 处） |
 | `generate_version_json.py` | `source-code/scripts/` | 生成 `version.json` |

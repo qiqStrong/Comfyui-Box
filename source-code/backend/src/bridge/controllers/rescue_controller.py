@@ -10,11 +10,125 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+import re
+import shutil
+import tempfile
+import uuid
 import zipfile
 
 from ...utils.logger import app_logger as logger
 from ...utils.python_command import PythonCommandBuilder
 from ...utils.file_utils import force_remove_directory
+
+
+_DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
+
+
+def _safe_zip_member_path(base_dir: Path, relative: str):
+    """把 zip 成员相对路径解析到 base_dir 内部；越界/非法返回 None。"""
+    if not relative or "\x00" in relative or "\\" in relative:
+        return None
+    if relative.startswith("/") or _DRIVE_PREFIX.match(relative):
+        return None
+    parts = relative.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return None
+    try:
+        base = Path(base_dir).resolve()
+        candidate = (base / Path(*parts)).resolve()
+    except (OSError, ValueError):
+        return None
+    if not candidate.is_relative_to(base):
+        return None
+    return candidate
+
+
+def _stage_zip_prefix(zf: zipfile.ZipFile, prefix: str, dest_dir: Path):
+    """把 zip 中 prefix 下的成员解压到 dest_dir 同级临时目录；无成员返回 None。
+
+    任何成员路径非法都会抛 ValueError，并在异常前清理临时目录，不触碰原目录。
+    """
+    dest_dir = Path(dest_dir)
+    dest_dir.parent.mkdir(parents=True, exist_ok=True)
+    stage_dir = Path(tempfile.mkdtemp(prefix=f".{dest_dir.name}.restore-", dir=str(dest_dir.parent)))
+    found = False
+    try:
+        for member in zf.namelist():
+            if not member.startswith(prefix):
+                continue
+            relative = member[len(prefix):]
+            is_dir = member.endswith("/")
+            core = relative[:-1] if is_dir else relative
+            if not core:
+                continue
+            target = _safe_zip_member_path(stage_dir, core)
+            if target is None:
+                raise ValueError(f"快照包含非法路径: {member}")
+            if is_dir:
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(member) as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+            found = True
+        if not found:
+            shutil.rmtree(stage_dir, ignore_errors=True)
+            return None
+        return stage_dir
+    except Exception:
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
+
+
+def _replace_dir_with_stage(stage_dir: Path, dest_dir: Path):
+    """用已完整解压的 stage_dir 替换 dest_dir，返回旧目录备份路径（失败自动回滚）。"""
+    stage_dir = Path(stage_dir)
+    dest_dir = Path(dest_dir)
+    backup = None
+    if dest_dir.exists():
+        backup = dest_dir.with_name(f".{dest_dir.name}.restore-bak-{uuid.uuid4().hex[:8]}")
+        os.replace(dest_dir, backup)
+    try:
+        os.replace(stage_dir, dest_dir)
+    except Exception:
+        if backup is not None and not dest_dir.exists():
+            os.replace(backup, dest_dir)
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
+    return backup
+
+
+def _discard_backup(backup):
+    if backup is not None and Path(backup).exists():
+        ok, message = force_remove_directory(Path(backup), logger=logger)
+        if not ok:
+            logger.warning("[RescueController] 清理恢复备份目录失败: %s, %s", backup, message)
+
+
+def _restore_staged_dirs(staged):
+    """原子替换多个目录：全部 stage 完毕后再逐个替换，任一步失败回滚已替换目录。"""
+    swapped = []
+    try:
+        for stage_dir, dest_dir in staged:
+            backup = _replace_dir_with_stage(stage_dir, dest_dir)
+            swapped.append((Path(dest_dir), backup))
+    except Exception:
+        for dest_dir, backup in reversed(swapped):
+            try:
+                if dest_dir.exists():
+                    force_remove_directory(dest_dir, logger=logger)
+                if backup is not None and Path(backup).exists():
+                    os.replace(backup, dest_dir)
+            except Exception as rollback_exc:
+                logger.error("[RescueController] 恢复回滚失败: %s, %s", dest_dir, rollback_exc)
+        raise
+    finally:
+        for stage_dir, _ in staged:
+            if Path(stage_dir).exists():
+                shutil.rmtree(stage_dir, ignore_errors=True)
+    for _, backup in swapped:
+        _discard_backup(backup)
 
 
 class DependencyItem(TypedDict):
@@ -1017,23 +1131,10 @@ class RescueController:
                                     f"[RescueController] 开始覆盖依赖目录: {deps_dir}, "
                                     f"共 {len(deps_files)} 个文件"
                                 )
-                                # 清空目标目录后解压覆盖
-                                if deps_dir.exists():
-                                    force_remove_directory(deps_dir, logger=logger)
-                                deps_dir.mkdir(parents=True, exist_ok=True)
-
-                                for file_path in deps_files:
-                                    relative = file_path[len("deps/"):]
-                                    if not relative:
-                                        continue
-                                    target_path = deps_dir / relative
-                                    if file_path.endswith("/"):
-                                        target_path.mkdir(parents=True, exist_ok=True)
-                                    else:
-                                        target_path.parent.mkdir(parents=True, exist_ok=True)
-                                        with zf.open(file_path) as src, open(target_path, 'wb') as dst:
-                                            dst.write(src.read())
-
+                                stage_dir = _stage_zip_prefix(zf, "deps/", deps_dir)
+                                if stage_dir is None:
+                                    raise ValueError("快照中不包含有效的依赖文件")
+                                _restore_staged_dirs([(stage_dir, deps_dir)])
                                 succeeded += 1
                                 logger.info("[RescueController] 依赖目录覆盖恢复完成")
                     except zipfile.BadZipFile:
@@ -1120,25 +1221,11 @@ class RescueController:
                                     })
                                     continue
 
-                                # 逐个解压文件到目标目录
-                                for file_path in plugin_files:
-                                    # 计算相对路径：去掉 "plugins/" 前缀
-                                    relative = file_path[len("plugins/"):]
-                                    if not relative:
-                                        continue
-
-                                    target_path = plugins_dir / relative
-
-                                    # 如果是目录条目（以 / 结尾），创建目录
-                                    if file_path.endswith("/"):
-                                        target_path.mkdir(parents=True, exist_ok=True)
-                                    else:
-                                        # 确保父目录存在
-                                        target_path.parent.mkdir(parents=True, exist_ok=True)
-                                        # 解压文件
-                                        with zf.open(file_path) as src, open(target_path, 'wb') as dst:
-                                            dst.write(src.read())
-
+                                plugin_dest = plugins_dir / plugin_name
+                                stage_dir = _stage_zip_prefix(zf, prefix, plugin_dest)
+                                if stage_dir is None:
+                                    raise ValueError("快照中未找到该插件的备份文件")
+                                _restore_staged_dirs([(stage_dir, plugin_dest)])
                                 succeeded += 1
                                 logger.info(f"[RescueController] 恢复插件成功: {plugin_name}")
 
@@ -1246,77 +1333,57 @@ class RescueController:
             if comfyui_path and restore_mode in ("plugins_only", "all"):
                 plugins_dir = Path(comfyui_path) / "custom_nodes"
 
-            # === 打开 zip 文件并解压 ===
+            # === 打开 zip 文件：先全量校验并 stage，全部成功后再原子替换原目录 ===
             try:
                 with zipfile.ZipFile(target, 'r') as zf:
                     all_names = zf.namelist()
+                    requests = []
 
-                    # 恢复依赖目录
                     if restore_mode in ("deps_only", "all") and deps_dir:
-                        deps_files = [n for n in all_names if n.startswith("deps/")]
-                        if not deps_files:
+                        has_deps = any(n.startswith("deps/") and len(n) > len("deps/") for n in all_names)
+                        if not has_deps:
                             if restore_mode == "deps_only":
                                 return {
                                     "success": False,
                                     "error_message": "快照中不包含依赖目录备份"
                                 }
                         else:
-                            logger.info(f"[RescueController] 开始恢复依赖目录: {deps_dir}")
-                            if deps_dir.exists():
-                                force_remove_directory(deps_dir, logger=logger)
-                            deps_dir.mkdir(parents=True, exist_ok=True)
+                            requests.append(("deps/", deps_dir))
 
-                            for file_path in deps_files:
-                                relative = file_path[len("deps/"):]
-                                if not relative:
-                                    continue
-
-                                target_path = deps_dir / relative
-
-                                if file_path.endswith("/"):
-                                    target_path.mkdir(parents=True, exist_ok=True)
-                                else:
-                                    target_path.parent.mkdir(parents=True, exist_ok=True)
-                                    with zf.open(file_path) as src, open(target_path, 'wb') as dst:
-                                        dst.write(src.read())
-
-                            logger.info("[RescueController] 依赖目录恢复完成")
-
-                    # 恢复插件目录
                     if restore_mode in ("plugins_only", "all") and plugins_dir:
-                        plugins_files = [n for n in all_names if n.startswith("plugins/")]
-                        if not plugins_files:
+                        has_plugins = any(n.startswith("plugins/") and len(n) > len("plugins/") for n in all_names)
+                        if not has_plugins:
                             if restore_mode == "plugins_only":
                                 return {
                                     "success": False,
                                     "error_message": "快照中不包含插件目录备份"
                                 }
                         else:
-                            logger.info(f"[RescueController] 开始恢复插件目录: {plugins_dir}")
-                            if plugins_dir.exists():
-                                force_remove_directory(plugins_dir, logger=logger)
-                            plugins_dir.mkdir(parents=True, exist_ok=True)
+                            requests.append(("plugins/", plugins_dir))
 
-                            for file_path in plugins_files:
-                                relative = file_path[len("plugins/"):]
-                                if not relative:
-                                    continue
-
-                                target_path = plugins_dir / relative
-
-                                if file_path.endswith("/"):
-                                    target_path.mkdir(parents=True, exist_ok=True)
-                                else:
-                                    target_path.parent.mkdir(parents=True, exist_ok=True)
-                                    with zf.open(file_path) as src, open(target_path, 'wb') as dst:
-                                        dst.write(src.read())
-
-                            logger.info("[RescueController] 插件目录恢复完成")
+                    staged = []
+                    try:
+                        for prefix, dest_dir in requests:
+                            stage_dir = _stage_zip_prefix(zf, prefix, dest_dir)
+                            if stage_dir is None:
+                                raise ValueError(f"快照中不包含有效的 {prefix} 文件")
+                            staged.append((stage_dir, dest_dir))
+                        _restore_staged_dirs(staged)
+                        logger.info("[RescueController] 依赖/插件目录恢复完成")
+                    finally:
+                        for stage_dir, _ in staged:
+                            if Path(stage_dir).exists():
+                                shutil.rmtree(stage_dir, ignore_errors=True)
 
             except zipfile.BadZipFile:
                 return {
                     "success": False,
                     "error_message": "快照文件已损坏，无法解压"
+                }
+            except ValueError as e:
+                return {
+                    "success": False,
+                    "error_message": f"快照内容非法: {e}"
                 }
 
             logger.info(

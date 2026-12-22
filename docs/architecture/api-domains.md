@@ -65,3 +65,20 @@
 - 每个路由方法体只有一条 `return self._<domain>.<同名方法>(...)`，参数完全透传；
 - 领域公共方法名跨域唯一（MECE）；
 - 领域实例均为 `Api.__init__` 中赋值的私有属性。
+
+
+## 错误返回约定（既有保留，新增统一）
+
+既有端点由各控制器/领域方法历史演进而来，错误字段存在 `error`、`error_message`、`message` 三种键名，
+前端已按方法兼容读取，**本轮不做大规模契约修改**。约定：
+
+- 新增领域方法（或新路由）统一返回 `{"success": False, "error": "<可读错误>"}`；
+  需要提示用户可操作信息时附加 `message`，不再新增 `error_message` 字段；
+- 直接透传既有控制器方法时保持其原返回结构，不在路由层改写；
+- 后续若做统一响应包装，需与前端同步迁移，届时在本文更新字段映射表。
+
+## 静态检查与契约测试
+
+- `source-code/scripts/check_undefined_names.py`：离线 F821 等价扫描（backend/src + main.py），CI `quality.yml` 执行；
+- `source-code/backend/tests/unit/bridge/test_domains_contract.py`：除结构/签名外，使用 `MagicMock` 领域对象逐一
+  调用全部 403 个路由方法，校验仅访问领域对象、参数完整透传、返回值透传。

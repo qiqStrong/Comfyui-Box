@@ -4,6 +4,7 @@
 负责验证配置的完整性、正确性和一致性，确保前后端配置一致。
 """
 
+from copy import deepcopy
 from typing import Dict, Any, List, Optional, Tuple, Set, Union
 from dataclasses import dataclass
 from enum import Enum

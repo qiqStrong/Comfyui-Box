@@ -234,7 +234,7 @@ class UpdateController:
         repo_name = self._checker.dev_repo_name
         
         if dev_token:
-            logger.info(f"[UpdateController] 检测到 dev Token: {dev_token[:8]}...")
+            logger.info("[UpdateController] 检测到 dev Token")
         else:
             logger.info("[UpdateController] 未检测到 dev Token")
         

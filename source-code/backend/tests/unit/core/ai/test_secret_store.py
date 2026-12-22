@@ -6,7 +6,7 @@
 - 解密顺序：本机密钥 → 历史共享密钥（需重加密）→ 历史明文（需加密）
 - 两种密钥都解不开时抛出 SecretKeyError
 - 掩码格式与"掩码值识别"（前端回传掩码时不得覆盖已保存密钥）
-- 权限收敛为尽力而为：不支持时只告警，不影响可用性
+- 权限强制收敛：无法设置或回读校验失败时抛出 SecretKeyError
 """
 
 import base64
@@ -214,3 +214,39 @@ def test_windows_acl尽力收敛到当前用户(isolated_key):
     assert "authenticated users" not in output
     if user:
         assert user in output
+
+
+class _FakeCompleted:
+    def __init__(self, returncode, stdout="", stderr=""):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+def test_acl设置失败抛错(monkeypatch, tmp_path):
+    monkeypatch.setattr(secret_store.os, "name", "nt")
+    monkeypatch.setenv("USERNAME", "tester")
+    monkeypatch.setenv("USERDOMAIN", "TESTDOM")
+    monkeypatch.setattr(
+        secret_store.subprocess, "run",
+        lambda *a, **k: _FakeCompleted(1, stderr="Access is denied"),
+    )
+    with pytest.raises(SecretKeyError, match="icacls"):
+        secret_store._restrict_permissions(tmp_path / "ai_fernet.key")
+
+
+def test_acl回读校验仍存在继承权限时抛错(monkeypatch, tmp_path):
+    monkeypatch.setattr(secret_store.os, "name", "nt")
+    monkeypatch.setenv("USERNAME", "tester")
+    monkeypatch.setenv("USERDOMAIN", "TESTDOM")
+    calls = {"n": 0}
+
+    def fake_run(cmd, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return _FakeCompleted(0, stdout="Successfully processed 1 files")
+        return _FakeCompleted(0, stdout="ai_fernet.key TESTDOM\\tester:(I)(R)")
+
+    monkeypatch.setattr(secret_store.subprocess, "run", fake_run)
+    with pytest.raises(SecretKeyError, match="继承"):
+        secret_store._restrict_permissions(tmp_path / "ai_fernet.key")

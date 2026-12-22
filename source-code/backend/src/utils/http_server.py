@@ -18,7 +18,7 @@ import socket
 import threading
 from pathlib import Path
 from typing import Optional
-from flask import Flask, send_from_directory, send_file, request, Response
+from flask import Flask, send_file, request, Response
 from flask_cors import CORS
 from werkzeug.exceptions import NotFound
 from werkzeug.serving import make_server

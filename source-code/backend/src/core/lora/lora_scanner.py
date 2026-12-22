@@ -129,11 +129,6 @@ class LoraScanner:
     
     PREVIEW_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.mp4', '.webm', '.mov', '.mkv', '.avi'}
     
-    _stop_flag = False
-    _stopping = False
-    _pulling = False
-    _pull_progress = None
-    
     def __init__(self, project_root: str = None):
         """
         初始化扫描器
@@ -152,35 +147,35 @@ class LoraScanner:
         self.models_file = self.data_dir / "models.json"
         self.folders_file = self.data_dir / "folders.json"
         self.preview_dir = self.data_dir / "preview"
+        # 每个扫描器实例独立的拉取/停止状态，避免多实例互相影响
+        self._stop_flag = False
+        self._stopping = False
+        self._pulling = False
+        self._pull_progress = None
         
         self._ensure_data_dir()
     
-    @classmethod
-    def is_pulling(cls) -> bool:
-        """检查是否正在拉取"""
-        return cls._pulling
+    def is_pulling(self) -> bool:
+        """检查本实例是否正在拉取"""
+        return self._pulling
     
-    @classmethod
-    def is_stopping(cls) -> bool:
-        """检查是否正在停止"""
-        return cls._stopping
+    def is_stopping(self) -> bool:
+        """检查本实例是否正在停止"""
+        return self._stopping
     
-    @classmethod
-    def get_pull_progress(cls) -> Optional[Dict]:
-        """获取当前拉取进度"""
-        return cls._pull_progress
+    def get_pull_progress(self) -> Optional[Dict]:
+        """获取本实例当前拉取进度"""
+        return self._pull_progress
     
-    @classmethod
-    def stop_pull(cls):
-        """停止拉取操作"""
-        cls._stop_flag = True
-        cls._stopping = True
+    def stop_pull(self):
+        """停止当前实例的拉取操作"""
+        self._stop_flag = True
+        self._stopping = True
     
-    @classmethod
-    def reset_stop_flag(cls):
-        """重置停止标志"""
-        cls._stop_flag = False
-        cls._stopping = False
+    def reset_stop_flag(self):
+        """重置当前实例的停止标志"""
+        self._stop_flag = False
+        self._stopping = False
     
     def _ensure_data_dir(self):
         """确保数据目录存在"""
@@ -1610,18 +1605,18 @@ class LoraScanner:
         Returns:
             操作结果
         """
-        if LoraScanner._pulling:
+        if self._pulling:
             return {
                 "success": False,
                 "message": "已有拉取任务在进行中"
             }
         
-        LoraScanner._pulling = True
-        LoraScanner._pull_progress = None
+        self._pulling = True
+        self._pull_progress = None
         self.reset_stop_flag()
         
         def internal_progress_callback(stage, current, total, message, model_data=None):
-            LoraScanner._pull_progress = {
+            self._pull_progress = {
                 "stage": stage,
                 "current": current,
                 "total": total,
@@ -1634,8 +1629,8 @@ class LoraScanner:
         try:
             return self._do_pull_from_civitai(full, internal_progress_callback)
         finally:
-            LoraScanner._pulling = False
-            LoraScanner._pull_progress = None
+            self._pulling = False
+            self._pull_progress = None
     
     def _do_pull_from_civitai(self, full: bool = False, progress_callback=None) -> Dict:
         """实际执行拉取操作"""

@@ -25,25 +25,25 @@ class NSFWClassifier:
     MEAN = np.array([0.5, 0.5, 0.5], dtype=np.float32)
     STD = np.array([0.5, 0.5, 0.5], dtype=np.float32)
     
-    def __init__(self, model_path: Path):
+    def __init__(self, model_path: Path, gpu_mem_limit_mb: Optional[int] = 512):
         """
         初始化推理引擎
         
         Args:
             model_path: ONNX 模型文件路径
+            gpu_mem_limit_mb: CUDA 推理显存上限（MB）；None 或 <=0 表示不限制
         """
         import onnxruntime as ort
         
+        cuda_options = {
+            'device_id': 0,
+            'arena_extend_strategy': 'kSameAsRequested',
+            'cudnn_conv_algo_search': 'EXHAUSTIVE',
+        }
+        if gpu_mem_limit_mb is not None and int(gpu_mem_limit_mb) > 0:
+            cuda_options['gpu_mem_limit'] = int(gpu_mem_limit_mb) * 1024 * 1024
         providers = [
-            (
-                'CUDAExecutionProvider',
-                {
-                    'device_id': 0,
-                    'arena_extend_strategy': 'kSameAsRequested',
-                    'gpu_mem_limit': 512 * 1024 * 1024,
-                    'cudnn_conv_algo_search': 'EXHAUSTIVE',
-                }
-            ),
+            ('CUDAExecutionProvider', cuda_options),
             'CPUExecutionProvider'
         ]
         

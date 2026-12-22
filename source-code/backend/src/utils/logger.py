@@ -165,10 +165,10 @@ def cleanup_old_logs(log_dir: Path, keep_days: int = 30, current_date: Optional[
                         deleted_count += 1
                     except PermissionError:
                         # 文件被占用或权限不足，记录警告但继续处理其他文件
-                        logger.warning(f"警告: 无法删除日志文件（权限不足）: {file_path}")
+                        logging.getLogger("Comfyui-Box").warning(f"警告: 无法删除日志文件（权限不足）: {file_path}")
                     except OSError as e:
                         # 其他文件系统错误
-                        logger.warning(f"警告: 无法删除日志文件: {file_path}, 错误: {e}")
+                        logging.getLogger("Comfyui-Box").warning(f"警告: 无法删除日志文件: {file_path}, 错误: {e}")
                         
             except ValueError:
                 # 日期解析失败，跳过该文件

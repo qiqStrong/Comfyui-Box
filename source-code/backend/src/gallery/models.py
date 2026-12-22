@@ -181,6 +181,7 @@ class GallerySettings:
     nsfw_auto_classify: bool = False
     nsfw_threshold: float = 0.6
     nsfw_auto_blur: bool = True
+    nsfw_gpu_mem_limit_mb: int = 512
 
     def to_dict(self) -> dict:
         return {
@@ -188,7 +189,8 @@ class GallerySettings:
             "lastScanTime": self.last_scan_time,
             "nsfwAutoClassify": self.nsfw_auto_classify,
             "nsfwThreshold": self.nsfw_threshold,
-            "nsfwAutoBlur": self.nsfw_auto_blur
+            "nsfwAutoBlur": self.nsfw_auto_blur,
+            "nsfwGpuMemLimitMb": self.nsfw_gpu_mem_limit_mb,
         }
 
     @classmethod
@@ -198,7 +200,8 @@ class GallerySettings:
             last_scan_time=data.get("lastScanTime"),
             nsfw_auto_classify=data.get("nsfwAutoClassify", False),
             nsfw_threshold=data.get("nsfwThreshold", 0.6),
-            nsfw_auto_blur=data.get("nsfwAutoBlur", True)
+            nsfw_auto_blur=data.get("nsfwAutoBlur", True),
+            nsfw_gpu_mem_limit_mb=int(data.get("nsfwGpuMemLimitMb", 512) or 512),
         )
 
 
