@@ -379,7 +379,13 @@
     "aiAssistant": "AI Assistant",
     "monitor": "Monitor",
     "settings": "Settings",
-    "version": "Version"
+    "version": "Version",
+    "groups": {
+      "environment": "Environment & Dependencies",
+      "plugins": "Plugins",
+      "creation": "Creation",
+      "monitoring": "Monitoring"
+    }
   },
   "sidebar": {
     "newVersion": "New Version",

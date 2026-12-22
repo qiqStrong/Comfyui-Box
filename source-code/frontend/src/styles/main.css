@@ -60,6 +60,16 @@
     --popover-foreground: var(--text-primary);
     --radius: 0.5rem;
 
+    /* Sidebar 语义层（shadcn Sidebar 组件使用） */
+    --sidebar: var(--bg-surface);
+    --sidebar-foreground: var(--text-primary);
+    --sidebar-primary: var(--color-primary);
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: var(--bg-surface-hover);
+    --sidebar-accent-foreground: var(--text-primary);
+    --sidebar-border: var(--border-strong);
+    --sidebar-ring: var(--color-primary);
+
     /* =========================================================
        过渡兼容层 (向后兼容旧代码，后续逐步迁移)
        ========================================================= */
@@ -133,6 +143,16 @@
     --card-foreground: var(--text-primary);
     --popover: var(--bg-surface);
     --popover-foreground: var(--text-primary);
+
+    /* Sidebar 语义层（shadcn Sidebar 组件使用） */
+    --sidebar: var(--bg-surface);
+    --sidebar-foreground: var(--text-primary);
+    --sidebar-primary: var(--color-primary);
+    --sidebar-primary-foreground: 222.2 47.4% 11.2%;
+    --sidebar-accent: var(--bg-surface-hover);
+    --sidebar-accent-foreground: var(--text-primary);
+    --sidebar-border: var(--border-strong);
+    --sidebar-ring: var(--color-primary);
 
     /* 过渡兼容层 - 深色模式 */
     --app-bg: hsl(var(--bg-base));

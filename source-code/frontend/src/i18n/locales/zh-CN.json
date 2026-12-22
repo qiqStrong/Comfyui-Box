@@ -394,7 +394,13 @@
     "aiAssistant": "AI助手",
     "monitor": "监控中心",
     "settings": "系统设置",
-    "version": "核心管理"
+    "version": "核心管理",
+    "groups": {
+      "environment": "环境与依赖",
+      "plugins": "插件",
+      "creation": "创作",
+      "monitoring": "监控"
+    }
   },
   "sidebar": {
     "newVersion": "新版本",

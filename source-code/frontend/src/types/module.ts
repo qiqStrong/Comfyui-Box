@@ -3,6 +3,33 @@
  */
 
 /**
+ * 侧边栏菜单分组 ID
+ * 菜单采用「分组 → 模块」两级结构，分组定义见 MENU_GROUPS
+ */
+export type MenuGroupId = 'environment' | 'plugins' | 'creation' | 'monitoring'
+
+/**
+ * 侧边栏菜单分组元数据
+ */
+export interface MenuGroupMetadata {
+  id: MenuGroupId
+  labelKey: string              // i18n 文案 key
+  icon: string                  // Lucide 图标名称
+  order: number                 // 分组显示顺序
+}
+
+/**
+ * 侧边栏菜单分组注册表
+ * 新增分组只需在这里追加，并给模块补上 menuGroup
+ */
+export const MENU_GROUPS: MenuGroupMetadata[] = [
+  { id: 'environment', labelKey: 'nav.groups.environment', icon: 'FolderCog', order: 1 },
+  { id: 'plugins', labelKey: 'nav.groups.plugins', icon: 'Puzzle', order: 2 },
+  { id: 'creation', labelKey: 'nav.groups.creation', icon: 'Sparkles', order: 3 },
+  { id: 'monitoring', labelKey: 'nav.groups.monitoring', icon: 'Activity', order: 4 },
+]
+
+/**
  * 模块分类
  */
 export type ModuleCategory = 'core' | 'management' | 'tool' | 'asset'
@@ -20,6 +47,7 @@ export interface ModuleMetadata {
   category: ModuleCategory      // 分类
   isCore: boolean               // 是否为核心模块
   order: number                 // 显示顺序
+  menuGroup?: MenuGroupId       // 侧边栏分组（固定/底部模块可不填）
   dependencies?: string[]       // 依赖的其他模块ID
 }
 
@@ -91,7 +119,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'VersionManagePage',
     category: 'management',
     isCore: false,
-    order: 4
+    order: 4,
+    menuGroup: 'environment'
   },
   'plugin-manage': {
     id: 'plugin-manage',
@@ -102,7 +131,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'PluginManagePage',
     category: 'management',
     isCore: false,
-    order: 5
+    order: 5,
+    menuGroup: 'plugins'
   },
   'plugin-market': {
     id: 'plugin-market',
@@ -113,7 +143,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'PluginMarketPage',
     category: 'tool',
     isCore: false,
-    order: 6
+    order: 6,
+    menuGroup: 'plugins'
   },
   'dependency-manage': {
     id: 'dependency-manage',
@@ -124,7 +155,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'DependencyManagePage',
     category: 'management',
     isCore: false,
-    order: 7
+    order: 7,
+    menuGroup: 'environment'
   },
   'model-manage': {
     id: 'model-manage',
@@ -135,7 +167,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'ModelManagePage',
     category: 'asset',
     isCore: false,
-    order: 8
+    order: 8,
+    menuGroup: 'creation'
   },
   'ai-assistant': {
     id: 'ai-assistant',
@@ -146,7 +179,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'AIAssistantPage',
     category: 'tool',
     isCore: false,
-    order: 9
+    order: 9,
+    menuGroup: 'creation'
   },
   'workflow-manage': {
     id: 'workflow-manage',
@@ -157,7 +191,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'WorkflowManagePage',
     category: 'asset',
     isCore: false,
-    order: 10
+    order: 10,
+    menuGroup: 'creation'
   },
   'prompt-manage': {
     id: 'prompt-manage',
@@ -168,7 +203,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'PromptManagePage',
     category: 'asset',
     isCore: false,
-    order: 11
+    order: 11,
+    menuGroup: 'creation'
   },
   'output-gallery': {
     id: 'output-gallery',
@@ -179,7 +215,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'OutputGalleryPage',
     category: 'asset',
     isCore: false,
-    order: 12
+    order: 12,
+    menuGroup: 'creation'
   },
   'monitor-center': {
     id: 'monitor-center',
@@ -190,7 +227,8 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     component: 'MonitorCenterPage',
     category: 'tool',
     isCore: false,
-    order: 13
+    order: 13,
+    menuGroup: 'monitoring'
   },
   'env-manage': {
     id: 'env-manage',
