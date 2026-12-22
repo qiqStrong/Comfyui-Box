@@ -1,8 +1,8 @@
 {
   "version": "v1.0.26",
-  "published_at": "2026-12-22T09:46:10Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.24/Comfyui-Box-v1.0.24-win64.zip",
-  "file_size": 128814023,
-  "file_hash": "00f2933166804d34e247bdc630f09f52b1393d5a166bda923be300fa1b42f171",
-  "release_notes": "## V1.0.24\n\n### 修复\n\n- **工作台大文件上传失败（HTTP 413）**：ComfyUI 原生 `--max-upload-size` 默认仅 100MB，超过会被直接拒绝且前端无明显提示。Comfyui-Box 启动 ComfyUI 时现在默认传入 `--max-upload-size 102400`（100GB，等同不限制），大文件上传不再受限。\n- **环境加速设置新增「上传大小上限（MB）」**：位于 环境管理 → 编辑环境 → 加速 → 辅助选项，默认 102400，可自行调低/调高，保存并重启 ComfyUI 生效。\n- **桥接 API 领域分层**：`api.py` 拆分为路由 Mixin 与领域模块，公共方法名与签名保持不变。\n- **安全与质量整改**：救援恢复 ZIP 成员路径校验与原子替换；密钥 ACL 失败抛错；NSFW 模型状态区分 missing/load_failed/ok；LoRA 扫描状态改为实例私有；WebView2 Fixed Version 完整性校验；新增离线未定义名称检查脚本；CI 增加覆盖率报告。\n\n### 测试\n\n- 后端单元测试 571 passed / 2 skipped（1 个既有环境相关失败 `test_user_level_dirs_derived_from_root`，与本次改动无关）；\n- 前端 `tsc --noEmit` 零错误、`npm run build` 成功；环境组件新增/相关用例通过；\n- 新增启动参数单测覆盖默认 102400、自定义值、snake_case 与校验边界。\n\n### 构建信息\n\n- 发布包: Comfyui-Box-v1.0.24-win64.zip (122.84 MB)\n- SHA256: 00f2933166804d34e247bdc630f09f52b1393d5a166bda923be300fa1b42f171\n"
+  "published_at": "2026-12-22T15:06:01Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.26/Comfyui-Box-v1.0.26-win64.zip",
+  "file_size": 119089435,
+  "file_hash": "ec7421375c98276ed20ded019c78378cc41cfbd2f93e3f42a326b9432569a6e4",
+  "release_notes": "## V1.0.26\n\n### 修复\n- 点击侧栏菜单卡在旧页 / 长时间无响应：关闭路由过渡，导航立即显示加载态并新增路由错误边界，chunk 失败给出重载入口。\n- 打包门禁稳定性修复。\n\n### 新增\n- 侧栏两级分组菜单；外观「界面排版」设置；日志中心（查看/清理/备份/规则展示）；终端页跳转 ComfyUI 日志入口。\n"
 }
