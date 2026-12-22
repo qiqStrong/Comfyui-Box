@@ -1,8 +1,8 @@
 {
-  "version": "v1.0.25",
-  "published_at": "2026-12-22T13:26:47Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.25/Comfyui-Box-v1.0.25-win64.zip",
-  "file_size": 128902445,
-  "file_hash": "de0d1e9c3d202a974a174a0fe0bfd7902783873f6be0518391f7593db3a060c1",
-  "release_notes": "## V1.0.25\n\n### 修复\n\n- **修复 V1.0.24 无法启动 ComfyUI**：桥接层拆分到 `bridge/domains` 后，`environment_domain.py` 中的 `from ..core.xxx` 被解析为不存在的 `backend.src.bridge.core`，`start_comfyui` 直接返回 `No module named 'backend.src.bridge.core'`。已全部改为绝对导入（启动参数构建、极客模式、模型路径 YAML、翻译管理等）。\n- **修复 SystemDomain 缺少控制器注入**：补齐 environment / gallery / prompt_library / workflow 控制器，修复「本地读取提交时间异常」等运行时 `AttributeError`。\n- 新增领域层运行时接线回归测试，防止同类拆分回归。\n\n### 验证\n\n- 后端单元测试 574 passed / 2 skipped（1 个既有环境相关失败 `test_user_level_dirs_derived_from_root`，与本次改动无关）；\n- 使用真实环境配置干跑 `start_comfyui` 通过，启动参数包含 `--max-upload-size 102400`；\n- CI Quality 通过。\n\n### 构建信息\n\n- 发布包: Comfyui-Box-v1.0.25-win64.zip (128902445 字节)\n- SHA256: de0d1e9c3d202a974a174a0fe0bfd7902783873f6be0518391f7593db3a060c1\n"
+  "version": "v1.0.26",
+  "published_at": "2026-12-22T09:46:10Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.24/Comfyui-Box-v1.0.24-win64.zip",
+  "file_size": 128814023,
+  "file_hash": "00f2933166804d34e247bdc630f09f52b1393d5a166bda923be300fa1b42f171",
+  "release_notes": "## V1.0.24\n\n### 修复\n\n- **工作台大文件上传失败（HTTP 413）**：ComfyUI 原生 `--max-upload-size` 默认仅 100MB，超过会被直接拒绝且前端无明显提示。Comfyui-Box 启动 ComfyUI 时现在默认传入 `--max-upload-size 102400`（100GB，等同不限制），大文件上传不再受限。\n- **环境加速设置新增「上传大小上限（MB）」**：位于 环境管理 → 编辑环境 → 加速 → 辅助选项，默认 102400，可自行调低/调高，保存并重启 ComfyUI 生效。\n- **桥接 API 领域分层**：`api.py` 拆分为路由 Mixin 与领域模块，公共方法名与签名保持不变。\n- **安全与质量整改**：救援恢复 ZIP 成员路径校验与原子替换；密钥 ACL 失败抛错；NSFW 模型状态区分 missing/load_failed/ok；LoRA 扫描状态改为实例私有；WebView2 Fixed Version 完整性校验；新增离线未定义名称检查脚本；CI 增加覆盖率报告。\n\n### 测试\n\n- 后端单元测试 571 passed / 2 skipped（1 个既有环境相关失败 `test_user_level_dirs_derived_from_root`，与本次改动无关）；\n- 前端 `tsc --noEmit` 零错误、`npm run build` 成功；环境组件新增/相关用例通过；\n- 新增启动参数单测覆盖默认 102400、自定义值、snake_case 与校验边界。\n\n### 构建信息\n\n- 发布包: Comfyui-Box-v1.0.24-win64.zip (122.84 MB)\n- SHA256: 00f2933166804d34e247bdc630f09f52b1393d5a166bda923be300fa1b42f171\n"
 }
