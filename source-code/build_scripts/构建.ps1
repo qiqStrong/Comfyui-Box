@@ -210,9 +210,18 @@ try {
             }
             
             Write-Info "构建前端项目..."
-            $npmResult = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "cd /d `"$FrontendDir`" && npm run build" -NoNewWindow -Wait -PassThru
-            if ($npmResult.ExitCode -ne 0) {
-                throw "前端构建失败"
+            # 直接调用 npm 而非 Start-Process：后者在某些环境同时存在大小写重复代理变量
+            # （HTTP_PROXY / http_proxy）时会因环境变量字典键冲突而失败；
+            # 同时把 stderr 视作普通输出，避免 Vite 的 chunk 体积警告触发 ErrorActionPreference=Stop。
+            $PrevErrorAction = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            try {
+                npm run build
+                if ($LASTEXITCODE -ne 0) {
+                    throw "前端构建失败"
+                }
+            } finally {
+                $ErrorActionPreference = $PrevErrorAction
             }
             Write-Success "前端构建完成"
             
