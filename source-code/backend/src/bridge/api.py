@@ -145,6 +145,10 @@ class Api(WindowRoutes, EnvironmentRoutes, ContentRoutes, SystemRoutes, AIRoutes
             system_proxy_manager=self._system_proxy_manager,
             update_controller=self._update_controller,
             window_domain=self._window_domain,
+            environment_controller=self._environment_controller,
+            gallery_controller=self._gallery_controller,
+            prompt_library_controller=self._prompt_library_controller,
+            workflow_controller=self._workflow_controller,
         )
 
         # 开发环境断言：验证关键属性是私有的

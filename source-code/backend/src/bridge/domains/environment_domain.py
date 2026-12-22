@@ -930,7 +930,7 @@ class EnvironmentDomain:
             dict: 包含预设列表的字典
         """
         try:
-            from ..core.env.geek_mode_manager import GeekModeManager
+            from backend.src.core.env.geek_mode_manager import GeekModeManager
             manager = GeekModeManager()
             presets = manager.get_all_presets()
             
@@ -955,7 +955,7 @@ class EnvironmentDomain:
             dict: 包含预设数据的字典
         """
         try:
-            from ..core.env.geek_mode_manager import GeekModeManager
+            from backend.src.core.env.geek_mode_manager import GeekModeManager
             manager = GeekModeManager()
             preset = manager.get_preset(preset_id)
             
@@ -989,7 +989,7 @@ class EnvironmentDomain:
             dict: 包含创建的预设数据的字典
         """
         try:
-            from ..core.env.geek_mode_manager import GeekModeManager
+            from backend.src.core.env.geek_mode_manager import GeekModeManager
             manager = GeekModeManager()
             preset = manager.create_preset(name, description, args, preset_id)
             
@@ -1022,7 +1022,7 @@ class EnvironmentDomain:
             dict: 包含更新后的预设数据的字典
         """
         try:
-            from ..core.env.geek_mode_manager import GeekModeManager
+            from backend.src.core.env.geek_mode_manager import GeekModeManager
             manager = GeekModeManager()
             preset = manager.update_preset(preset_id, name, description, args)
             
@@ -1057,7 +1057,7 @@ class EnvironmentDomain:
             dict: 操作结果
         """
         try:
-            from ..core.env.geek_mode_manager import GeekModeManager
+            from backend.src.core.env.geek_mode_manager import GeekModeManager
             manager = GeekModeManager()
             manager.delete_preset(preset_id)
             
@@ -1087,7 +1087,7 @@ class EnvironmentDomain:
             dict: 验证结果
         """
         try:
-            from ..core.env.geek_mode_manager import GeekModeManager
+            from backend.src.core.env.geek_mode_manager import GeekModeManager
             manager = GeekModeManager()
             is_valid, errors = manager.validate_args(args)
             
@@ -2107,7 +2107,7 @@ class EnvironmentDomain:
         Returns:
             list: 启动参数列表
         """
-        from ..core.env.launch_args_builder import LaunchArgsBuilder
+        from backend.src.core.env.launch_args_builder import LaunchArgsBuilder
         builder = LaunchArgsBuilder()
         return builder.build_args_from_dict(acceleration_config)
 
@@ -2131,7 +2131,7 @@ class EnvironmentDomain:
             if yaml_path.exists():
                 return True
 
-            from ..core.env.model_path_manager import ModelPathManager
+            from backend.src.core.env.model_path_manager import ModelPathManager
             manager = ModelPathManager(self._environment_controller.manager)
             result = manager.generate_yaml(env_id)
             if not result.get("success"):

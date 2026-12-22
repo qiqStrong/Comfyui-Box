@@ -36,6 +36,10 @@ class SystemDomain:
         system_proxy_manager,
         update_controller,
         window_domain,
+        environment_controller=None,
+        gallery_controller=None,
+        prompt_library_controller=None,
+        workflow_controller=None,
     ):
         self._cache_service = cache_service
         self._module_config_manager = module_config_manager
@@ -43,6 +47,10 @@ class SystemDomain:
         self._system_proxy_manager = system_proxy_manager
         self._update_controller = update_controller
         self._window_domain = window_domain
+        self._environment_controller = environment_controller
+        self._gallery_controller = gallery_controller
+        self._prompt_library_controller = prompt_library_controller
+        self._workflow_controller = workflow_controller
         self._window = None
         self._restart_requested = False
 
@@ -615,7 +623,7 @@ class SystemDomain:
             }
         """
         try:
-            from ..core.translation import TranslationManager
+            from backend.src.core.translation import TranslationManager
             
             manager = TranslationManager(self._settings_manager)
             result = manager.translate(
@@ -686,7 +694,7 @@ class SystemDomain:
             }
         """
         try:
-            from ..core.translation import TranslationManager
+            from backend.src.core.translation import TranslationManager
             
             manager = TranslationManager(self._settings_manager)
             return manager.translate_batch(
@@ -716,7 +724,7 @@ class SystemDomain:
             }
         """
         try:
-            from ..core.translation import TranslationManager
+            from backend.src.core.translation import TranslationManager
             
             manager = TranslationManager(self._settings_manager)
             return manager.clear_cache()
@@ -736,7 +744,7 @@ class SystemDomain:
             dict: 缓存统计信息
         """
         try:
-            from ..core.translation import TranslationManager
+            from backend.src.core.translation import TranslationManager
             
             manager = TranslationManager(self._settings_manager)
             return manager.get_cache_stats()
