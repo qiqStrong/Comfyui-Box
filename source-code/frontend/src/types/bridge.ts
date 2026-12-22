@@ -2369,6 +2369,67 @@ export interface PyWebViewAPI {
   onboarding_get_state: () => Promise<OnboardingState>;
 
   onboarding_relocate: (root: string) => Promise<{ success: boolean; onboarding?: OnboardingState; error?: string }>;
+
+  // ========== 日志查看与管理 ==========
+
+  list_system_log_files: () => Promise<{
+    success: boolean
+    directory?: string
+    log_files?: Array<Record<string, unknown>>
+    total_size?: number
+    total_size_formatted?: string
+    error?: string
+  }>;
+
+  read_system_log_file: (filePath?: string) => Promise<{
+    success: boolean
+    name?: string
+    size_formatted?: string
+    truncated?: boolean
+    content?: string
+    error?: string
+  }>;
+
+  list_comfyui_log_files: () => Promise<{
+    success: boolean
+    directory?: string
+    log_files?: Array<Record<string, unknown>>
+    total_size?: number
+    total_size_formatted?: string
+    error?: string
+  }>;
+
+  read_comfyui_log_file: (filePath?: string) => Promise<{
+    success: boolean
+    name?: string
+    size_formatted?: string
+    truncated?: boolean
+    content?: string
+    error?: string
+  }>;
+
+  cleanup_logs: () => Promise<{
+    success: boolean
+    deleted?: Record<string, number>
+    total_deleted?: number
+    error?: string
+  }>;
+
+  create_log_backup: () => Promise<{
+    success: boolean
+    backup?: { path: string; name: string; size: number; size_formatted: string; created_time: string; file_count: number }
+    pruned?: number
+    error?: string
+  }>;
+
+  list_log_backups: () => Promise<{
+    success: boolean
+    backup_directory?: string
+    backups?: Array<{ path: string; name: string; size: number; size_formatted: string; created_time: string }>
+    error?: string
+  }>;
+
+  delete_log_backup: (filePath: string) => Promise<{ success: boolean; deleted?: string; error?: string }>;
 }
 
 // 扩展 Window 接口

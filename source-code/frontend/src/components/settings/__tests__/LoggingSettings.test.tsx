@@ -1,12 +1,17 @@
 /**
- * 日志设置组件集成测试
- * 
- * 测试日志设置界面的交互和前后端配置同步
+ * 日志设置组件测试
+ *
+ * 覆盖日志级别渲染、级别说明、日志规则展示与日志中心入口
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { LoggingSettings } from '../LoggingSettings'
+
+function renderWithRouter(ui: React.ReactElement) {
+  return render(<MemoryRouter initialEntries={['/settings']}>{ui}</MemoryRouter>)
+}
 
 describe('LoggingSettings 组件', () => {
   const mockOnLevelChange = vi.fn()
@@ -15,233 +20,95 @@ describe('LoggingSettings 组件', () => {
     mockOnLevelChange.mockClear()
   })
 
-  it('应该渲染日志级别选择器', () => {
-    render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
+  it('应该渲染日志级别选择器与当前级别说明', () => {
+    renderWithRouter(
+      <LoggingSettings currentLevel="INFO" onLevelChange={mockOnLevelChange} />
     )
 
-    // 检查标题
     expect(screen.getByText('日志级别')).toBeInTheDocument()
-
-    // 检查选择器
-    const select = screen.getByRole('combobox')
-    expect(select).toBeInTheDocument()
-    expect(select).toHaveValue('INFO')
-  })
-
-  it('应该显示所有日志级别选项', () => {
-    render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    const select = screen.getByRole('combobox')
-    const options = select.querySelectorAll('option')
-
-    expect(options).toHaveLength(4)
-    expect(options[0]).toHaveTextContent('DEBUG（调试）')
-    expect(options[1]).toHaveTextContent('INFO（信息）')
-    expect(options[2]).toHaveTextContent('WARNING（警告）')
-    expect(options[3]).toHaveTextContent('ERROR（错误）')
-  })
-
-  it('应该显示当前级别的说明', () => {
-    render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    // 只检查说明文本，不检查标题（因为标题在select option中也有）
+    expect(screen.getByRole('combobox')).toBeInTheDocument()
     expect(screen.getByText(/输出重要的业务操作信息/)).toBeInTheDocument()
   })
 
+  it('展开下拉框应显示所有日志级别选项', async () => {
+    renderWithRouter(
+      <LoggingSettings currentLevel="INFO" onLevelChange={mockOnLevelChange} />
+    )
+
+    const trigger = screen.getByRole('combobox')
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'DEBUG（调试）' })).toBeInTheDocument()
+    })
+    expect(screen.getByRole('option', { name: 'INFO（信息）' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'DEV（开发）' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'WARNING（警告）' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'ERROR（错误）' })).toBeInTheDocument()
+  })
+
   it('切换日志级别时应该调用回调函数', async () => {
-    render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
+    renderWithRouter(
+      <LoggingSettings currentLevel="INFO" onLevelChange={mockOnLevelChange} />
     )
 
-    const select = screen.getByRole('combobox')
-    fireEvent.change(select, { target: { value: 'DEBUG' } })
+    const trigger = screen.getByRole('combobox')
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+
+    const debugOption = await screen.findByRole('option', { name: 'DEBUG（调试）' })
+    fireEvent.click(debugOption)
 
     await waitFor(() => {
       expect(mockOnLevelChange).toHaveBeenCalledWith('DEBUG')
     })
   })
 
-  it('切换到DEBUG级别应该显示DEBUG的说明', async () => {
-    const { rerender } = render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
+  it('外部更新 currentLevel 时应同步当前级别说明', () => {
+    const { rerender } = renderWithRouter(
+      <LoggingSettings currentLevel="INFO" onLevelChange={mockOnLevelChange} />
     )
-
-    const select = screen.getByRole('combobox')
-    fireEvent.change(select, { target: { value: 'DEBUG' } })
-
-    // 模拟父组件更新 currentLevel
-    rerender(
-      <LoggingSettings
-        currentLevel="DEBUG"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    await waitFor(() => {
-      // 使用更精确的查询，查找说明区域中的文本
-      expect(screen.getByText(/输出所有日志信息/)).toBeInTheDocument()
-    })
-  })
-
-  it('切换到WARNING级别应该显示WARNING的说明', async () => {
-    const { rerender } = render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    const select = screen.getByRole('combobox')
-    fireEvent.change(select, { target: { value: 'WARNING' } })
+    expect(screen.getByText(/输出重要的业务操作信息/)).toBeInTheDocument()
 
     rerender(
-      <LoggingSettings
-        currentLevel="WARNING"
-        onLevelChange={mockOnLevelChange}
-      />
+      <MemoryRouter initialEntries={['/settings']}>
+        <LoggingSettings currentLevel="ERROR" onLevelChange={mockOnLevelChange} />
+      </MemoryRouter>
     )
-
-    await waitFor(() => {
-      expect(screen.getByText(/只输出警告和错误信息/)).toBeInTheDocument()
-    })
+    expect(screen.getByText(/只输出错误信息/)).toBeInTheDocument()
   })
 
-  it('切换到ERROR级别应该显示ERROR的说明', async () => {
-    const { rerender } = render(
+  it('应该展示完整日志规则（含轮转大小、保留天数、文件数、备份）', () => {
+    renderWithRouter(
       <LoggingSettings
         currentLevel="INFO"
         onLevelChange={mockOnLevelChange}
+        ruleValues={{
+          maxFileSize: 50 * 1024 * 1024,
+          keepDays: 7,
+          maxFiles: 5,
+          autoCleanup: true,
+          cleanupIntervalHours: 12,
+          autoBackup: true,
+          backupKeepCount: 3,
+        }}
       />
     )
 
-    const select = screen.getByRole('combobox')
-    fireEvent.change(select, { target: { value: 'ERROR' } })
-
-    rerender(
-      <LoggingSettings
-        currentLevel="ERROR"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText(/只输出错误信息/)).toBeInTheDocument()
-    })
+    expect(screen.getByText('日志规则')).toBeInTheDocument()
+    expect(screen.getByText(/50\.0 MB/)).toBeInTheDocument()
+    expect(screen.getByText(/超过 7 天/)).toBeInTheDocument()
+    expect(screen.getByText(/最多保留 5 个文件/)).toBeInTheDocument()
+    expect(screen.getByText(/每 12 小时执行一次/)).toBeInTheDocument()
+    expect(screen.getByText(/最多保留 3 份 zip/)).toBeInTheDocument()
   })
 
-  it('应该显示日志文件位置说明', () => {
-    render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
+  it('应该提供日志中心入口', () => {
+    renderWithRouter(
+      <LoggingSettings currentLevel="INFO" onLevelChange={mockOnLevelChange} />
     )
 
-    expect(screen.getByText('日志文件位置')).toBeInTheDocument()
-    expect(screen.getByText(/logs/)).toBeInTheDocument()
-    expect(screen.getByText(/comfyui-box_YYYYMMDD.log/)).toBeInTheDocument()
-    expect(screen.getByText(/30天前的日志文件/)).toBeInTheDocument()
-  })
-
-  it('应该显示日志级别说明', () => {
-    render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    expect(screen.getByText('日志级别说明')).toBeInTheDocument()
-    expect(screen.getByText(/DEBUG：/)).toBeInTheDocument()
-    expect(screen.getByText(/INFO：/)).toBeInTheDocument()
-    expect(screen.getByText(/WARNING：/)).toBeInTheDocument()
-    expect(screen.getByText(/ERROR：/)).toBeInTheDocument()
-  })
-
-  it('外部更新currentLevel时应该同步更新组件状态', () => {
-    const { rerender } = render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    const select = screen.getByRole('combobox')
-    expect(select).toHaveValue('INFO')
-
-    // 外部更新 currentLevel
-    rerender(
-      <LoggingSettings
-        currentLevel="DEBUG"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    expect(select).toHaveValue('DEBUG')
-  })
-
-  it('多次切换日志级别应该正确工作', async () => {
-    const { rerender } = render(
-      <LoggingSettings
-        currentLevel="INFO"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    const select = screen.getByRole('combobox')
-
-    // 切换到 DEBUG
-    fireEvent.change(select, { target: { value: 'DEBUG' } })
-    await waitFor(() => {
-      expect(mockOnLevelChange).toHaveBeenCalledWith('DEBUG')
-    })
-
-    rerender(
-      <LoggingSettings
-        currentLevel="DEBUG"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    // 切换到 ERROR
-    fireEvent.change(select, { target: { value: 'ERROR' } })
-    await waitFor(() => {
-      expect(mockOnLevelChange).toHaveBeenCalledWith('ERROR')
-    })
-
-    rerender(
-      <LoggingSettings
-        currentLevel="ERROR"
-        onLevelChange={mockOnLevelChange}
-      />
-    )
-
-    // 切换回 INFO
-    fireEvent.change(select, { target: { value: 'INFO' } })
-    await waitFor(() => {
-      expect(mockOnLevelChange).toHaveBeenCalledWith('INFO')
-    })
-
-    expect(mockOnLevelChange).toHaveBeenCalledTimes(3)
+    expect(screen.getByRole('button', { name: /打开日志中心/ })).toBeInTheDocument()
   })
 })

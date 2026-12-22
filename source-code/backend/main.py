@@ -486,6 +486,13 @@ def main():
         console=True,
         level="INFO"
     )
+
+    # 启动日志定时维护（按设置执行清理/备份，后台线程，失败不影响主流程）
+    try:
+        from backend.src.utils.log_manager import start_log_maintenance_scheduler
+        start_log_maintenance_scheduler()
+    except Exception as _log_scheduler_exc:
+        logger.warning(f"[日志维护] 启动定时任务失败: {_log_scheduler_exc}")
     
     # 必须在创建任何窗口之前设置，否则任务栏会把窗口归到 python.exe 分组并沿用其图标。
     # AUMID 按环境区分：同机跑 dev 与 prod 时，任务栏不会把它们合并成一个图标。

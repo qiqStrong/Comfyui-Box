@@ -26,10 +26,13 @@ import { OnboardingDialog } from './components/common/OnboardingDialog'
 import { waitForAPI, validateAPIMethods, REQUIRED_API_METHODS, isDevelopment } from './utils/pywebview'
 import { loadLoggerConfigFromSettings } from './utils/logger'
 import { installChunkReloadGuard } from './utils/chunkReloadGuard'
+import { applyAppearance, loadCachedAppearance } from './utils/appearance'
 import { Button } from '@/components/ui/Button'
 
 // 重新构建 dist 后，已打开的窗口会拿旧哈希的 chunk 去请求（404）。先装自愈，再渲染。
 installChunkReloadGuard()
+// 首屏先套用上次的外观缓存，等后端设置加载后再以 settings.json 为准
+applyAppearance(loadCachedAppearance())
 
 // 全局日志缓存
 interface LogEntry {

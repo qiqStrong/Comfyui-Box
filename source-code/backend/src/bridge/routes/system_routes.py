@@ -248,3 +248,35 @@ class SystemRoutes:
     def userdata_open_folder(self, path: str = None) -> dict:
         """在资源管理器中打开用户数据目录。"""
         return self._system_domain.userdata_open_folder(path)
+
+    def list_system_log_files(self):
+        """列出系统运行日志文件。"""
+        return self._system_domain.list_system_log_files()
+
+    def read_system_log_file(self, file_path: str = None):
+        """读取系统运行日志内容。"""
+        return self._system_domain.read_system_log_file(file_path)
+
+    def list_comfyui_log_files(self):
+        """列出 ComfyUI 终端日志历史文件。"""
+        return self._system_domain.list_comfyui_log_files()
+
+    def read_comfyui_log_file(self, file_path: str = None):
+        """读取 ComfyUI 终端日志内容。"""
+        return self._system_domain.read_comfyui_log_file(file_path)
+
+    def cleanup_logs(self):
+        """立即清理日志。"""
+        return self._system_domain.cleanup_logs()
+
+    def create_log_backup(self):
+        """立即备份日志。"""
+        return self._system_domain.create_log_backup()
+
+    def list_log_backups(self):
+        """列出日志备份。"""
+        return self._system_domain.list_log_backups()
+
+    def delete_log_backup(self, file_path: str):
+        """删除日志备份。"""
+        return self._system_domain.delete_log_backup(file_path)

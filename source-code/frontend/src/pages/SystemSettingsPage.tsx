@@ -4,8 +4,8 @@
 
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Settings, Palette, Wifi, Save, Puzzle, RotateCcw, Download, GitBranch, FileText, Languages, Database, Monitor, HardDrive } from 'lucide-react'
-import { Card, CardHeader, CardTitle, CardContent, Button, Input, Label } from '@/components/ui'
+import { Settings, Palette, Wifi, Save, Puzzle, RotateCcw, Download, GitBranch, FileText, Languages, Database, Monitor, HardDrive, Type } from 'lucide-react'
+import { Card, CardHeader, CardTitle, CardContent, Button, Input, Label, Slider } from '@/components/ui'
 import { NativeSelect } from '@/components/ui/NativeSelect'
 import { Switch } from '@/components/ui/Switch'
 import { ModuleManagement } from '@/components/settings/ModuleManagement'
@@ -23,6 +23,16 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
 import { toast } from '@/utils/toast'
+import {
+  applyAppearance,
+  FONT_FAMILY_OPTIONS,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
+  UI_SCALE_MAX,
+  UI_SCALE_MIN,
+  UI_SCALE_STEP,
+} from '@/utils/appearance'
+import type { SystemSettings } from '@/stores/useSettingsStore'
 
 type TabType = 'general' | 'appearance' | 'translation' | 'modules' | 'cache' | 'data' | 'advanced'
 
@@ -201,6 +211,17 @@ export default function SystemSettingsPage() {
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab)
+  }
+
+  // 外观（字体/字号/缩放）即时预览，保存后写入 settings.json
+  const previewAppearance = (patch: Partial<Pick<SystemSettings, 'fontFamily' | 'fontSize' | 'uiScale'>>) => {
+    const next = { ...settings, ...patch }
+    setSettings(next)
+    applyAppearance({
+      fontFamily: next.fontFamily,
+      fontSize: next.fontSize,
+      uiScale: next.uiScale,
+    })
   }
 
   const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
@@ -574,6 +595,95 @@ export default function SystemSettingsPage() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* 界面排版：字体 / 字号 / 缩放 */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Type className="size-5" />
+                  {t('settings.appearanceSettings.title')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <p className="text-xs text-muted-foreground">
+                  {t('settings.appearanceSettings.description')}
+                </p>
+
+                {/* 界面缩放 */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium">{t('settings.appearanceSettings.scaleLabel')}</Label>
+                    <span className="text-sm tabular-nums text-muted-foreground">
+                      {Math.round((settings.uiScale ?? 1) * 100)}%
+                    </span>
+                  </div>
+                  <Slider
+                    aria-label={t('settings.appearanceSettings.scaleLabel')}
+                    value={[Math.round((settings.uiScale ?? 1) * 100)]}
+                    min={Math.round(UI_SCALE_MIN * 100)}
+                    max={Math.round(UI_SCALE_MAX * 100)}
+                    step={Math.round(UI_SCALE_STEP * 100)}
+                    onValueChange={(values) => previewAppearance({ uiScale: values[0] / 100 })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t('settings.appearanceSettings.scaleHint')}
+                  </p>
+                </div>
+
+                {/* 界面字体 */}
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">{t('settings.appearanceSettings.fontLabel')}</Label>
+                  <NativeSelect
+                    value={settings.fontFamily || 'system'}
+                    onValueChange={(value) => previewAppearance({ fontFamily: value })}
+                  >
+                    {FONT_FAMILY_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {t(option.labelKey)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                {/* 界面字号 */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium">{t('settings.appearanceSettings.fontSizeLabel')}</Label>
+                    <span className="text-sm tabular-nums text-muted-foreground">
+                      {settings.fontSize ?? 16}
+                      {t('settings.appearanceSettings.fontSizeUnit')}
+                    </span>
+                  </div>
+                  <Slider
+                    aria-label={t('settings.appearanceSettings.fontSizeLabel')}
+                    value={[settings.fontSize ?? 16]}
+                    min={FONT_SIZE_MIN}
+                    max={FONT_SIZE_MAX}
+                    step={1}
+                    onValueChange={(values) => previewAppearance({ fontSize: values[0] })}
+                  />
+                </div>
+
+                {/* 预览 */}
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">{t('settings.appearanceSettings.previewTitle')}</Label>
+                  <div className="rounded-lg border border-border bg-muted/30 p-4 text-base leading-relaxed">
+                    {t('settings.appearanceSettings.previewText')}
+                  </div>
+                </div>
+
+                <div className="border-t border-border pt-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => previewAppearance({ uiScale: 1, fontFamily: 'system', fontSize: 16 })}
+                  >
+                    <RotateCcw className="mr-2 size-4" />
+                    {t('settings.appearanceSettings.reset')}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
 
@@ -729,6 +839,15 @@ export default function SystemSettingsPage() {
                 <LoggingSettings
                   currentLevel={settings.logLevel || 'INFO'}
                   onLevelChange={(level) => setSettings({ ...settings, logLevel: level })}
+                  ruleValues={{
+                    maxFileSize: settings.logMaxFileSize,
+                    keepDays: settings.logKeepDays,
+                    maxFiles: settings.logMaxFiles,
+                    autoCleanup: settings.logAutoCleanup,
+                    cleanupIntervalHours: settings.logCleanupIntervalHours,
+                    autoBackup: settings.logAutoBackup,
+                    backupKeepCount: settings.logBackupKeepCount,
+                  }}
                 />
               </CardContent>
             </Card>

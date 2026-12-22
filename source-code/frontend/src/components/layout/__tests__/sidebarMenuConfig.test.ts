@@ -52,6 +52,7 @@ describe('sidebarMenuConfig - 两级菜单分组', () => {
     ])
     expect(groups.find((group) => group.id === 'monitoring')?.modules.map((m) => m.id)).toEqual([
       'monitor-center',
+      'log-center',
     ])
 
     const onlyMonitoring: ModuleMetadata[] = [MODULE_REGISTRY['monitor-center']]

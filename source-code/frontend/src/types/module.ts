@@ -230,6 +230,18 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     order: 13,
     menuGroup: 'monitoring'
   },
+  'log-center': {
+    id: 'log-center',
+    name: '日志中心',
+    description: '查看系统与 ComfyUI 日志并管理清理备份',
+    icon: 'ScrollText',
+    path: '/logs',
+    component: 'LogCenterPage',
+    category: 'tool',
+    isCore: false,
+    order: 17,
+    menuGroup: 'monitoring'
+  },
   'env-manage': {
     id: 'env-manage',
     name: '环境设置',

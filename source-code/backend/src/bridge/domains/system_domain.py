@@ -989,7 +989,17 @@ class SystemDomain:
             if 'logging' in updates and 'level' in updates.get('logging', {}):
                 new_level = updates['logging']['level']
                 self._apply_log_level(new_level)
-            
+
+            # 如果更新了单文件大小上限，立即应用到正在运行的日志处理器
+            if 'logging' in updates and 'maxFileSize' in updates.get('logging', {}):
+                try:
+                    from backend.src.utils.log_manager import apply_max_file_size
+                    new_max_size = int(updates['logging']['maxFileSize'])
+                    apply_max_file_size(new_max_size)
+                    logger.info(f"[API] 日志单文件上限已更新为 {new_max_size} 字节（立即生效）")
+                except Exception as log_size_exc:
+                    logger.warning(f"[API] 应用日志单文件上限失败: {log_size_exc}")
+
             # 如果更新了窗口大小，重置最大化状态
             if 'appearance' in updates:
                 if 'windowSize' in updates['appearance']:
@@ -1362,3 +1372,48 @@ class SystemDomain:
             refresh_scope()
         except Exception as exc:
             logger_.warning("[scope] 刷新 AI 数据库路径失败: %s", exc)
+
+    def list_system_log_files(self):
+        """列出系统运行日志文件（ComfyUI-Box 自身日志）。"""
+        from backend.src.utils.log_manager import list_log_files
+        return list_log_files("system")
+
+    def read_system_log_file(self, file_path: str = None):
+        """读取系统运行日志内容（默认当前日志文件，超长只读尾部）。"""
+        from backend.src.utils.log_manager import read_log_file
+        return read_log_file("system", file_path)
+
+    def list_comfyui_log_files(self):
+        """列出 ComfyUI 终端日志历史文件。"""
+        from backend.src.utils.log_manager import list_log_files
+        return list_log_files("comfyui")
+
+    def read_comfyui_log_file(self, file_path: str = None):
+        """读取 ComfyUI 终端日志内容（默认最新文件，超长只读尾部）。"""
+        from backend.src.utils.log_manager import read_log_file
+        return read_log_file("comfyui", file_path)
+
+    def cleanup_logs(self):
+        """按当前日志设置立即清理过期/超额日志。"""
+        from backend.src.utils.log_manager import cleanup_logs as cleanup_all_logs, get_log_settings
+        settings = get_log_settings()
+        return cleanup_all_logs(
+            keep_days=int(settings.get("keepDays", 30)),
+            max_files=int(settings.get("maxFiles", 10)),
+        )
+
+    def create_log_backup(self):
+        """立即备份当前日志为 zip 压缩包。"""
+        from backend.src.utils.log_manager import create_log_backup as create_backup, get_log_settings
+        settings = get_log_settings()
+        return create_backup(keep_count=int(settings.get("backupKeepCount", 10)))
+
+    def list_log_backups(self):
+        """列出日志备份压缩包。"""
+        from backend.src.utils.log_manager import list_log_backups as list_backups
+        return list_backups()
+
+    def delete_log_backup(self, file_path: str):
+        """删除指定日志备份压缩包。"""
+        from backend.src.utils.log_manager import delete_log_backup as delete_backup
+        return delete_backup(file_path)

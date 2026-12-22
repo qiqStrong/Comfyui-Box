@@ -385,7 +385,8 @@
       "plugins": "Plugins",
       "creation": "Creation",
       "monitoring": "Monitoring"
-    }
+    },
+    "log-center": "Log Center"
   },
   "sidebar": {
     "newVersion": "New Version",
@@ -2629,7 +2630,9 @@
         "warning": "WARNING",
         "warningDesc": "Only output warnings and errors. For production environments.",
         "error": "ERROR",
-        "errorDesc": "Only output errors. For scenarios focusing only on errors."
+        "errorDesc": "Only output errors. For scenarios focusing only on errors.",
+        "dev": "DEV",
+        "devDesc": "Only output dev debug info, warnings and errors. For temporary development debugging."
       },
       "levelLabel": "Log Level",
       "levelPlaceholder": "Select log level",
@@ -2641,7 +2644,18 @@
       "debugExplanation": "DEBUG: Detailed debug info including variable values, function calls, etc.",
       "infoExplanation": "INFO: Important business operations like plugin scan complete, environment switch, etc.",
       "warningExplanation": "WARNING: Warning messages like missing config, performance issues, etc.",
-      "errorExplanation": "ERROR: Error messages like exception catches, operation failures, etc."
+      "errorExplanation": "ERROR: Error messages like exception catches, operation failures, etc.",
+      "rulesTitle": "Log Rules",
+      "ruleNewFileOnStart": "A new log file is created on every launch: logs/comfyui-box_YYYYMMDD_HHMMSS.log",
+      "ruleRotateBySize": "When a log file reaches {size}, a new file is created automatically (rotation)",
+      "ruleKeepDays": "System and ComfyUI logs older than {days} days are removed",
+      "ruleMaxFiles": "At most {count} system log files are kept; the oldest are removed first",
+      "ruleAutoCleanup": "Scheduled cleanup: {status} (runs every {hours} hours)",
+      "ruleBackup": "Auto backup: {status} (keep at most {count} zip archives)",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "ruleComfyuiDir": "ComfyUI terminal logs are stored in logs/comfyui/comfyui_YYYYMMDD_HHMMSS.log",
+      "openLogCenter": "Open Log Center"
     },
     "gitConcurrency": {
       "invalidNumber": "Please enter a valid number",
@@ -2956,6 +2970,23 @@
       "cacheManagementDesc": "Translation results are cached for better performance",
       "cacheCleared": "Translation cache cleared",
       "cacheClearFailed": "Failed to clear translation cache"
+    },
+    "appearanceSettings": {
+      "title": "Interface Typography",
+      "description": "Adjust interface font, font size and overall scale with instant preview",
+      "scaleLabel": "Interface Scale",
+      "scaleHint": "Scales spacing, icons and text across the whole app (80% - 130%)",
+      "fontLabel": "Interface Font",
+      "fontSizeLabel": "Base Font Size",
+      "fontSizeUnit": "px",
+      "reset": "Reset to Default",
+      "previewTitle": "Preview",
+      "previewText": "ComfyUI-Box preview: combined effect of font, size and scale. The quick brown fox jumps over the lazy dog.",
+      "fontSystem": "System Default",
+      "fontYahei": "Microsoft YaHei",
+      "fontDengxian": "DengXian",
+      "fontSimsun": "SimSun",
+      "fontMono": "Monospace"
     }
   },
   "version": {
@@ -4334,5 +4365,72 @@
     "migrated": "Migration completed. The app will restart.",
     "restarting": "Restarting app…",
     "error": "Operation failed, please retry"
+  },
+  "logCenter": {
+    "title": "Log Center",
+    "subtitle": "Inspect Comfyui-Box system logs and ComfyUI terminal logs, and manage cleanup and backups",
+    "tabs": {
+      "system": "System Logs",
+      "comfyui": "ComfyUI Logs",
+      "manage": "Log Management"
+    },
+    "viewer": {
+      "directory": "Directory",
+      "refresh": "Refresh",
+      "copy": "Copy Content",
+      "copied": "Logs copied",
+      "copyFailed": "Copy failed",
+      "empty": "No log files yet",
+      "emptyHint": "Log files are created automatically at runtime",
+      "selectFile": "Select a log file on the left to view its content",
+      "loading": "Loading...",
+      "truncated": "File is large; only the last {size} is shown",
+      "current": "Current",
+      "totalSize": "{count} files, {size} total",
+      "openTerminal": "Open Live Terminal",
+      "readFailed": "Failed to read log file",
+      "listFailed": "Failed to list log files"
+    },
+    "manage": {
+      "rulesTitle": "Log Rules (previously hidden rules are now all visible)",
+      "cleanupTitle": "Scheduled Cleanup",
+      "backupTitle": "Backup",
+      "actionsTitle": "Run Now",
+      "autoCleanup": "Enable scheduled cleanup",
+      "autoCleanupHint": "When disabled, cleanup only runs at startup by keep days / max files",
+      "interval": "Cleanup interval",
+      "intervalUnit": "hours",
+      "keepDays": "Keep logs for",
+      "keepDaysUnit": "days",
+      "maxFiles": "Max system log files",
+      "maxFilesUnit": "files",
+      "maxFileSize": "Max size per file",
+      "autoBackup": "Backup before cleanup",
+      "autoBackupHint": "Scheduled maintenance archives logs before cleaning up",
+      "backupKeepCount": "Keep at most",
+      "backupKeepCountUnit": "backups",
+      "save": "Save Log Settings",
+      "saved": "Log settings saved",
+      "saveFailed": "Failed to save log settings",
+      "cleanupNow": "Clean Now",
+      "cleanupConfirmTitle": "Clean up logs now?",
+      "cleanupConfirmDesc": "Logs older than {keepDays} days will be deleted and system logs trimmed to at most {maxFiles} files (ComfyUI logs are cleaned by age). This cannot be undone.",
+      "cleanupDone": "Cleanup finished, {count} log file(s) deleted",
+      "cleanupNone": "Cleanup finished, nothing to delete",
+      "cleanupFailed": "Cleanup failed",
+      "backupNow": "Backup Now",
+      "backupDone": "Backed up {count} log file(s): {name}",
+      "backupFailed": "Backup failed",
+      "backupEmpty": "No backups yet",
+      "backupEmptyHint": "Click Backup Now to archive current system and ComfyUI logs into a zip",
+      "backupList": "Backup List",
+      "backupDirectory": "Backup Directory",
+      "deleteBackup": "Delete",
+      "deleteConfirmTitle": "Delete this backup?",
+      "deleteConfirmDesc": "This cannot be undone: {name}",
+      "deleteDone": "Backup deleted",
+      "deleteFailed": "Delete failed",
+      "storage": "Usage: system logs {system}, ComfyUI logs {comfyui}, backups {backups}"
+    }
   }
 }

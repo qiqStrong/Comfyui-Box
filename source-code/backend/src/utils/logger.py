@@ -421,20 +421,22 @@ def setup_logger(
     
     # 执行日志清理（在启动时）
     try:
-        # 先按数量清理，只保留最新的10个启动日志文件
-        deleted_count = cleanup_old_logs_by_count(log_dir, keep_count=10)
-        if deleted_count > 0:
-            print(f"已清理 {deleted_count} 个历史启动日志文件", file=sys.stderr)
-        
-        # 再按天数清理（保留30天的日志）
+        # 读取日志清理设置（无法读取时回退默认值）
         try:
             from core.settings_manager import SettingsManager
             settings_manager = SettingsManager()
             keep_days = settings_manager.get_log_keep_days()
+            max_files = settings_manager.get_log_max_files()
         except Exception:
-            # 如果无法读取设置，使用默认值
             keep_days = 30
-        
+            max_files = 10
+
+        # 先按数量清理，只保留最新的 maxFiles 个启动日志文件
+        deleted_count = cleanup_old_logs_by_count(log_dir, keep_count=max_files)
+        if deleted_count > 0:
+            print(f"已清理 {deleted_count} 个历史启动日志文件", file=sys.stderr)
+
+        # 再按天数清理旧日志
         deleted_count = cleanup_old_logs(log_dir, keep_days=keep_days)
         if deleted_count > 0:
             print(f"已清理 {deleted_count} 个超过 {keep_days} 天的旧日志文件", file=sys.stderr)

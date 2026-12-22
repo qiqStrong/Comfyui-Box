@@ -400,7 +400,8 @@
       "plugins": "插件",
       "creation": "创作",
       "monitoring": "监控"
-    }
+    },
+    "log-center": "日志中心"
   },
   "sidebar": {
     "newVersion": "新版本",
@@ -2732,7 +2733,9 @@
         "warning": "WARNING（警告）",
         "warningDesc": "只输出警告和错误信息。适用于生产环境。",
         "error": "ERROR（错误）",
-        "errorDesc": "只输出错误信息。适用于只关注错误的场景。"
+        "errorDesc": "只输出错误信息。适用于只关注错误的场景。",
+        "dev": "DEV（开发）",
+        "devDesc": "只输出开发调试信息、警告和错误，适用于开发时临时调试。"
       },
       "levelLabel": "日志级别",
       "levelPlaceholder": "选择日志级别",
@@ -2744,7 +2747,18 @@
       "debugExplanation": "DEBUG：详细的调试信息，包括变量值、函数调用等",
       "infoExplanation": "INFO：重要的业务操作，如插件扫描完成、环境切换等",
       "warningExplanation": "WARNING：警告信息，如配置缺失、性能问题等",
-      "errorExplanation": "ERROR：错误信息，如异常捕获、操作失败等"
+      "errorExplanation": "ERROR：错误信息，如异常捕获、操作失败等",
+      "rulesTitle": "日志规则",
+      "ruleNewFileOnStart": "每次启动新建一个日志文件：logs/comfyui-box_YYYYMMDD_HHMMSS.log",
+      "ruleRotateBySize": "单个日志文件达到 {size} 会自动新建下一个文件（轮转）",
+      "ruleKeepDays": "超过 {days} 天的系统日志与 ComfyUI 日志会被清理",
+      "ruleMaxFiles": "系统日志最多保留 {count} 个文件，超出时删除最旧的",
+      "ruleAutoCleanup": "定时自动清理：{status}（每 {hours} 小时执行一次）",
+      "ruleBackup": "自动备份：{status}（最多保留 {count} 份 zip）",
+      "enabled": "已开启",
+      "disabled": "未开启",
+      "ruleComfyuiDir": "ComfyUI 终端日志保存在 logs/comfyui/comfyui_YYYYMMDD_HHMMSS.log",
+      "openLogCenter": "打开日志中心"
     },
     "gitConcurrency": {
       "invalidNumber": "请输入有效的数字",
@@ -3059,6 +3073,23 @@
       "cacheManagementDesc": "翻译结果会被缓存以提高性能",
       "cacheCleared": "翻译缓存已清除",
       "cacheClearFailed": "清除翻译缓存失败"
+    },
+    "appearanceSettings": {
+      "title": "界面排版",
+      "description": "调整界面字体、字号与整体缩放，修改后立即预览",
+      "scaleLabel": "界面缩放",
+      "scaleHint": "按比例缩放整个界面的间距、图标与字号（80% - 130%）",
+      "fontLabel": "界面字体",
+      "fontSizeLabel": "界面字号",
+      "fontSizeUnit": "px",
+      "reset": "恢复默认",
+      "previewTitle": "效果预览",
+      "previewText": "ComfyUI-Box 界面预览：字体、字号与缩放的组合效果。The quick brown fox jumps over the lazy dog.",
+      "fontSystem": "系统默认",
+      "fontYahei": "微软雅黑",
+      "fontDengxian": "等线",
+      "fontSimsun": "宋体",
+      "fontMono": "等宽字体"
     }
   },
   "version": {
@@ -4932,5 +4963,72 @@
     "migrated": "迁移完成，应用将重启",
     "restarting": "正在重启应用…",
     "error": "操作失败，请重试"
+  },
+  "logCenter": {
+    "title": "日志中心",
+    "subtitle": "查看 Box 系统运行日志、ComfyUI 终端日志，并管理清理与备份",
+    "tabs": {
+      "system": "系统日志",
+      "comfyui": "ComfyUI 日志",
+      "manage": "日志管理"
+    },
+    "viewer": {
+      "directory": "目录",
+      "refresh": "刷新",
+      "copy": "复制内容",
+      "copied": "日志已复制",
+      "copyFailed": "复制失败",
+      "empty": "暂无日志文件",
+      "emptyHint": "运行后会自动生成日志文件",
+      "selectFile": "选择左侧日志文件查看内容",
+      "loading": "加载中...",
+      "truncated": "文件过大，仅显示末尾 {size} 内容",
+      "current": "当前",
+      "totalSize": "共 {count} 个文件，占用 {size}",
+      "openTerminal": "打开实时终端",
+      "readFailed": "读取日志失败",
+      "listFailed": "获取日志列表失败"
+    },
+    "manage": {
+      "rulesTitle": "日志规则（原先隐藏的规则现已全部展示）",
+      "cleanupTitle": "定时清理",
+      "backupTitle": "备份",
+      "actionsTitle": "立即操作",
+      "autoCleanup": "启用定时自动清理",
+      "autoCleanupHint": "关闭后仅在启动时按保留天数/文件数清理",
+      "interval": "清理周期",
+      "intervalUnit": "小时",
+      "keepDays": "保留天数",
+      "keepDaysUnit": "天",
+      "maxFiles": "系统日志最多保留",
+      "maxFilesUnit": "个文件",
+      "maxFileSize": "单文件大小上限",
+      "autoBackup": "清理前自动备份",
+      "autoBackupHint": "开启后定时维护会先打包日志再清理",
+      "backupKeepCount": "备份最多保留",
+      "backupKeepCountUnit": "份",
+      "save": "保存日志设置",
+      "saved": "日志设置已保存",
+      "saveFailed": "保存日志设置失败",
+      "cleanupNow": "立即清理",
+      "cleanupConfirmTitle": "确认立即清理日志？",
+      "cleanupConfirmDesc": "将删除超过 {keepDays} 天的日志，并把系统日志裁剪到最多 {maxFiles} 个（ComfyUI 日志按天数清理），删除后不可恢复。",
+      "cleanupDone": "清理完成，共删除 {count} 个日志文件",
+      "cleanupNone": "清理完成，没有需要删除的日志文件",
+      "cleanupFailed": "清理失败",
+      "backupNow": "立即备份",
+      "backupDone": "已备份 {count} 个日志文件：{name}",
+      "backupFailed": "备份失败",
+      "backupEmpty": "暂无备份",
+      "backupEmptyHint": "点击「立即备份」会把当前系统日志与 ComfyUI 日志打包为 zip",
+      "backupList": "备份列表",
+      "backupDirectory": "备份目录",
+      "deleteBackup": "删除",
+      "deleteConfirmTitle": "确认删除该备份？",
+      "deleteConfirmDesc": "删除后无法恢复：{name}",
+      "deleteDone": "备份已删除",
+      "deleteFailed": "删除失败",
+      "storage": "当前占用：系统日志 {system}，ComfyUI 日志 {comfyui}，备份 {backups}"
+    }
   }
 }

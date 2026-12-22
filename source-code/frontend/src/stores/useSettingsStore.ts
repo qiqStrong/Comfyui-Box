@@ -3,13 +3,14 @@
  */
 
 import { create } from 'zustand'
+import { applyAppearance } from '@/utils/appearance'
 
 interface VersionSettings {
   displayCount: number        // 默认显示数量
   showDevWarning: boolean     // 是否显示开发版警告
 }
 
-interface SystemSettings {
+export interface SystemSettings {
   // 通用设置
   configMode?: 'preset' | 'advanced'
   autoUpdate?: boolean
@@ -23,6 +24,9 @@ interface SystemSettings {
   windowSize: string
   titleBarStyle: 'normal' | 'enhanced'
   globalTextSelection?: boolean
+  uiScale: number              // 界面缩放比例（0.8 - 1.3）
+  fontFamily: string           // 界面字体（system/yahei/dengxian/simsun/mono）
+  fontSize: number             // 界面基准字号（px）
   
   // 语言设置
   language: string
@@ -41,6 +45,13 @@ interface SystemSettings {
   
   // 日志设置
   logLevel?: string  // 日志级别：DEBUG/INFO/WARNING/ERROR
+  logMaxFileSize: number         // 单文件大小上限（字节），达到后自动新建
+  logKeepDays: number            // 日志保留天数
+  logMaxFiles: number            // 系统日志最多保留的文件数
+  logAutoCleanup: boolean        // 是否启用定时自动清理
+  logCleanupIntervalHours: number // 自动清理周期（小时）
+  logAutoBackup: boolean         // 定时维护时是否先自动备份
+  logBackupKeepCount: number     // 日志备份最多保留份数
   
   // GitHub API 设置
   githubApiEnabled?: boolean  // 是否启用 GitHub API Token
@@ -107,6 +118,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     windowSize: '1680x1080',
     titleBarStyle: 'normal',
     globalTextSelection: false,
+    uiScale: 1,
+    fontFamily: 'system',
+    fontSize: 16,
     language: 'zh-CN',
     proxyEnabled: false,
     proxyHost: '',
@@ -115,6 +129,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     hideDisabledPlugins: false,  // 默认显示所有插件
     autoInstallDeps: true,  // 默认自动安装依赖
     logLevel: 'INFO',  // 默认日志级别为 INFO
+    logMaxFileSize: 104857600,  // 单文件上限 100MB
+    logKeepDays: 30,
+    logMaxFiles: 10,
+    logAutoCleanup: true,
+    logCleanupIntervalHours: 24,
+    logAutoBackup: false,
+    logBackupKeepCount: 10,
     githubApiEnabled: false,  // 默认不启用 GitHub API Token
     githubApiToken: '',  // 默认无 Token
     gitMode: 'mingit',  // 默认使用内置 MinGit
@@ -155,6 +176,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
             ...settings,
           },
         }))
+        applyAppearance(get().systemSettings)
         return
       }
       
@@ -191,12 +213,23 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
         console.log('[useSettingsStore] updates.general:', updates.general)
       }
       
-      if ('theme' in settings || 'windowSize' in settings || 'titleBarStyle' in settings || 'globalTextSelection' in settings) {
+      if (
+        'theme' in settings ||
+        'windowSize' in settings ||
+        'titleBarStyle' in settings ||
+        'globalTextSelection' in settings ||
+        'uiScale' in settings ||
+        'fontFamily' in settings ||
+        'fontSize' in settings
+      ) {
         updates.appearance = {}
         if ('theme' in settings) updates.appearance.theme = settings.theme
         if ('windowSize' in settings) updates.appearance.windowSize = settings.windowSize
         if ('titleBarStyle' in settings) updates.appearance.titleBarStyle = settings.titleBarStyle
         if ('globalTextSelection' in settings) updates.appearance.globalTextSelection = settings.globalTextSelection
+        if ('uiScale' in settings) updates.appearance.uiScale = settings.uiScale
+        if ('fontFamily' in settings) updates.appearance.fontFamily = settings.fontFamily
+        if ('fontSize' in settings) updates.appearance.fontSize = settings.fontSize
       }
       
       if ('language' in settings) {
@@ -222,10 +255,26 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
         }
       }
       
-      if ('logLevel' in settings) {
-        updates.logging = {
-          level: settings.logLevel
-        }
+      if (
+        'logLevel' in settings ||
+        'logMaxFileSize' in settings ||
+        'logKeepDays' in settings ||
+        'logMaxFiles' in settings ||
+        'logAutoCleanup' in settings ||
+        'logCleanupIntervalHours' in settings ||
+        'logAutoBackup' in settings ||
+        'logBackupKeepCount' in settings
+      ) {
+        const loggingUpdates: Record<string, any> = {}
+        if ('logLevel' in settings) loggingUpdates.level = settings.logLevel
+        if ('logMaxFileSize' in settings) loggingUpdates.maxFileSize = settings.logMaxFileSize
+        if ('logKeepDays' in settings) loggingUpdates.keepDays = settings.logKeepDays
+        if ('logMaxFiles' in settings) loggingUpdates.maxFiles = settings.logMaxFiles
+        if ('logAutoCleanup' in settings) loggingUpdates.autoCleanup = settings.logAutoCleanup
+        if ('logCleanupIntervalHours' in settings) loggingUpdates.cleanupIntervalHours = settings.logCleanupIntervalHours
+        if ('logAutoBackup' in settings) loggingUpdates.autoBackup = settings.logAutoBackup
+        if ('logBackupKeepCount' in settings) loggingUpdates.backupKeepCount = settings.logBackupKeepCount
+        updates.logging = loggingUpdates
       }
       
       if ('githubApiEnabled' in settings || 'githubApiToken' in settings) {
@@ -278,6 +327,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
             ...settings,
           },
         }))
+        applyAppearance(get().systemSettings)
         console.log('[useSettingsStore] 本地状态已更新')
       } else {
         console.error('[useSettingsStore] 更新设置失败:', result.message)
@@ -320,6 +370,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
             windowSize: settings.appearance?.windowSize || '1680x1080',
             titleBarStyle: (settings.appearance as any)?.titleBarStyle || 'normal',
             globalTextSelection: (settings.appearance as any)?.globalTextSelection ?? false,
+            uiScale: (settings.appearance as any)?.uiScale ?? 1,
+            fontFamily: (settings.appearance as any)?.fontFamily || 'system',
+            fontSize: (settings.appearance as any)?.fontSize ?? 16,
             language: settings.language?.current || 'zh-CN',
             proxyEnabled: settings.proxy?.enabled || false,
             proxyHost: settings.proxy?.host || '',
@@ -328,6 +381,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
             hideDisabledPlugins: (settings as any).pluginManagement?.hideDisabledPlugins ?? false,
             autoInstallDeps: (settings as any).pluginMarketplace?.autoInstallDeps ?? true,
             logLevel: (settings as any).logging?.level || 'INFO',
+            logMaxFileSize: (settings as any).logging?.maxFileSize ?? 104857600,
+            logKeepDays: (settings as any).logging?.keepDays ?? 30,
+            logMaxFiles: (settings as any).logging?.maxFiles ?? 10,
+            logAutoCleanup: (settings as any).logging?.autoCleanup ?? true,
+            logCleanupIntervalHours: (settings as any).logging?.cleanupIntervalHours ?? 24,
+            logAutoBackup: (settings as any).logging?.autoBackup ?? false,
+            logBackupKeepCount: (settings as any).logging?.backupKeepCount ?? 10,
             githubApiEnabled: (settings as any).github?.enabled ?? false,
             githubApiToken: (settings as any).github?.apiToken ?? '',
             gitMode: (settings as any).git?.mode ?? 'mingit',
@@ -344,6 +404,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
           loading: false,
         })
         
+        applyAppearance(get().systemSettings)
         console.log('[useSettingsStore] 系统设置加载完成')
       } else {
         console.error('[useSettingsStore] 加载设置失败:', result.message)

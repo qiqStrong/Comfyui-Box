@@ -58,7 +58,11 @@ class SettingsManager(ConfigMigrator):
                 "theme": "dark",
                 "windowSize": "1680x1080",
                 "titleBarStyle": "normal",
-                "globalTextSelection": False
+                "globalTextSelection": False,
+                # 界面外观：缩放比例、字体、基准字号
+                "uiScale": 1.0,
+                "fontFamily": "system",
+                "fontSize": 16
             },
             "language": {
                 "current": "zh-CN"
@@ -86,7 +90,12 @@ class SettingsManager(ConfigMigrator):
             "logging": {
                 "level": "INFO",
                 "keepDays": 30,
-                "maxFileSize": 104857600  # 100MB
+                "maxFileSize": 104857600,  # 100MB
+                "maxFiles": 10,            # 系统日志最多保留文件数
+                "autoCleanup": True,       # 定时清理开关
+                "cleanupIntervalHours": 24,
+                "autoBackup": False,       # 定时清理前自动备份
+                "backupKeepCount": 10      # 日志备份最多保留份数
             },
             "storage": {
                 # 运行数据目录（日志/缓存/WebView2 的父目录）
@@ -363,6 +372,19 @@ class SettingsManager(ConfigMigrator):
         """
         config = self.load_config()
         return config.get("logging", {}).get("maxFileSize", 104857600)  # 100MB
+
+    def get_log_max_files(self) -> int:
+        """获取系统日志最多保留的文件数量。"""
+        config = self.load_config()
+        return int(config.get("logging", {}).get("maxFiles", 10))
+
+    def get_log_settings(self) -> Dict:
+        """获取完整的日志配置（含默认值补齐）。"""
+        config = self.load_config()
+        logging_config = config.get("logging", {}) or {}
+        defaults = self.get_default_config()["logging"]
+        merged = {**defaults, **{k: v for k, v in logging_config.items() if v is not None}}
+        return merged
     
     # 插件市场配置相关方法
     

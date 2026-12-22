@@ -21,6 +21,7 @@ const WorkflowManagePage = lazy(() => import('@/pages/WorkflowManagePage'))
 const PromptManagePage = lazy(() => import('@/pages/PromptManagePage'))
 const AssetLibraryPage = lazy(() => import('@/pages/AssetLibraryPage'))
 const MonitorCenterPage = lazy(() => import('@/pages/MonitorCenterPage'))
+const LogCenterPage = lazy(() => import('@/pages/LogCenterPage'))
 const EnvManagePage = lazy(() => import('@/pages/EnvManagePage'))
 const SystemSettingsPage = lazy(() => import('@/pages/SystemSettingsPage'))
 const AboutPage = lazy(() => import('@/pages/AboutPage'))
@@ -84,6 +85,10 @@ export const router = createBrowserRouter([
       {
         path: 'monitor',
         element: <MonitorCenterPage />,
+      },
+      {
+        path: 'logs',
+        element: <LogCenterPage />,
       },
       {
         path: 'env',
