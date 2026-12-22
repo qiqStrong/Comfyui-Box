@@ -311,7 +311,8 @@ export function LogManagement() {
               />
             </div>
 
-            <div className="flex items-center justify-between gap-4">
+            {/* 统一两列网格：标签列 + 控件列（等宽输入框 + 等宽单位列），保证所有输入框与单位文字严格对齐 */}
+            <div className="grid grid-cols-[1fr_auto] items-center gap-4">
               <Label className="text-sm font-medium">{t('logCenter.manage.interval')}</Label>
               <div className="flex items-center gap-2">
                 <NativeSelect
@@ -328,13 +329,11 @@ export function LogManagement() {
                     </option>
                   ))}
                 </NativeSelect>
-                <span className="text-sm text-muted-foreground">
+                <span className="w-14 shrink-0 text-sm text-muted-foreground">
                   {t('logCenter.manage.intervalUnit')}
                 </span>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between gap-4">
               <Label className="text-sm font-medium">{t('logCenter.manage.keepDays')}</Label>
               <div className="flex items-center gap-2">
                 <Input
@@ -345,15 +344,13 @@ export function LogManagement() {
                   onChange={(event) =>
                     setForm({ ...form, keepDays: Number(event.target.value) })
                   }
-                  className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="w-28 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
-                <span className="text-sm text-muted-foreground">
+                <span className="w-14 shrink-0 text-sm text-muted-foreground">
                   {t('logCenter.manage.keepDaysUnit')}
                 </span>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between gap-4">
               <Label className="text-sm font-medium">{t('logCenter.manage.maxFiles')}</Label>
               <div className="flex items-center gap-2">
                 <Input
@@ -364,29 +361,30 @@ export function LogManagement() {
                   onChange={(event) =>
                     setForm({ ...form, maxFiles: Number(event.target.value) })
                   }
-                  className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="w-28 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
-                <span className="text-sm text-muted-foreground">
+                <span className="w-14 shrink-0 text-sm text-muted-foreground">
                   {t('logCenter.manage.maxFilesUnit')}
                 </span>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between gap-4">
               <Label className="text-sm font-medium">{t('logCenter.manage.maxFileSize')}</Label>
-              <NativeSelect
-                value={String(form.maxFileSize)}
-                onValueChange={(value) =>
-                  setForm({ ...form, maxFileSize: Number(value) || 100 * 1024 * 1024 })
-                }
-                className="w-32"
-              >
-                {MAX_FILE_SIZE_OPTIONS.map((option) => (
-                  <option key={option.value} value={String(option.value)}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect>
+              <div className="flex items-center gap-2">
+                <NativeSelect
+                  value={String(form.maxFileSize)}
+                  onValueChange={(value) =>
+                    setForm({ ...form, maxFileSize: Number(value) || 100 * 1024 * 1024 })
+                  }
+                  className="w-28"
+                >
+                  {MAX_FILE_SIZE_OPTIONS.map((option) => (
+                    <option key={option.value} value={String(option.value)}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <span className="w-14 shrink-0" aria-hidden="true" />
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -424,9 +422,9 @@ export function LogManagement() {
                   onChange={(event) =>
                     setForm({ ...form, backupKeepCount: Number(event.target.value) })
                   }
-                  className="w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="w-28 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
-                <span className="text-sm text-muted-foreground">
+                <span className="w-14 shrink-0 text-sm text-muted-foreground">
                   {t('logCenter.manage.backupKeepCountUnit')}
                 </span>
               </div>
