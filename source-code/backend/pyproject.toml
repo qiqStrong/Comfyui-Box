@@ -7,6 +7,9 @@ python_files = ["test_*.py", "*_test.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 
+# 显式声明 pytest-asyncio fixture 事件循环作用域，避免打包脚本中 stderr 警告被当作错误
+asyncio_default_fixture_loop_scope = "function"
+
 # pytest 运行选项
 addopts = [
     "-v",                    # 详细输出
