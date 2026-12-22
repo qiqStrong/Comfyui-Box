@@ -286,7 +286,7 @@ export function LogManagement() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <LogRulesList values={form} />
+              <LogRulesList values={form} showHeader={false} />
             </CardContent>
           </Card>
 
@@ -436,16 +436,6 @@ export function LogManagement() {
                 </div>
               </div>
 
-              <div className="flex justify-end border-t border-border pt-4">
-                <Button onClick={handleSave} disabled={saving}>
-                  {saving ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : (
-                    <Save className="mr-2 size-4" />
-                  )}
-                  {t('logCenter.manage.save')}
-                </Button>
-              </div>
             </CardContent>
           </Card>
 
@@ -545,6 +535,18 @@ export function LogManagement() {
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+        <span className="text-xs text-muted-foreground">{t('logCenter.manage.saveHint')}</span>
+        <Button onClick={handleSave} disabled={saving}>
+          {saving ? (
+            <Loader2 className="mr-2 size-4 animate-spin" />
+          ) : (
+            <Save className="mr-2 size-4" />
+          )}
+          {t('logCenter.manage.save')}
+        </Button>
       </div>
 
       <ConfirmDialog

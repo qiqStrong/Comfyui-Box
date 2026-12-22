@@ -4430,7 +4430,8 @@
       "deleteConfirmDesc": "This cannot be undone: {name}",
       "deleteDone": "Backup deleted",
       "deleteFailed": "Delete failed",
-      "storage": "Usage: system logs {system}, ComfyUI logs {comfyui}, backups {backups}"
+      "storage": "Usage: system logs {system}, ComfyUI logs {comfyui}, backups {backups}",
+      "saveHint": "Save to persist cleanup, backup and file size changes"
     }
   }
 }

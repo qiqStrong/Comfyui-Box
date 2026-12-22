@@ -255,7 +255,8 @@ export function LogFileViewer({ kind }: LogFileViewerProps) {
         <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-[hsl(var(--bg-base))]">
           <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
             <span className="truncate font-mono" title={contentMeta?.name || ''}>
-              {contentMeta?.name || t('logCenter.viewer.selectFile')}
+              {contentMeta?.name ||
+                (files.length === 0 ? t('logCenter.viewer.empty') : t('logCenter.viewer.selectFile'))}
             </span>
             {contentMeta?.size_formatted && (
               <span className="shrink-0">{contentMeta.size_formatted}</span>

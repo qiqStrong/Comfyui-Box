@@ -28,9 +28,10 @@ const DEFAULT_LOG_RULE_VALUES: LogRuleValues = {
 
 interface LogRulesListProps {
   values?: Partial<LogRuleValues>
+  showHeader?: boolean
 }
 
-export function LogRulesList({ values }: LogRulesListProps) {
+export function LogRulesList({ values, showHeader = true }: LogRulesListProps) {
   const { t } = useTranslation()
   const merged: LogRuleValues = { ...DEFAULT_LOG_RULE_VALUES, ...values }
 
@@ -52,10 +53,12 @@ export function LogRulesList({ values }: LogRulesListProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <ListChecks className="size-4" />
-        {t('settings.logging.rulesTitle')}
-      </div>
+      {showHeader && (
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <ListChecks className="size-4" />
+          {t('settings.logging.rulesTitle')}
+        </div>
+      )}
       <ul className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
         {rules.map((rule) => (
           <li key={rule} className="flex gap-2">

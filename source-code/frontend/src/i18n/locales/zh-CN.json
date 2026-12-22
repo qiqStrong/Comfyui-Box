@@ -5028,7 +5028,8 @@
       "deleteConfirmDesc": "删除后无法恢复：{name}",
       "deleteDone": "备份已删除",
       "deleteFailed": "删除失败",
-      "storage": "当前占用：系统日志 {system}，ComfyUI 日志 {comfyui}，备份 {backups}"
+      "storage": "当前占用：系统日志 {system}，ComfyUI 日志 {comfyui}，备份 {backups}",
+      "saveHint": "修改清理/备份/单文件上限后需点击保存才会写入设置"
     }
   }
 }
