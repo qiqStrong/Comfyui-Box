@@ -176,13 +176,13 @@ def test_enter_native_window_loop不阻塞调用方(monkeypatch):
 
 
 def _make_fake_api():
-    from backend.src.bridge.api import Api
+    from backend.src.bridge.domains.window_domain import WindowDomain
 
     class _FakeApi:
-        beginWindowDrag = Api.beginWindowDrag
-        beginWindowResize = Api.beginWindowResize
-        _persist_window_size_after_resize = Api._persist_window_size_after_resize
-        _native_window_ui_dispatch = Api._native_window_ui_dispatch
+        beginWindowDrag = WindowDomain.beginWindowDrag
+        beginWindowResize = WindowDomain.beginWindowResize
+        _persist_window_size_after_resize = WindowDomain._persist_window_size_after_resize
+        _native_window_ui_dispatch = WindowDomain._native_window_ui_dispatch
 
         def __init__(self):
             self._window = object()

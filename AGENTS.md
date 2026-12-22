@@ -2,7 +2,7 @@
 
 > 本文件是本仓库对 AI 编码代理的强制指令。开始任何工作前必须完整读取并遵守。
 >
-> **最后核验**：2026-12-01
+> **最后核验**：2026-12-22
 > **版本号**：本文不记录具体值，唯一事实来源是 `source-code/comfyui_box_version.py`
 
 ---
@@ -164,7 +164,7 @@ source-code/
 ├── backend/                   # Python 后端
 │   ├── main.py               # 应用入口
 │   ├── src/
-│   │   ├── bridge/           # 桥接层（api.py + controllers/）
+│   │   ├── bridge/           # 桥接层（api.py 组合根 + routes/ 路由 Mixin + domains/ 领域实现 + controllers/）
 │   │   ├── core/             # 核心业务
 │   │   ├── gallery/          # 资产库
 │   │   ├── ui/               # 原生窗口 / 托盘 / 引导
@@ -297,6 +297,28 @@ logger.info(f"完整配置: {config}")
 （宽度写死、缺 `min-h-0`、没有检索）曾因此在四个页面各出现一次。
 
 新增侧栏时的接入方式参考 `components/workflow/WorkflowSidebar.tsx`。
+
+### 4.8 桥接 API 领域分层（必须遵守）
+
+**`bridge/api.py` 的 `Api` 是前端唯一入口，只负责组合与生命周期接线，不承载业务逻辑。**
+
+- **唯一维度**：按业务能力归属划分领域，要求 MECE（一个能力只属于一个域），最多 3 层：
+  `入口层（Api + bridge/routes/*_routes.py）→ 领域层（bridge/domains/*_domain.py）→ 能力组（方法）`。
+  禁止在领域下再建子包。
+- **入口扁平不变**：公共方法名、参数签名保持 `window.pywebview.api.<method>()` 扁平形式，
+  由 `Api` 继承各领域的 `*Routes` Mixin 暴露（pywebview 按 `dir()` 扫描，继承方法同样可见）；
+  领域类实例必须是 `Api` 的私有属性（`self._xxx_domain`），避免被递归暴露为嵌套命名空间。
+- **`api.py` 体量约束**：只保留 `Api.__init__`（控制器/领域对象创建与注入）、`set_window` 生命周期接线、
+  少量兼容属性；不得在 `api.py` 直接新增前端方法，也不得写业务分支或直接调控制器。
+- **新端点流程**：先在对应领域类实现完整逻辑 → 在对应 `bridge/routes/<domain>_routes.py` 的 Mixin
+  加一行 `return self._<domain>.<同名方法>(...)` → `Api` 已继承该 Mixin，无需改动 `api.py`。
+- **隐蔽耦合**：依赖窗口状态、延迟进程管理器、私有 helper / 模块级缓存的逻辑，必须随状态一起迁入领域类
+  或先抽成独立服务再注入，禁止把状态留在 `Api`、逻辑放进领域。
+- **领域类**：依赖通过仅关键字构造函数显式注入（保留 `_xxx_controller` / `_settings_manager` 等原字段名），
+  只依赖 `controllers/` 与 `core/`，不得反向导入 `Api`；领域间协作通过构造函数注入对方实例。
+- **领域清单与边界规则**：以 `docs/architecture/api-domains.md` 为准（属于 A 类稳定约束，变更需同步更新）。
+- **自动守卫**：`source-code/backend/tests/unit/bridge/test_domains_contract.py` 校验方法暴露完整、
+  签名一致、路由单行转发、领域方法名 MECE、领域实例私有；违反即失败。
 
 ---
 
@@ -560,6 +582,7 @@ python source-code/scripts/check_static_assets.py --packaged "build_scripts/打�
 
 | 文档 | 内容 |
 |---|---|
+| `docs/architecture/api-domains.md` | 桥接层领域分层（六域划分、边界规则、暂留方法、新增端点流程） |
 | `source-code/backend/LOGGING_SECURITY.md` | 日志安全规范（脱敏规则细则） |
 | `source-code/build_scripts/打包说明.md` | 构建流程详细说明 |
 | `README.md` | 产品功能介绍 |
@@ -587,6 +610,7 @@ python source-code/scripts/check_static_assets.py --packaged "build_scripts/打�
 4. **脱敏覆盖率低**：`sanitize_for_log()` 全仓非测试调用点仅个位数；`settings_manager.py` 多个分支仍直接打印 `updates` / `settings`（自查：`grep -nE "logger\.(info|debug).*\{(updates|settings)\}" source-code/backend/src/core/settings_manager.py`）
 5. **联网搜索密钥未加密**：Tavily 等搜索配置以明文 JSON 落盘（`core/ai/search/search_config.py`），待整改
 6. **内置 MinGit 已移除**：`.gitignore` 的 `*.exe` 规则使克隆版缺少 `git.exe`，2026-12 起仓库不再携带 MinGit；首次启动可按引导下载或走系统 Git
+7. **桥接层迁移已收口**：`api.py` 仅保留组合根与生命周期接线，前端入口在 `bridge/routes/`、实现按六域在 `bridge/domains/`（清单见 `docs/architecture/api-domains.md`）；新增功能须遵守 4.8
 
 ### 获取帮助
 
