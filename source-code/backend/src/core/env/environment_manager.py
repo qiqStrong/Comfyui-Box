@@ -55,6 +55,7 @@ _ACCELERATION_FIELD_MAPPING = {
     "extra_model_paths_config": "extraModelPathsConfig",
     "preview_method": "previewMethod",
     "preview_size": "previewSize",
+    "max_upload_size": "maxUploadSize",
     "disable_all_custom_nodes": "safeMode",
     "enable_manager": "enableManager",
     "verbose": "logLevel",
@@ -97,6 +98,7 @@ _ACCELERATION_DEFAULTS = {
     "extra_model_paths_config": "",
     "preview_method": "auto",
     "preview_size": 512,
+    "max_upload_size": 100,
     "disable_all_custom_nodes": False,
     "enable_manager": False,
     "verbose": "INFO",
@@ -901,6 +903,7 @@ class EnvironmentManager:
                     # 预览设置
                     "previewMethod": "preview_method",
                     "previewSize": "preview_size",
+                    "maxUploadSize": "max_upload_size",
                     # 安全与管理
                     "safeMode": "disable_all_custom_nodes",
                     "enableManager": "enable_manager",

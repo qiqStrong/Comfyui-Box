@@ -136,3 +136,44 @@ def test_geek_mode_bypasses_all_other_settings():
 def test_geek_mode_space_separated_args():
     args = build(geekMode={"enabled": True, "customArgs": "--port 8196"})
     assert args == ["--port", "8196"]
+
+
+def test_max_upload_size_default_is_not_emitted():
+    """ComfyUI 默认上限 100MB，不配置时不改变启动命令"""
+    args = build(maxUploadSize=100)
+    assert "--max-upload-size" not in args
+    assert "--max-upload-size" not in build()
+
+
+def test_max_upload_size_custom_emitted():
+    args = build(maxUploadSize=500)
+    assert args[args.index("--max-upload-size") + 1] == "500"
+
+
+def test_max_upload_size_snake_case_accepted():
+    args = build(max_upload_size=2048)
+    assert args[args.index("--max-upload-size") + 1] == "2048"
+
+
+def test_max_upload_size_from_dataclass_config():
+    from backend.src.core.env.types import AccelerationSettings
+
+    config = AccelerationSettings(max_upload_size=800)
+    args = LaunchArgsBuilder().build_args_from_dict(config.to_dict())
+    assert args[args.index("--max-upload-size") + 1] == "800"
+
+
+def test_config_transformer_maps_max_upload_size():
+    from backend.src.core.env.config_transformer import ConfigTransformer
+
+    assert ConfigTransformer.frontend_to_backend({"maxUploadSize": 500}) == {"max_upload_size": 500}
+    assert ConfigTransformer.backend_to_frontend({"max_upload_size": 500}) == {"maxUploadSize": 500}
+
+
+def test_acceleration_settings_rejects_invalid_max_upload_size():
+    import pytest
+    from backend.src.core.env.types import AccelerationSettings
+
+    for bad in (0, -1, 102401):
+        with pytest.raises(ValueError):
+            AccelerationSettings(max_upload_size=bad)

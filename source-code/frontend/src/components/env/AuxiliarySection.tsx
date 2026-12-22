@@ -17,6 +17,7 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
   const { t } = useTranslation()
   const [showPreviewMethodHelp, setShowPreviewMethodHelp] = useState(false)
   const [showPreviewSizeHelp, setShowPreviewSizeHelp] = useState(false)
+  const [showMaxUploadSizeHelp, setShowMaxUploadSizeHelp] = useState(false)
   const [showSafeModeHelp, setShowSafeModeHelp] = useState(false)
   const [showEnableManagerHelp, setShowEnableManagerHelp] = useState(false)
   const [showDisableMetadataHelp, setShowDisableMetadataHelp] = useState(false)
@@ -98,6 +99,36 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               onChange={(e) => onConfigChange({ previewSize: parseInt(e.target.value) || 512 })}
               placeholder="512"
             />
+          </div>
+        </div>
+
+        {/* 上传大小上限 - 横向布局 */}
+        <div className="flex items-center gap-4">
+          <div className="flex min-w-[120px] items-center gap-2">
+            <label className="text-sm font-medium text-foreground">
+              {t('env.acceleration.auxiliary.maxUploadSize')}
+            </label>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowMaxUploadSizeHelp(true)}
+              className="size-6 p-0 text-muted-foreground hover:text-foreground"
+              aria-label={t('common.aria.maxUploadSizeHelp')}
+            >
+              <HelpCircle className="size-4" />
+            </Button>
+          </div>
+          <div className="flex flex-1 items-center gap-2">
+            <Input
+              type="number"
+              min="1"
+              max="102400"
+              step="100"
+              value={config?.maxUploadSize ?? 100}
+              onChange={(e) => onConfigChange({ maxUploadSize: parseInt(e.target.value) || 100 })}
+              placeholder="100"
+            />
+            <span className="text-sm text-muted-foreground">MB</span>
           </div>
         </div>
 
@@ -296,6 +327,30 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
             <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
               <p className="text-sm text-primary">
                 <span className="font-medium">{t("env.aux.tip")}:</span>{t('env.acceleration.auxiliary.previewSizeTip')}
+              </p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 帮助弹窗 - 上传大小上限 */}
+      <Dialog open={showMaxUploadSizeHelp} onOpenChange={(open) => !open && setShowMaxUploadSizeHelp(false)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('common.title.maxUploadSizeHelp')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <h3 className="mb-2 font-semibold">
+                {t('env.acceleration.auxiliary.maxUploadSizeTitle')}
+              </h3>
+              <p className="mb-2 text-sm text-muted-foreground">
+                <span className="font-medium">{t("env.aux.function")}:</span>{t('env.acceleration.auxiliary.maxUploadSizeFunction')}
+              </p>
+            </div>
+            <div className="rounded border-l-4 border-primary bg-primary/10 p-3">
+              <p className="text-sm text-primary">
+                <span className="font-medium">{t("env.aux.tip")}:</span>{t('env.acceleration.auxiliary.maxUploadSizeTip')}
               </p>
             </div>
           </div>

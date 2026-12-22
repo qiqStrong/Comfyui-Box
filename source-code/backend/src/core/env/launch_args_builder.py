@@ -114,6 +114,12 @@ class LaunchArgsBuilder:
             extra_model_paths_config=data.get("extraModelPathsConfig") or data.get("extra_model_paths_config", ""),
             preview_method=data.get("previewMethod") or data.get("preview_method", "auto"),
             preview_size=data.get("previewSize") or data.get("preview_size", 512),
+            max_upload_size=(
+                data.get("maxUploadSize")
+                if data.get("maxUploadSize") not in (None, "")
+                else data.get("max_upload_size") if data.get("max_upload_size") not in (None, "")
+                else 100
+            ),
             disable_all_custom_nodes=data.get("safeMode") or data.get("disable_all_custom_nodes", False),
             enable_manager=data.get("enableManager") or data.get("enable_manager", False),
             verbose=data.get("logLevel") or data.get("verbose", "INFO"),
@@ -355,6 +361,11 @@ class LaunchArgsBuilder:
         # 尺寸依然生效。之前要求 preview_method 非 auto 才传，导致改尺寸静默失效。
         if config.preview_size != 512:
             args.extend(["--preview-size", str(config.preview_size)])
+
+        # 上传大小上限：ComfyUI 默认 100MB，超过会直接返回 HTTP 413。
+        # 仅非默认值时传参，保持默认启动命令不变。
+        if config.max_upload_size != 100:
+            args.extend(["--max-upload-size", str(config.max_upload_size)])
         
         if config.disable_all_custom_nodes:
             args.append("--disable-all-custom-nodes")

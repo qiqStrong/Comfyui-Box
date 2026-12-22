@@ -59,6 +59,7 @@ class ConfigTransformer:
         # 辅助功能
         "previewMethod": "preview_method",
         "previewSize": "preview_size",
+        "maxUploadSize": "max_upload_size",
         "safeMode": "disable_all_custom_nodes",
         "enableManager": "enable_manager",
         "logLevel": "verbose",

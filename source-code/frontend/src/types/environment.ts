@@ -278,6 +278,7 @@ export interface EnvironmentConfig {
     // 辅助功能
     previewMethod: 'auto' | 'taesd' | 'latent2rgb' | 'none'
     previewSize: number  // 新增：预览大小（像素）
+    maxUploadSize?: number  // 上传大小上限（MB），对应 ComfyUI --max-upload-size，默认 100
     safeMode: boolean
     enableManager: boolean
     logLevel: 'DEBUG' | 'INFO'

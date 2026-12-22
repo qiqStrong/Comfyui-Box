@@ -162,6 +162,14 @@ class ConfigValidator:
             elif preview_size < 0:
                 result.add_warning(f"preview_size 值为负数: {preview_size}，可能不符合预期")
         
+        # 验证上传大小上限
+        if 'max_upload_size' in config:
+            max_upload_size = config['max_upload_size']
+            if isinstance(max_upload_size, bool) or not isinstance(max_upload_size, (int, float)):
+                result.add_error(f"max_upload_size 必须是数字，当前值: {max_upload_size} (类型: {type(max_upload_size)})")
+            elif max_upload_size <= 0:
+                result.add_error(f"max_upload_size 必须大于 0，当前值: {max_upload_size}")
+        
         # 验证 LRU 缓存
         if 'cache_lru' in config:
             cache_lru = config['cache_lru']

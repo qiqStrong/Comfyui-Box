@@ -224,6 +224,7 @@
       "autoOpenBrowserHelp": "Auto-open browser help",
       "previewModeHelp": "Preview mode help",
       "previewSizeHelp": "Preview size help",
+      "maxUploadSizeHelp": "Max upload size help",
       "safeModeHelp": "Safe mode help",
       "managerHelp": "ComfyUI manager help",
       "metadataHelp": "Metadata save help",
@@ -308,6 +309,7 @@
       "autoOpenBrowserHelp": "Auto-open browser help",
       "previewModeHelp": "Preview mode help",
       "previewSizeHelp": "Preview size help",
+      "maxUploadSizeHelp": "Max upload size help",
       "safeModeHelp": "Safe mode help",
       "managerHelp": "Manager help",
       "metadataHelp": "Metadata help",
@@ -716,6 +718,7 @@
         "title": "Auxiliary Options",
         "previewMethod": "Preview Method",
         "previewSize": "Preview Size",
+        "maxUploadSize": "Max Upload Size",
         "safeMode": "Safe Mode",
         "enableManager": "Enable Manager",
         "disableMetadata": "Disable Metadata",
@@ -772,7 +775,10 @@
         "performanceImpact": "Performance Impact",
         "note": "Note",
         "disableReason": "Disable Reason",
-        "includeContent": "Include Content"
+        "includeContent": "Include Content",
+        "maxUploadSizeTitle": "Max Upload Size",
+        "maxUploadSizeFunction": "Maximum size (MB) of a single ComfyUI upload request, maps to --max-upload-size; default 100",
+        "maxUploadSizeTip": "Uploads above this size get HTTP 413 from ComfyUI and appear to do nothing; restart ComfyUI to apply"
       },
       "modelPaths": {
         "deleteConfirm": "Are you sure you want to delete this configuration?",

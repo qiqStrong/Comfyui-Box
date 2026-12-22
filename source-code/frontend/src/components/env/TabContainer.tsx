@@ -84,7 +84,7 @@ export const TabContainer = forwardRef<AccelerationTabRef, TabContainerProps & {
         'disableSmartMemory', 'forceChannelsLast', 'cacheLru', 'deterministic', 'fastMode',
         'listenNetwork', 'listenAddress', 'port', 'enableCors', 'tlsKeyfile', 'tlsCertfile',
         'baseDirectory', 'inputDirectory', 'outputDirectory', 'tempDirectory', 'userDirectory', 'extraModelPathsConfig',
-        'previewMethod', 'previewSize', 'safeMode', 'enableManager', 'logLevel', 'disableMetadata'
+        'previewMethod', 'previewSize', 'maxUploadSize', 'safeMode', 'enableManager', 'logLevel', 'disableMetadata'
       ])
       
       console.log('[TabContainer] generalKeys:', Array.from(generalKeys))

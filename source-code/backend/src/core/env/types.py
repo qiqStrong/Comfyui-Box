@@ -193,6 +193,7 @@ class AccelerationSettings:
     
     preview_method: str = "auto"
     preview_size: int = 512
+    max_upload_size: int = 100  # ComfyUI --max-upload-size，单位 MB，默认 100
     disable_all_custom_nodes: bool = False
     enable_manager: bool = False
     verbose: str = "INFO"
@@ -203,6 +204,16 @@ class AccelerationSettings:
         self._validate_reserve_vram()
         self._validate_port()
         self._validate_compute_device()
+        self._validate_max_upload_size()
+    
+    def _validate_max_upload_size(self):
+        """验证 max_upload_size 值（MB）"""
+        if not isinstance(self.max_upload_size, (int, float)) or isinstance(self.max_upload_size, bool):
+            raise TypeError("max_upload_size 必须为数字")
+        if self.max_upload_size <= 0:
+            raise ValueError("max_upload_size 必须大于 0")
+        if self.max_upload_size > 102400:
+            raise ValueError("max_upload_size 不能超过 102400MB")
     
     def _validate_reserve_vram(self):
         """验证 reserve_vram 值"""
@@ -262,6 +273,7 @@ class AccelerationSettings:
             "extra_model_paths_config": self.extra_model_paths_config,
             "preview_method": self.preview_method,
             "preview_size": self.preview_size,
+            "max_upload_size": self.max_upload_size,
             "disable_all_custom_nodes": self.disable_all_custom_nodes,
             "enable_manager": self.enable_manager,
             "verbose": self.verbose,
@@ -331,6 +343,7 @@ class AccelerationSettings:
             extra_model_paths_config=data.get("extra_model_paths_config", ""),
             preview_method=data.get("preview_method", "auto"),
             preview_size=data.get("preview_size", 512),
+            max_upload_size=data.get("max_upload_size") or data.get("maxUploadSize") or 100,
             disable_all_custom_nodes=data.get("disable_all_custom_nodes", False),
             enable_manager=data.get("enable_manager", False),
             verbose=data.get("verbose", "INFO"),

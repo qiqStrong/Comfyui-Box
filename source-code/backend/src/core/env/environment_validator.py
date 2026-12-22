@@ -327,6 +327,15 @@ class EnvironmentValidator:
                 "message": "预览图大小必须在 128-2048 范围内"
             })
         
+        # 验证 max_upload_size（MB）
+        max_upload_size = config.get("max_upload_size", 100)
+        if not (1 <= max_upload_size <= 102400):
+            errors.append({
+                "field": "max_upload_size",
+                "value": max_upload_size,
+                "message": "上传大小上限必须在 1-102400 MB 范围内"
+            })
+        
         # 验证 compute_device 格式
         compute_device = config.get("compute_device", "")
         valid_prefixes = ["gpu:", "nvidia:", "intel:", "intel-arc:", "amd:", "auto"]
