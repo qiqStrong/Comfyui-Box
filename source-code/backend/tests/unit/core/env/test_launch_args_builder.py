@@ -138,11 +138,16 @@ def test_geek_mode_space_separated_args():
     assert args == ["--port", "8196"]
 
 
-def test_max_upload_size_default_is_not_emitted():
-    """ComfyUI 默认上限 100MB，不配置时不改变启动命令"""
+def test_max_upload_size_default_is_unlimited():
+    """不配置时默认传 102400MB（100GB），避免 ComfyUI 原生 100MB 限制导致 413"""
+    args = build()
+    assert args[args.index("--max-upload-size") + 1] == "102400"
+
+
+def test_max_upload_size_explicit_native_default_is_not_emitted():
+    """显式设回 100 时与 ComfyUI 原生默认一致，不必传参"""
     args = build(maxUploadSize=100)
     assert "--max-upload-size" not in args
-    assert "--max-upload-size" not in build()
 
 
 def test_max_upload_size_custom_emitted():

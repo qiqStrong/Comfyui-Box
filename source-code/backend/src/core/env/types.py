@@ -12,6 +12,12 @@ from enum import Enum
 from typing import Dict, List, Optional, Any
 
 
+# ComfyUI --max-upload-size 的单位是 MB，原生默认仅 100MB，超过会返回 HTTP 413。
+# Comfyui-Box 启动时默认给足（100GB，等同不限制），避免大文件上传失败。
+DEFAULT_MAX_UPLOAD_SIZE_MB = 102400
+MAX_UPLOAD_SIZE_LIMIT_MB = 102400
+
+
 class ErrorCode(Enum):
     """Error codes for environment management operations."""
     
@@ -193,7 +199,7 @@ class AccelerationSettings:
     
     preview_method: str = "auto"
     preview_size: int = 512
-    max_upload_size: int = 100  # ComfyUI --max-upload-size，单位 MB，默认 100
+    max_upload_size: int = DEFAULT_MAX_UPLOAD_SIZE_MB  # ComfyUI --max-upload-size，单位 MB
     disable_all_custom_nodes: bool = False
     enable_manager: bool = False
     verbose: str = "INFO"
@@ -212,8 +218,8 @@ class AccelerationSettings:
             raise TypeError("max_upload_size 必须为数字")
         if self.max_upload_size <= 0:
             raise ValueError("max_upload_size 必须大于 0")
-        if self.max_upload_size > 102400:
-            raise ValueError("max_upload_size 不能超过 102400MB")
+        if self.max_upload_size > MAX_UPLOAD_SIZE_LIMIT_MB:
+            raise ValueError(f"max_upload_size 不能超过 {MAX_UPLOAD_SIZE_LIMIT_MB}MB")
     
     def _validate_reserve_vram(self):
         """验证 reserve_vram 值"""
@@ -343,7 +349,7 @@ class AccelerationSettings:
             extra_model_paths_config=data.get("extra_model_paths_config", ""),
             preview_method=data.get("preview_method", "auto"),
             preview_size=data.get("preview_size", 512),
-            max_upload_size=data.get("max_upload_size") or data.get("maxUploadSize") or 100,
+            max_upload_size=data.get("max_upload_size") or data.get("maxUploadSize") or DEFAULT_MAX_UPLOAD_SIZE_MB,
             disable_all_custom_nodes=data.get("disable_all_custom_nodes", False),
             enable_manager=data.get("enable_manager", False),
             verbose=data.get("verbose", "INFO"),

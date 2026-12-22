@@ -98,7 +98,7 @@ _ACCELERATION_DEFAULTS = {
     "extra_model_paths_config": "",
     "preview_method": "auto",
     "preview_size": 512,
-    "max_upload_size": 100,
+    "max_upload_size": 102400,
     "disable_all_custom_nodes": False,
     "enable_manager": False,
     "verbose": "INFO",

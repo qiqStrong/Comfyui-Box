@@ -124,9 +124,9 @@ export function AuxiliarySection({ config, onConfigChange }: AuxiliarySectionPro
               min="1"
               max="102400"
               step="100"
-              value={config?.maxUploadSize ?? 100}
-              onChange={(e) => onConfigChange({ maxUploadSize: parseInt(e.target.value) || 100 })}
-              placeholder="100"
+              value={config?.maxUploadSize ?? 102400}
+              onChange={(e) => onConfigChange({ maxUploadSize: parseInt(e.target.value) || 102400 })}
+              placeholder="102400"
             />
             <span className="text-sm text-muted-foreground">MB</span>
           </div>

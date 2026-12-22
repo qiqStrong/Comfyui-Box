@@ -328,7 +328,7 @@ class EnvironmentValidator:
             })
         
         # 验证 max_upload_size（MB）
-        max_upload_size = config.get("max_upload_size", 100)
+        max_upload_size = config.get("max_upload_size", 102400)
         if not (1 <= max_upload_size <= 102400):
             errors.append({
                 "field": "max_upload_size",

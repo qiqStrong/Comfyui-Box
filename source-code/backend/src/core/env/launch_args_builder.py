@@ -5,7 +5,12 @@
 """
 
 from typing import List, Dict, Optional
-from .types import Environment, AccelerationSettings, GeekMode
+from .types import (
+    AccelerationSettings,
+    DEFAULT_MAX_UPLOAD_SIZE_MB,
+    Environment,
+    GeekMode,
+)
 
 
 class LaunchArgsBuilder:
@@ -118,7 +123,7 @@ class LaunchArgsBuilder:
                 data.get("maxUploadSize")
                 if data.get("maxUploadSize") not in (None, "")
                 else data.get("max_upload_size") if data.get("max_upload_size") not in (None, "")
-                else 100
+                else DEFAULT_MAX_UPLOAD_SIZE_MB
             ),
             disable_all_custom_nodes=data.get("safeMode") or data.get("disable_all_custom_nodes", False),
             enable_manager=data.get("enableManager") or data.get("enable_manager", False),
@@ -362,8 +367,8 @@ class LaunchArgsBuilder:
         if config.preview_size != 512:
             args.extend(["--preview-size", str(config.preview_size)])
 
-        # 上传大小上限：ComfyUI 默认 100MB，超过会直接返回 HTTP 413。
-        # 仅非默认值时传参，保持默认启动命令不变。
+        # 上传大小上限：ComfyUI 原生默认仅 100MB，超过会直接返回 HTTP 413。
+        # 默认给足（100GB，等同不限制）；用户显式设回 100 时不传，保持与原生默认一致。
         if config.max_upload_size != 100:
             args.extend(["--max-upload-size", str(config.max_upload_size)])
         

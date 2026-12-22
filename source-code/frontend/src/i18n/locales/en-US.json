@@ -777,7 +777,7 @@
         "disableReason": "Disable Reason",
         "includeContent": "Include Content",
         "maxUploadSizeTitle": "Max Upload Size",
-        "maxUploadSizeFunction": "Maximum size (MB) of a single ComfyUI upload request, maps to --max-upload-size; default 100",
+        "maxUploadSizeFunction": "Maximum size (MB) of a single ComfyUI upload request, maps to --max-upload-size; Comfyui-Box defaults to 102400 (100GB, effectively unlimited)",
         "maxUploadSizeTip": "Uploads above this size get HTTP 413 from ComfyUI and appear to do nothing; restart ComfyUI to apply"
       },
       "modelPaths": {

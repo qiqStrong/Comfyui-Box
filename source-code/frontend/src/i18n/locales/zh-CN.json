@@ -800,7 +800,7 @@
         "previewSizePerformance": "预览尺寸越大，生成预览所需时间越长",
         "previewSizeTip": "预览仅用于查看进度，不影响最终输出质量",
         "maxUploadSizeTitle": "上传大小上限",
-        "maxUploadSizeFunction": "设置 ComfyUI 单次上传请求的最大体积（MB），对应启动参数 --max-upload-size，默认 100",
+        "maxUploadSizeFunction": "设置 ComfyUI 单次上传请求的最大体积（MB），对应启动参数 --max-upload-size；Comfyui-Box 默认 102400（100GB，等同不限制）",
         "maxUploadSizeTip": "上传视频或大图超过该值时 ComfyUI 会返回 HTTP 413，表现为点击上传无反应；修改后需重启 ComfyUI 生效",
         "safeModeTitle": "安全模式",
         "safeModeFunction": "禁用所有自定义节点和插件，仅加载 ComfyUI 核心功能",
