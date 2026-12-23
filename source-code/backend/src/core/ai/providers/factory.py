@@ -24,8 +24,14 @@ class ProviderFactory:
     # Provider 注册表：provider_name -> Provider 类
     _providers: Dict[str, Type[BaseProvider]] = {
         'openai': OpenAIProvider,
-        'xflow': OpenAIProvider,  # XFlow 兼容 OpenAI API
-        'iflow': OpenAIProvider,  # iFlow 兼容 OpenAI API
+        'deepseek': OpenAIProvider,      # DeepSeek 兼容 OpenAI API
+        'dashscope': OpenAIProvider,     # 阿里云百炼（通义千问）OpenAI 兼容模式
+        'siliconflow': OpenAIProvider,   # 硅基流动 兼容 OpenAI API
+        'agnes': OpenAIProvider,         # Agnes AI 兼容 OpenAI API
+        'openrouter': OpenAIProvider,    # OpenRouter 兼容 OpenAI API
+        'lmstudio': OpenAIProvider,      # LM Studio 本地服务兼容 OpenAI API
+        'xflow': OpenAIProvider,         # 兼容旧配置：XFlow
+        'iflow': OpenAIProvider,         # 兼容旧配置：iFlow
         'custom-openai': OpenAIProvider,  # 通用 OpenAI API
         'spark': SparkProvider,
         'volcengine': VolcengineProvider,
@@ -36,6 +42,12 @@ class ProviderFactory:
     # Provider 默认 Base URL 配置
     _default_base_urls: Dict[str, str] = {
         'openai': 'https://api.openai.com/v1',
+        'deepseek': 'https://api.deepseek.com',
+        'dashscope': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        'siliconflow': 'https://api.siliconflow.cn/v1',
+        'agnes': 'https://apihub.agnes-ai.com/v1',
+        'openrouter': 'https://openrouter.ai/api/v1',
+        'lmstudio': 'http://127.0.0.1:1234/v1',
         'xflow': 'https://api.xflow.cc/v1',
         'iflow': 'https://apis.iflow.cn/v1',
         'volcengine': 'https://ark.cn-beijing.volces.com/api/v3',
@@ -88,6 +100,10 @@ class ProviderFactory:
         # 如果 base_url 为空且该 provider 有默认 URL，则设置默认值
         if not config.get('base_url') and provider_name in cls._default_base_urls:
             config['base_url'] = cls._default_base_urls[provider_name]
+
+        # LM Studio 本地服务无需 API Key，但 OpenAIProvider 要求非空，给个占位值即可
+        if provider_name == 'lmstudio' and not config.get('api_key'):
+            config['api_key'] = 'lm-studio'
         
         # 获取 Provider 类
         provider_class = cls._providers[provider_name]

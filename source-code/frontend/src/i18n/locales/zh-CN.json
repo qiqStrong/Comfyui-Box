@@ -4634,12 +4634,18 @@
     "connectionSuccess": "连接成功",
     "connectionFailed": "连接失败",
     "providerNames": {
-      "xflow": "xFlow（API聚合）",
+      "deepseek": "DeepSeek",
+      "dashscope": "阿里云百炼（通义千问）",
+      "siliconflow": "硅基流动（SiliconFlow）",
       "zhipu": "智谱 AI",
       "volcengine": "火山引擎（豆包）",
-      "iflow": "iFlow（心流）",
+      "agnes": "Agnes AI（免费模型）",
+      "openrouter": "OpenRouter（含免费模型）",
       "ollama": "Ollama（本地模型）",
-      "customOpenai": "通用 OpenAI API"
+      "lmstudio": "LM Studio（本地模型）",
+      "customOpenai": "通用 OpenAI API",
+      "xflow": "xFlow（API聚合）",
+      "iflow": "iFlow（心流）"
     },
     "statusNames": {
       "available": "可用",

@@ -69,12 +69,19 @@ export const APIConfigListView: React.FC<APIConfigListViewProps> = ({
   const { t } = useTranslation()
   
   const PROVIDER_NAMES: Record<string, string> = {
-    'xflow': t('ai.providerNames.xflow'),
+    'deepseek': t('ai.providerNames.deepseek'),
+    'dashscope': t('ai.providerNames.dashscope'),
+    'siliconflow': t('ai.providerNames.siliconflow'),
     'zhipu': t('ai.providerNames.zhipu'),
     'volcengine': t('ai.providerNames.volcengine'),
-    'iflow': t('ai.providerNames.iflow'),
+    'agnes': t('ai.providerNames.agnes'),
+    'openrouter': t('ai.providerNames.openrouter'),
     'ollama': t('ai.providerNames.ollama'),
-    'custom-openai': t('ai.providerNames.customOpenai')
+    'lmstudio': t('ai.providerNames.lmstudio'),
+    'custom-openai': t('ai.providerNames.customOpenai'),
+    // 兼容旧配置中已保存的服务商
+    'xflow': t('ai.providerNames.xflow'),
+    'iflow': t('ai.providerNames.iflow')
   }
   
   const getStatusConfig = (status: APIConfig['status']) => ({

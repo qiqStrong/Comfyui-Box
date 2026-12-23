@@ -59,8 +59,20 @@ interface ProviderInfo {
  */
 const PROVIDERS: ProviderInfo[] = [
   {
-    id: 'xflow',
-    name: 'xFlow（推荐）',
+    id: 'deepseek',
+    name: 'DeepSeek',
+    requiresApiKey: true,
+    supportsBaseUrl: true
+  },
+  {
+    id: 'dashscope',
+    name: '阿里云百炼（通义千问）',
+    requiresApiKey: true,
+    supportsBaseUrl: true
+  },
+  {
+    id: 'siliconflow',
+    name: '硅基流动（SiliconFlow）',
     requiresApiKey: true,
     supportsBaseUrl: true
   },
@@ -77,14 +89,26 @@ const PROVIDERS: ProviderInfo[] = [
     supportsBaseUrl: true
   },
   {
-    id: 'iflow',
-    name: 'iFlow（心流）',
+    id: 'agnes',
+    name: 'Agnes AI（免费模型）',
+    requiresApiKey: true,
+    supportsBaseUrl: true
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter（含免费模型）',
     requiresApiKey: true,
     supportsBaseUrl: true
   },
   {
     id: 'ollama',
     name: 'Ollama（本地模型）',
+    requiresApiKey: false,
+    supportsBaseUrl: true
+  },
+  {
+    id: 'lmstudio',
+    name: 'LM Studio（本地模型）',
     requiresApiKey: false,
     supportsBaseUrl: true
   },
@@ -140,7 +164,7 @@ export const APIConfigFormView: React.FC<APIConfigFormViewProps> = ({
   
   // 表单状态
   const [alias, setAlias] = useState('')
-  const [provider, setProvider] = useState(configId ? '' : 'xflow')
+  const [provider, setProvider] = useState(configId ? '' : 'deepseek')
   const [apiKey, setApiKey] = useState('')
   // 编辑模式下后端只回传掩码：记录"库里是否已有密钥 + 掩码"，用于占位提示和"留空即不变"校验
   const [hasSavedApiKey, setHasSavedApiKey] = useState(false)
@@ -227,7 +251,7 @@ export const APIConfigFormView: React.FC<APIConfigFormViewProps> = ({
   const resetForm = () => {
     console.log('[APIConfigFormView] 重置表单')
     setAlias('')
-    setProvider('xflow')
+    setProvider('deepseek')
     setApiKey('')
     setHasSavedApiKey(false)
     setSavedApiKeyMask('')
@@ -735,26 +759,9 @@ export const APIConfigFormView: React.FC<APIConfigFormViewProps> = ({
             {errors.provider && (
               <p className="text-sm text-destructive">{errors.provider}</p>
             )}
-            {provider === 'xflow' && (
-              <p className="text-xs text-muted-foreground">
-                还没有 xFlow 账号？
-                <a
-                  href="https://api.xflow.cc/register?aff=mSG6"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ml-1 text-primary underline underline-offset-2 hover:text-primary-hover"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    window.open('https://api.xflow.cc/register?aff=mSG6', '_blank')
-                  }}
-                >
-                  点击注册 →
-                </a>
-              </p>
-            )}
           </div>
           
-          {/* API Key（Ollama 除外） */}
+          {/* API Key（本地模型除外） */}
           {selectedProviderInfo?.requiresApiKey && (
             <div className="space-y-2">
               <Label htmlFor="apiKey" className="required">
@@ -806,8 +813,8 @@ export const APIConfigFormView: React.FC<APIConfigFormViewProps> = ({
             </div>
           ))}
           
-          {/* Base URL（仅 Ollama 和通用 OpenAI API 显示） */}
-          {(provider === 'ollama' || provider === 'custom-openai') && (
+          {/* Base URL（仅本地模型与通用 OpenAI API 显示） */}
+          {(provider === 'ollama' || provider === 'lmstudio' || provider === 'custom-openai') && (
             <div className="space-y-2">
               <Label htmlFor="baseUrl">
                 Base URL
@@ -818,7 +825,9 @@ export const APIConfigFormView: React.FC<APIConfigFormViewProps> = ({
                 placeholder={
                   provider === 'ollama'
                     ? 'http://127.0.0.1:11434'
-                    : '例如：https://api.openai.com/v1'
+                    : provider === 'lmstudio'
+                      ? 'http://127.0.0.1:1234/v1'
+                      : '例如：https://api.openai.com/v1'
                 }
                 value={baseUrl}
                 onChange={(e) => {
@@ -833,7 +842,9 @@ export const APIConfigFormView: React.FC<APIConfigFormViewProps> = ({
               <p className="text-xs text-muted-foreground">
                 {provider === 'ollama'
                   ? '留空使用默认地址：http://127.0.0.1:11434'
-                  : '自定义 API 端点地址，留空使用默认地址'}
+                  : provider === 'lmstudio'
+                    ? 'LM Studio 本地服务地址，留空使用默认：http://127.0.0.1:1234/v1'
+                    : '自定义 API 端点地址，留空使用默认地址'}
               </p>
             </div>
           )}

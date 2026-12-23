@@ -4076,12 +4076,18 @@
     "connectionSuccess": "Connection Success",
     "connectionFailed": "Connection Failed",
     "providerNames": {
-      "xflow": "xFlow (API Aggregator)",
+      "deepseek": "DeepSeek",
+      "dashscope": "Alibaba Cloud Bailian (Qwen)",
+      "siliconflow": "SiliconFlow",
       "zhipu": "Zhipu AI",
       "volcengine": "Volcengine (Doubao)",
-      "iflow": "iFlow (Xinliu)",
+      "agnes": "Agnes AI (Free Models)",
+      "openrouter": "OpenRouter (Free Models)",
       "ollama": "Ollama (Local Model)",
-      "customOpenai": "Generic OpenAI API"
+      "lmstudio": "LM Studio (Local Model)",
+      "customOpenai": "Generic OpenAI API",
+      "xflow": "xFlow (API Aggregator)",
+      "iflow": "iFlow (Xinliu)"
     },
     "statusNames": {
       "available": "Available",
