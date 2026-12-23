@@ -131,4 +131,38 @@ describe('LogManagement 组件', () => {
       expect(api.list_log_backups.mock.calls.length).toBeGreaterThan(callsBefore)
     })
   })
+
+  it('单文件上限支持手写 MB 数值并在保存时换算为字节', async () => {
+    render(<LogManagement />)
+
+    const sizeInput = screen.getByRole('spinbutton', { name: '单文件大小上限' })
+    expect(sizeInput).toHaveValue(100)
+    // 固定单位 MB 与 5 个快捷预设标签
+    expect(screen.getByText('MB')).toBeInTheDocument()
+    for (const preset of ['10', '50', '100', '200', '500']) {
+      expect(screen.getByRole('button', { name: preset })).toBeInTheDocument()
+    }
+
+    fireEvent.change(sizeInput, { target: { value: '320' } })
+    fireEvent.click(screen.getByRole('button', { name: /保存日志设置/ }))
+
+    await waitFor(() => {
+      expect(api.update_settings).toHaveBeenCalled()
+    })
+    const payload = api.update_settings.mock.calls[0][0]
+    expect(payload.logging.maxFileSize).toBe(320 * 1024 * 1024)
+  })
+
+  it('点击单文件上限预设标签自动填入对应 MB 数值', async () => {
+    render(<LogManagement />)
+
+    fireEvent.click(screen.getByRole('button', { name: '500' }))
+    expect(screen.getByRole('spinbutton', { name: '单文件大小上限' })).toHaveValue(500)
+
+    fireEvent.click(screen.getByRole('button', { name: /保存日志设置/ }))
+    await waitFor(() => {
+      expect(api.update_settings).toHaveBeenCalled()
+    })
+    expect(api.update_settings.mock.calls[0][0].logging.maxFileSize).toBe(500 * 1024 * 1024)
+  })
 })

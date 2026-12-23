@@ -4414,6 +4414,7 @@
       "maxFiles": "Max system log files",
       "maxFilesUnit": "files",
       "maxFileSize": "Max size per file",
+      "maxFileSizeUnit": "MB",
       "autoBackup": "Backup before cleanup",
       "autoBackupHint": "Scheduled maintenance archives logs before cleaning up",
       "backupKeepCount": "Keep at most",

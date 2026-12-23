@@ -20,7 +20,12 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { LogRulesList } from '@/components/log-center/LogRulesList'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { CLEANUP_INTERVAL_OPTIONS, MAX_FILE_SIZE_OPTIONS, formatLogSize } from '@/utils/logFormat'
+import { cn } from '@/lib/utils'
 import { toast } from '@/utils/toast'
+
+const MB = 1024 * 1024
+const MIN_SIZE_MB = 1
+const MAX_SIZE_MB = 4096
 
 interface LogFormState {
   maxFileSize: number
@@ -100,6 +105,10 @@ export function LogManagement() {
   const [backupDirectory, setBackupDirectory] = useState('')
   const [cleanupConfirmOpen, setCleanupConfirmOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<BackupEntry | null>(null)
+  // 单文件上限以 MB 为单位手写，避免输入过程中被字节换算打断
+  const [sizeInput, setSizeInput] = useState(() =>
+    String(Math.round(systemSettings.logMaxFileSize / MB))
+  )
 
   // 后端设置变化时同步表单（例如首次加载完成）
   useEffect(() => {
@@ -112,6 +121,7 @@ export function LogManagement() {
       autoBackup: systemSettings.logAutoBackup,
       backupKeepCount: systemSettings.logBackupKeepCount,
     })
+    setSizeInput(String(Math.round(systemSettings.logMaxFileSize / MB)))
   }, [
     systemSettings.logMaxFileSize,
     systemSettings.logKeepDays,
@@ -154,11 +164,27 @@ export function LogManagement() {
 
   const backupsSize = backups.reduce((sum, item) => sum + (item.size || 0), 0)
 
+  const handleSizeInputChange = (raw: string) => {
+    setSizeInput(raw)
+    const mb = Number(raw)
+    if (Number.isFinite(mb) && mb >= MIN_SIZE_MB) {
+      setForm((previous) => ({
+        ...previous,
+        maxFileSize: Math.round(Math.min(MAX_SIZE_MB, mb) * MB),
+      }))
+    }
+  }
+
+  const handleSizePreset = (bytes: number) => {
+    setSizeInput(String(Math.round(bytes / MB)))
+    setForm((previous) => ({ ...previous, maxFileSize: bytes }))
+  }
+
   const handleSave = async () => {
     setSaving(true)
     try {
       const clamped: LogFormState = {
-        maxFileSize: form.maxFileSize,
+        maxFileSize: clampInt(Math.round(form.maxFileSize / MB), MIN_SIZE_MB, MAX_SIZE_MB, 100) * MB,
         keepDays: clampInt(form.keepDays, 1, 365, 30),
         maxFiles: clampInt(form.maxFiles, 1, 100, 10),
         autoCleanup: form.autoCleanup,
@@ -167,6 +193,7 @@ export function LogManagement() {
         backupKeepCount: clampInt(form.backupKeepCount, 1, 50, 10),
       }
       setForm(clamped)
+      setSizeInput(String(Math.round(clamped.maxFileSize / MB)))
       await updateSystemSettings({
         logMaxFileSize: clamped.maxFileSize,
         logKeepDays: clamped.keepDays,
@@ -369,21 +396,38 @@ export function LogManagement() {
               </div>
 
               <Label className="text-sm font-medium">{t('logCenter.manage.maxFileSize')}</Label>
-              <div className="flex items-center gap-2">
-                <NativeSelect
-                  value={String(form.maxFileSize)}
-                  onValueChange={(value) =>
-                    setForm({ ...form, maxFileSize: Number(value) || 100 * 1024 * 1024 })
-                  }
-                  className="w-28"
-                >
+              <div className="flex flex-col items-start gap-2">
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    aria-label={t('logCenter.manage.maxFileSize')}
+                    min={MIN_SIZE_MB}
+                    max={MAX_SIZE_MB}
+                    value={sizeInput}
+                    onChange={(event) => handleSizeInputChange(event.target.value)}
+                    className="w-28 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <span className="w-14 shrink-0 text-sm text-muted-foreground">
+                    {t('logCenter.manage.maxFileSizeUnit')}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
                   {MAX_FILE_SIZE_OPTIONS.map((option) => (
-                    <option key={option.value} value={String(option.value)}>
-                      {option.label}
-                    </option>
+                    <Button
+                      key={option.value}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleSizePreset(option.value)}
+                      className={cn(
+                        'h-6 px-2 text-xs',
+                        form.maxFileSize === option.value && 'border-primary text-primary'
+                      )}
+                    >
+                      {option.value / MB}
+                    </Button>
                   ))}
-                </NativeSelect>
-                <span className="w-14 shrink-0" aria-hidden="true" />
+                </div>
               </div>
             </div>
           </CardContent>

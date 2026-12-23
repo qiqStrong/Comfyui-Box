@@ -5012,6 +5012,7 @@
       "maxFiles": "系统日志最多保留",
       "maxFilesUnit": "个文件",
       "maxFileSize": "单文件大小上限",
+      "maxFileSizeUnit": "MB",
       "autoBackup": "清理前自动备份",
       "autoBackupHint": "开启后定时维护会先打包日志再清理",
       "backupKeepCount": "备份最多保留",
