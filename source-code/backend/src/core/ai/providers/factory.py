@@ -27,7 +27,8 @@ class ProviderFactory:
         'deepseek': OpenAIProvider,      # DeepSeek 兼容 OpenAI API
         'dashscope': OpenAIProvider,     # 阿里云百炼（通义千问）OpenAI 兼容模式
         'siliconflow': OpenAIProvider,   # 硅基流动 兼容 OpenAI API
-        'agnes': OpenAIProvider,         # Agnes AI 兼容 OpenAI API
+        'agnes': OpenAIProvider,         # Agnes AI 国内节点，兼容 OpenAI API
+        'agnes-intl': OpenAIProvider,    # Agnes AI 国际节点，兼容 OpenAI API
         'openrouter': OpenAIProvider,    # OpenRouter 兼容 OpenAI API
         'lmstudio': OpenAIProvider,      # LM Studio 本地服务兼容 OpenAI API
         'xflow': OpenAIProvider,         # 兼容旧配置：XFlow
@@ -46,6 +47,7 @@ class ProviderFactory:
         'dashscope': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         'siliconflow': 'https://api.siliconflow.cn/v1',
         'agnes': 'https://apihub.agnes-ai.cn/v1',  # 中国大陆用户使用国内节点
+        'agnes-intl': 'https://apihub.agnes-ai.com/v1',  # 国际节点
         'openrouter': 'https://openrouter.ai/api/v1',
         'lmstudio': 'http://127.0.0.1:1234/v1',
         'xflow': 'https://api.xflow.cc/v1',

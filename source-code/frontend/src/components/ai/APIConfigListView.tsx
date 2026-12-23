@@ -75,6 +75,7 @@ export const APIConfigListView: React.FC<APIConfigListViewProps> = ({
     'zhipu': t('ai.providerNames.zhipu'),
     'volcengine': t('ai.providerNames.volcengine'),
     'agnes': t('ai.providerNames.agnes'),
+    'agnes-intl': t('ai.providerNames.agnesIntl'),
     'openrouter': t('ai.providerNames.openrouter'),
     'ollama': t('ai.providerNames.ollama'),
     'lmstudio': t('ai.providerNames.lmstudio'),

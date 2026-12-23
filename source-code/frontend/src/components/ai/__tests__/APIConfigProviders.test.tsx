@@ -43,6 +43,7 @@ describe('APIConfigFormView - AI 服务商列表', () => {
       '智谱 AI',
       '火山引擎（豆包）',
       'Agnes AI（免费模型）',
+      'Agnes AI（国际）',
       'OpenRouter（含免费模型）',
       'Ollama（本地模型）',
       'LM Studio（本地模型）',

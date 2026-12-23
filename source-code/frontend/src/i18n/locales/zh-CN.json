@@ -4640,6 +4640,7 @@
       "zhipu": "智谱 AI",
       "volcengine": "火山引擎（豆包）",
       "agnes": "Agnes AI（免费模型）",
+      "agnesIntl": "Agnes AI（国际）",
       "openrouter": "OpenRouter（含免费模型）",
       "ollama": "Ollama（本地模型）",
       "lmstudio": "LM Studio（本地模型）",

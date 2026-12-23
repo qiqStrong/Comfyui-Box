@@ -95,6 +95,12 @@ const PROVIDERS: ProviderInfo[] = [
     supportsBaseUrl: true
   },
   {
+    id: 'agnes-intl',
+    name: 'Agnes AI（国际）',
+    requiresApiKey: true,
+    supportsBaseUrl: true
+  },
+  {
     id: 'openrouter',
     name: 'OpenRouter（含免费模型）',
     requiresApiKey: true,
