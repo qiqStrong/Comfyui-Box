@@ -53,6 +53,8 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
   githubUrl,
   autoInstallDeps,
   onClose,
+  onMinimize,
+  onTaskSubmitted,
   onInstallComplete
 }) => {
   const { t } = useTranslation()
@@ -162,7 +164,10 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
       
       if (response.success && response.task_id) {
         setTaskId(response.task_id)
-        console.log('[InstallProgressModal] ✅ 安装任务已启动，task_id:', response.task_id)
+        // 任务入池后可能是排队中（PENDING），等待首次进度轮询更新
+        setStatus(InstallStatus.PENDING)
+        onTaskSubmitted?.(response.task_id, pluginName)
+        console.log('[InstallProgressModal] ✅ 安装任务已提交到队列，task_id:', response.task_id)
       } else {
         console.error('[InstallProgressModal] ❌ 安装启动失败')
         setStatus(InstallStatus.FAILED)
@@ -227,27 +232,50 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
   }
 
   const handleCancelInstall = () => {
+    isClosedRef.current = true
     onClose()
+  }
+
+  const minimizeToBackground = () => {
+    console.log('[InstallProgressModal] 最小化到后台，安装将在队列中继续')
+    isClosedRef.current = true
+    if (onMinimize) {
+      onMinimize()
+    } else {
+      onClose()
+    }
   }
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
       console.log('[InstallProgressModal] handleOpenChange 被调用')
-      
-      if (
-        (modalStage === ModalStage.CHECKING_CONFLICTS) ||
-        (modalStage === ModalStage.INSTALLING && status === InstallStatus.RUNNING)
-      ) {
-        console.log('[InstallProgressModal] 正在检查冲突或安装中，显示确认对话框')
-        setShowCancelConfirm(true)
+
+      if (modalStage === ModalStage.INSTALLING) {
+        // 安装已提交到任务池：关闭弹窗等价于最小化到后台，不打断安装
+        minimizeToBackground()
         return
       }
-      
+
+      if (modalStage === ModalStage.CHECKING_CONFLICTS) {
+        console.log('[InstallProgressModal] 正在检查冲突，关闭弹窗不提交安装')
+        isClosedRef.current = true
+        onClose()
+        return
+      }
+
       if (modalStage === ModalStage.COMPLETED || modalStage === ModalStage.CONFLICT_WARNING) {
         console.log('[InstallProgressModal] 允许直接关闭')
         isClosedRef.current = true
         onClose()
       }
+    }
+  }
+
+  const handleRequestCancel = () => {
+    if (modalStage === ModalStage.INSTALLING) {
+      setShowCancelConfirm(true)
+    } else {
+      handleCancelInstall()
     }
   }
   
@@ -310,6 +338,10 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
   const getStageText = (): string => {
     if (modalStage === ModalStage.CHECKING_CONFLICTS) {
       return t('pluginMarket.install.stage.checkingConflicts')
+    }
+
+    if (modalStage === ModalStage.INSTALLING && status === InstallStatus.PENDING) {
+      return t('pluginMarket.install.queued')
     }
     
     if (modalStage === ModalStage.CONFLICT_WARNING) {
@@ -455,7 +487,7 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
               </Alert>
             )}
 
-            {modalStage === ModalStage.INSTALLING && status === InstallStatus.RUNNING && (
+            {modalStage === ModalStage.INSTALLING && (status === InstallStatus.RUNNING || status === InstallStatus.PENDING) && (
               <div className="space-y-2">
                 <div className="h-2 w-full rounded-full bg-muted">
                   <div
@@ -466,7 +498,7 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
                 <p className="text-center text-sm text-muted-foreground">
                   {Math.round(progress)}%
                 </p>
-                {stage === InstallStage.INSTALLING_DEPS && currentPackage && (
+                {status === InstallStatus.RUNNING && stage === InstallStage.INSTALLING_DEPS && currentPackage && (
                   <p className="mt-2 break-all text-center text-sm font-medium text-primary">
                     {currentPackage}
                   </p>
@@ -483,6 +515,15 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
             )}
 
             <div className="flex justify-end gap-2">
+              {modalStage === ModalStage.CHECKING_CONFLICTS && (
+                <Button
+                  variant="outline"
+                  onClick={handleCancelInstall}
+                >
+                  {t('common.cancel')}
+                </Button>
+              )}
+
               {modalStage === ModalStage.CONFLICT_WARNING && (
                 <>
                   <Button
@@ -498,6 +539,22 @@ export const InstallProgressModal: React.FC<InstallProgressModalProps> = ({
                     variant="default"
                   >
                     {conflictWarnings.length > 0 ? t('pluginMarket.install.continue') : t('pluginMarket.install.start')}
+                  </Button>
+                </>
+              )}
+
+              {modalStage === ModalStage.INSTALLING && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={handleRequestCancel}
+                    disabled={isCancelling}
+                    className="text-danger hover:bg-danger/10 hover:text-danger"
+                  >
+                    {t('pluginMarket.install.cancelInstall')}
+                  </Button>
+                  <Button onClick={minimizeToBackground} variant="default">
+                    {t('pluginMarket.install.minimize')}
                   </Button>
                 </>
               )}

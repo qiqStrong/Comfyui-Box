@@ -1724,6 +1724,20 @@ class BridgeService implements EnvironmentAPI {
     return this.callApi('marketplace_get_install_progress', taskId);
   }
 
+  async marketplaceGetInstallTasks(): Promise<{
+    success: boolean;
+    tasks?: Array<Record<string, unknown>>;
+    running?: number;
+    queued?: number;
+    max_workers?: number;
+    error?: string;
+  }> {
+    if (isDevelopment()) {
+      return { success: true, tasks: [], running: 0, queued: 0, max_workers: 3 };
+    }
+    return this.callApi('marketplace_get_install_tasks');
+  }
+
   async marketplaceCancelInstallation(taskId: string): Promise<{
     success: boolean;
     message?: string;

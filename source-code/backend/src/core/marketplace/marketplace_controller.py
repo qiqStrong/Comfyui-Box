@@ -84,7 +84,10 @@ class MarketplaceController:
             self._cache_dir,
             ttl_seconds=self._read_cache_ttl_seconds(),
         )
-        self.install_engine = InstallationEngine()
+        from ..plugin.plugin_task_pool import get_shared_plugin_task_pool
+
+        # 与 PluginController 共用统一插件任务池，安装/更新/卸载/启停互相串行
+        self.install_engine = InstallationEngine(task_pool=get_shared_plugin_task_pool())
         self.dependency_checker = DependencyChecker()
         
         logger.info(f"插件市场控制器已初始化，缓存目录: {self._cache_dir}")
@@ -1197,7 +1200,7 @@ class MarketplaceController:
         1. 验证 GitHub URL 安全性
         2. 获取当前环境信息
         3. 验证目标路径安全性
-        4. 检查是否有正在进行的安装任务
+        4. 提交到安装任务池（排队执行，不阻塞其他插件继续提交）
         5. 调用安装引擎执行安装
         
         Args:
@@ -1251,16 +1254,7 @@ class MarketplaceController:
                     'error': ERROR_PATH_TRAVERSAL
                 }
             
-            # 4. 检查是否有正在进行的安装任务
-            if self.install_engine.has_active_installation():
-                active_task_id = self.install_engine.get_active_task_id()
-                logger.warning(f"已有正在进行的安装任务: {active_task_id}")
-                return {
-                    'success': False,
-                    'error': '已有正在进行的安装任务，请等待完成后再试'
-                }
-            
-            # 5. 调用安装引擎执行安装（异步）
+            # 4. 提交到安装任务池（并行执行克隆，pip 依赖安装由任务池串行；重复插件由任务池拦截）
             from .installation_engine_async_patch import install_plugin_async
             result = install_plugin_async(
                 engine=self.install_engine,
@@ -1785,6 +1779,37 @@ class MarketplaceController:
                 'error': str(e)
             }
     
+    def get_install_tasks(self) -> Dict:
+        """
+        获取安装队列中的所有任务（运行中 / 排队中 / 最近完成）
+
+        Returns:
+            {
+                'success': bool,
+                'tasks': [InstallTask.to_dict(), ...],
+                'running': int,
+                'queued': int,
+                'max_workers': int,
+                'error': str (如果失败)
+            }
+        """
+        try:
+            result = self.install_engine.get_tasks()
+            return {
+                'success': True,
+                **result
+            }
+        except Exception as e:
+            logger.error(f"获取安装任务队列失败: {e}")
+            return {
+                'success': False,
+                'tasks': [],
+                'running': 0,
+                'queued': 0,
+                'max_workers': 0,
+                'error': str(e)
+            }
+
     def cancel_installation(self, task_id: str) -> Dict:
         """
         取消正在进行的安装任务

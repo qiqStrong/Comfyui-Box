@@ -14,9 +14,26 @@ export enum InstallStage {
   CLONING = 'cloning',                    // 正在克隆仓库
   CHECKING_DEPS = 'checking_deps',        // 正在检查依赖
   INSTALLING_DEPS = 'installing_deps',    // 正在安装依赖
-  SUCCESS = 'success',                    // 安装成功
-  FAILED = 'failed'                       // 安装失败
+  PREPARING = 'preparing',                // 准备中
+  UPDATING = 'updating',                  // 正在更新插件
+  SWITCHING = 'switching',                // 正在切换分支/版本
+  UNINSTALLING = 'uninstalling',          // 正在卸载插件
+  TOGGLING = 'toggling',                  // 正在切换启用状态
+  INSTALLING_DEPENDENCY = 'installing_dependency', // 正在安装依赖包
+  SUCCESS = 'success',                    // 操作成功
+  FAILED = 'failed'                       // 操作失败
 }
+
+/** 统一插件任务的操作类型 */
+export type PluginOperation =
+  | 'install'
+  | 'update'
+  | 'switch_branch'
+  | 'switch_version'
+  | 'uninstall'
+  | 'toggle'
+  | 'install_dependency'
+  | 'set_remote'
 
 /**
  * 安装状态枚举
@@ -103,15 +120,17 @@ export interface DependencyConflict {
 export interface InstallTask {
   task_id: string                    // 任务 ID（唯一标识）
   plugin_name: string                // 插件名称
-  github_url: string                 // GitHub 地址
+  github_url: string                 // GitHub 地址（非安装任务为空字符串）
   stage: InstallStage                // 当前阶段
   progress: number                   // 进度（0-100）
-  current_package: string            // 当前安装的包
+  current_package: string            // 当前安装的包/提示
   status: InstallStatus              // 状态
   error_message: string              // 错误信息
   log_path: string                   // 日志文件路径
   started_at: string | null          // 开始时间（ISO 8601 格式）
   finished_at: string | null         // 完成时间（ISO 8601 格式）
+  operation?: PluginOperation        // 操作类型（旧任务数据缺省视为 install）
+  result?: Record<string, any> | null // 操作执行结果（插件信息、依赖安装结果等）
 }
 
 /**
@@ -190,6 +209,16 @@ export interface InstallProgressResponse extends BaseResponse {
 }
 
 /**
+ * 安装队列响应（运行中 / 排队中 / 最近完成的任务）
+ */
+export interface InstallTasksResponse extends BaseResponse {
+  tasks?: InstallTask[]
+  running?: number
+  queued?: number
+  max_workers?: number
+}
+
+/**
  * 刷新插件列表响应
  */
 export interface RefreshPluginsResponse extends BaseResponse {
@@ -229,6 +258,10 @@ export interface InstallProgressModalProps {
   githubUrl: string
   autoInstallDeps: boolean
   onClose: () => void
+  /** 最小化到后台（安装任务继续在队列中执行） */
+  onMinimize?: () => void
+  /** 任务已提交到后端安装队列 */
+  onTaskSubmitted?: (taskId: string, pluginName: string) => void
   onInstallComplete?: (success: boolean) => void
 }
 
@@ -243,7 +276,8 @@ export type SortMode = 'default' | 'stars' | 'updated'
 export interface PluginLibraryTabProps {
   autoInstallDeps: boolean
   onInstallStart: (plugin: Plugin) => void
-  installingPluginName: string | null
+  /** 已在安装队列中（排队中/安装中）的插件名称列表 */
+  installingPluginNames: string[]
   sortMode: SortMode
 }
 
@@ -253,7 +287,7 @@ export interface PluginLibraryTabProps {
 export interface RecommendedTabProps {
   autoInstallDeps: boolean
   onInstallStart: (plugin: Plugin) => void
-  installingPluginName: string | null
+  installingPluginNames: string[]
 }
 
 // ==================== 前端状态类型 ====================
@@ -301,8 +335,6 @@ export interface PluginMarketplaceState {
   activeTab: 'library' | 'recommended'
   autoInstallDeps: boolean
   isRefreshing: boolean
-  installingPluginName: string | null
-  currentTaskId: string | null
   showProgressModal: boolean
 }
 
@@ -401,7 +433,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ErrorCode.ENVIRONMENT_NOT_CONFIGURED]: '请先配置 ComfyUI 环境',
   [ErrorCode.DISK_SPACE_INSUFFICIENT]: '磁盘空间不足，无法安装插件',
   [ErrorCode.DEPENDENCY_CONFLICT]: '检测到依赖冲突',
-  [ErrorCode.CONCURRENT_INSTALL]: '正在安装其他插件，请稍后再试',
+  [ErrorCode.CONCURRENT_INSTALL]: '该插件已在安装队列中，请等待完成',
   [ErrorCode.INVALID_URL]: '无效的 GitHub 地址',
   [ErrorCode.PATH_TRAVERSAL]: '路径验证失败',
   [ErrorCode.API_UNAVAILABLE]: 'API 不可用，请确保在正确的环境中运行',

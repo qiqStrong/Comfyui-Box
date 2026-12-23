@@ -75,6 +75,45 @@ class PluginMarketDomain:
         """
         return self._plugin_controller.install_dependency(plugin_name, package, version, pip_options)
 
+    def get_plugin_tasks(self):
+        """获取统一插件任务池快照（安装/更新/切换/卸载/启停/依赖安装）"""
+        return self._plugin_controller.get_plugin_tasks()
+
+    def cancel_plugin_task(self, task_id: str):
+        """取消统一任务池中的插件任务"""
+        return self._plugin_controller.cancel_plugin_task(task_id)
+
+    def submit_update_plugin(self, plugin_name: str, force: bool = False):
+        """异步提交单个插件更新任务"""
+        return self._plugin_controller.submit_update_plugin(plugin_name, force=force)
+
+    def submit_update_all_plugins(self, python_path: Optional[str] = None, max_workers: Optional[int] = None):
+        """异步提交批量更新任务"""
+        return self._plugin_controller.submit_update_all_plugins(python_path, max_workers)
+
+    def submit_switch_plugin_branch(self, plugin_name: str, branch: str, commit_hash: str = None, commit_date: str = None):
+        """异步提交切换分支任务"""
+        return self._plugin_controller.submit_switch_plugin_branch(plugin_name, branch, commit_hash, commit_date)
+
+    def submit_switch_plugin_version(self, plugin_name: str, commit_hash: str, commit_date: str = None, behind_commits: int = None, force: bool = False):
+        """异步提交切换版本任务"""
+        return self._plugin_controller.submit_switch_plugin_version(
+            plugin_name, commit_hash, commit_date=commit_date,
+            behind_commits=behind_commits, force=force
+        )
+
+    def submit_uninstall_plugin(self, plugin_name: str):
+        """异步提交卸载任务"""
+        return self._plugin_controller.submit_uninstall_plugin(plugin_name)
+
+    def submit_toggle_plugin_enabled(self, plugin_name: str, enabled: bool):
+        """异步提交启用/禁用任务"""
+        return self._plugin_controller.submit_toggle_plugin_enabled(plugin_name, enabled)
+
+    def submit_install_dependency(self, plugin_name: str, package: str, version: str = "", pip_options: list = None):
+        """异步提交依赖安装任务"""
+        return self._plugin_controller.submit_install_dependency(plugin_name, package, version, pip_options=pip_options)
+
     def update_plugin(self, plugin_name: str, force: bool = False):
         """
         更新插件
@@ -423,6 +462,15 @@ class PluginMarketDomain:
             dict: 安装进度信息
         """
         return self._marketplace_controller.get_install_progress(task_id)
+
+    def marketplace_get_install_tasks(self):
+        """
+        获取安装队列中的所有任务（运行中 / 排队中 / 最近完成）
+
+        Returns:
+            dict: 安装队列概况与任务列表
+        """
+        return self._marketplace_controller.get_install_tasks()
 
     def marketplace_cancel_installation(self, task_id: str):
         """

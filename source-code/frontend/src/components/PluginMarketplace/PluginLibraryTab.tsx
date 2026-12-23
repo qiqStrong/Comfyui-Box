@@ -105,7 +105,7 @@ interface CacheState {
 export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updateInstallationStatus: () => void }, PluginLibraryTabProps>(({
   autoInstallDeps,
   onInstallStart,
-  installingPluginName,
+  installingPluginNames,
   sortMode
 }, ref) => {
   const { t } = useTranslation()
@@ -516,7 +516,7 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
                 />
                 <Button
                   onClick={handleInstallFromGithub}
-                  disabled={!state.githubUrl.trim() || installingPluginName !== null}
+                  disabled={!state.githubUrl.trim()}
                   size="sm"
                   className="flex shrink-0 items-center gap-1 border border-black/20 dark:border-white/10"
                 >
@@ -666,7 +666,7 @@ export const PluginLibraryTab = forwardRef<{ refresh: () => Promise<void>; updat
             plugins={visiblePlugins}
             autoInstallDeps={autoInstallDeps}
             onInstall={handlePluginInstall}
-            installingPluginName={installingPluginName}
+            installingPluginNames={installingPluginNames}
             width={containerSize.width}
             height={containerSize.height}
             onShowMore={handleShowMore}

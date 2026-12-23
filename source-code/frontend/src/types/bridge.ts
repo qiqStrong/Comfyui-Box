@@ -43,6 +43,8 @@ import type {
   PluginUpdateResponse,
   DependencyInstallResponse,
   ApiResponse,
+  PluginTaskSubmitResponse,
+  PluginTaskListResponse,
 } from './plugin'
 
 export interface AppInfo {
@@ -597,6 +599,15 @@ export interface PyWebViewAPI {
   open_log_file: (logFilePath: string) => Promise<ApiResponse>;
   update_plugin: (pluginName: string, force?: boolean) => Promise<PluginUpdateResponse>;
   update_all_plugins: (pythonPath?: string, maxWorkers?: number) => Promise<BatchUpdateResponse>;
+  get_plugin_tasks: () => Promise<PluginTaskListResponse>;
+  cancel_plugin_task: (taskId: string) => Promise<ApiResponse & { message?: string }>;
+  submit_update_plugin: (pluginName: string, force?: boolean) => Promise<PluginTaskSubmitResponse>;
+  submit_update_all_plugins: (pythonPath?: string, maxWorkers?: number) => Promise<PluginTaskListResponse>;
+  submit_switch_plugin_branch: (pluginName: string, branch: string, commitHash?: string, commitDate?: string) => Promise<PluginTaskSubmitResponse>;
+  submit_switch_plugin_version: (pluginName: string, commitHash: string, commitDate?: string, behindCommits?: number, force?: boolean) => Promise<PluginTaskSubmitResponse>;
+  submit_uninstall_plugin: (pluginName: string) => Promise<PluginTaskSubmitResponse>;
+  submit_toggle_plugin_enabled: (pluginName: string, enabled: boolean) => Promise<PluginTaskSubmitResponse>;
+  submit_install_dependency: (pluginName: string, pkg: string, version: string, pipOptions?: string[] | null) => Promise<PluginTaskSubmitResponse>;
   get_update_info: (pluginName: string) => Promise<UpdateInfoResponse>;
   switch_plugin_branch: (pluginName: string, branch: string, commitHash?: string, commitDate?: string) => Promise<ApiResponse>;
   get_plugin_branches: (pluginName: string) => Promise<BranchesResponse>;

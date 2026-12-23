@@ -21,6 +21,7 @@ import {
   InstallPluginResponse,
   CheckDependenciesResponse,
   InstallProgressResponse,
+  InstallTasksResponse,
   RefreshPluginsResponse,
   ErrorCode,
   ERROR_MESSAGES,
@@ -46,6 +47,7 @@ interface PluginMarketplaceAPI {
   marketplace_install_plugin: (github_url: string, auto_install_deps: boolean) => Promise<any>
   marketplace_check_dependencies: (github_url: string) => Promise<any>
   marketplace_get_install_progress: (task_id: string) => Promise<any>
+  marketplace_get_install_tasks: () => Promise<any>
   marketplace_cancel_installation: (task_id: string) => Promise<any>
   marketplace_get_installed_plugins_status: () => Promise<any>
 }
@@ -659,6 +661,59 @@ class PluginMarketplaceService {
     }
   }
   
+  /**
+   * 获取安装队列中的所有任务（运行中 / 排队中 / 最近完成）
+   */
+  async getInstallTasks(): Promise<InstallTasksResponse> {
+    try {
+      console.log('[PluginMarketplaceService] 获取安装任务队列')
+
+      const api = getAPI()
+
+      if (!api) {
+        if (isDevelopment()) {
+          await mockDelay(100)
+          return {
+            success: true,
+            tasks: [],
+            running: 0,
+            queued: 0,
+            max_workers: 3
+          }
+        }
+        return {
+          success: false,
+          error_message: 'API 不可用',
+          error_code: ErrorCode.API_UNAVAILABLE
+        }
+      }
+
+      const response = await api.marketplace_get_install_tasks()
+
+      if (!isValidResponse(response)) {
+        throw new Error('无效的响应格式')
+      }
+
+      if (!response.success) {
+        return {
+          success: false,
+          error_message: response.error || '获取安装任务队列失败',
+          error_code: ErrorCode.UNKNOWN_ERROR
+        }
+      }
+
+      return {
+        success: true,
+        tasks: response.tasks || [],
+        running: response.running || 0,
+        queued: response.queued || 0,
+        max_workers: response.max_workers || 0
+      }
+    } catch (error) {
+      return handleError(error, '获取安装任务队列')
+    }
+  }
+
   /**
    * 取消正在进行的安装任务
    */

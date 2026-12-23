@@ -127,6 +127,103 @@ export function PluginUpdateProgressDialog({
   }, []);
 
   const progressEventName = mode === 'update' ? 'plugin-update-progress' : 'plugin-switch-progress'
+
+  type ApplyResultFn = (result: {
+    success?: boolean
+    message?: string
+    error?: string
+    installed_deps?: DepInstallResult[]
+    failed_deps?: DepInstallResult[]
+    plugin?: PluginInfo | null
+  } | null) => void
+
+  /** 提交统一任务池并轮询任务状态；旧 mock 环境回退到原同步接口 */
+  const runPluginTask = async (force: boolean, isCurrent: () => boolean, applyResult: ApplyResultFn) => {
+    const failureMessage = () => tRef.current(
+      mode === 'update' ? 'plugin.updateProgress.updateFailed' : 'plugin.updateProgress.switchFailed'
+    )
+
+    const pollTask = async (taskId: string) => {
+      while (isCurrent()) {
+        const list = await pluginAPI.getPluginTasks()
+        const task = (list.tasks || []).find(item => item.task_id === taskId)
+        if (task) {
+          if (typeof task.progress === 'number' && task.progress >= 0) {
+            setProgress(task.progress)
+          }
+          if (task.current_package) {
+            setDetail(task.current_package)
+          }
+          if (task.status === 'success') {
+            const result = (task.result && typeof task.result === 'object' ? task.result : {}) as Record<string, any>
+            applyResult({
+              ...result,
+              success: true,
+              message: result.message || tRef.current(mode === 'update' ? 'plugin.updateSuccess' : 'plugin.updateProgress.switchSuccess'),
+            })
+            return
+          }
+          if (task.status === 'failed') {
+            const result = (task.result && typeof task.result === 'object' ? task.result : {}) as Record<string, any>
+            applyResult({
+              ...result,
+              success: false,
+              message: result.message || result.error || task.error_message || failureMessage(),
+            })
+            return
+          }
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+    }
+
+    try {
+      if (mode === 'update') {
+        const api = pluginAPI as any
+        if (typeof api.submitUpdatePlugin === 'function') {
+          const submitted = await api.submitUpdatePlugin(pluginName, force)
+          if (!isCurrent()) return
+          if (submitted?.success && submitted.task_id) {
+            await pollTask(submitted.task_id)
+            return
+          }
+          if (submitted?.success && !submitted.task_id) {
+            applyResult({ success: true, message: submitted.message || '' })
+            return
+          }
+          applyResult({ success: false, message: submitted?.error || submitted?.message || failureMessage() })
+          return
+        }
+        applyResult(await pluginAPI.updatePlugin(pluginName, force))
+        return
+      }
+
+      if (mode === 'switch' && commitHash) {
+        const api = pluginAPI as any
+        if (typeof api.submitSwitchPluginVersion === 'function') {
+          const submitted = await api.submitSwitchPluginVersion(pluginName, commitHash, commitDate, behindCommits, force)
+          if (!isCurrent()) return
+          if (submitted?.success && submitted.task_id) {
+            await pollTask(submitted.task_id)
+            return
+          }
+          if (submitted?.success && !submitted.task_id) {
+            applyResult({ success: true, message: submitted.message || '' })
+            return
+          }
+          applyResult({ success: false, message: submitted?.error || submitted?.message || failureMessage() })
+          return
+        }
+        applyResult(await switchPluginVersion(pluginName, commitHash, commitDate, behindCommits))
+        return
+      }
+
+      applyResult({ success: false, message: failureMessage() })
+    } catch (err: any) {
+      if (!isCurrent()) return
+      applyResult({ success: false, message: err?.message || failureMessage() })
+    }
+  }
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
   const tRef = useRef(t)
@@ -215,21 +312,8 @@ export function PluginUpdateProgressDialog({
       }
     }
 
-    if (mode === 'update') {
-      pluginAPI.updatePlugin(pluginName, false).then(applyResult).catch(err => {
-        if (!isCurrent()) return
-        setIsComplete(true)
-        setIsSuccess(false)
-        setResultMessage(err?.message || tRef.current('plugin.updateProgress.updateFailed'))
-      })
-    } else if (mode === 'switch' && commitHash) {
-      switchPluginVersion(pluginName, commitHash, commitDate, behindCommits).then(applyResult).catch(err => {
-        if (!isCurrent()) return
-        setIsComplete(true)
-        setIsSuccess(false)
-        setResultMessage(err?.message || tRef.current('plugin.updateProgress.switchFailed'))
-      })
-    }
+    void runPluginTask(false, isCurrent, applyResult)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, pluginName, mode, commitHash, commitDate, behindCommits])
 
   const handleOpenChange = (newOpen: boolean) => {
@@ -252,35 +336,21 @@ export function PluginUpdateProgressDialog({
     setResultMessage('')
     setInstalledDeps([])
     setFailedDeps([])
-    try {
-      let result
-      if (mode === 'update') {
-        result = await pluginAPI.updatePlugin(pluginName, force)
-      } else if (commitHash) {
-        result = await switchPluginVersion(pluginName, commitHash, commitDate, behindCommits)
-      } else {
-        setIsComplete(true)
-        setIsSuccess(false)
-        setResultMessage(t('plugin.updateProgress.switchFailed'))
-        return
-      }
-      
-      if (result) {
-        if (result.installed_deps) setInstalledDeps(result.installed_deps)
-        if (result.failed_deps) setFailedDeps(result.failed_deps)
-        setIsComplete(true)
-        setIsSuccess(result.success)
-        setResultMessage(result.message || '')
-        if (result.success) {
-          setProgress(100)
-          onCompleteRef.current({ success: true, message: result.message || '', plugin: result.plugin })
-        }
-      }
-    } catch {
+
+    const seq = ++requestSeqRef.current
+    const isCurrent = () => seq === requestSeqRef.current
+    await runPluginTask(force, isCurrent, (result) => {
+      if (!isCurrent() || !result) return
+      if (result.installed_deps) setInstalledDeps(result.installed_deps)
+      if (result.failed_deps) setFailedDeps(result.failed_deps)
       setIsComplete(true)
-      setIsSuccess(false)
-      setResultMessage(mode === 'update' ? t('plugin.updateProgress.updateFailed') : t('plugin.updateProgress.switchFailed'))
-    }
+      setIsSuccess(Boolean(result.success))
+      setResultMessage(result.message || '')
+      if (result.success) {
+        setProgress(100)
+        onCompleteRef.current({ success: true, message: result.message || '', plugin: result.plugin })
+      }
+    })
   }
 
   const totalDeps = installedDeps.length + failedDeps.length

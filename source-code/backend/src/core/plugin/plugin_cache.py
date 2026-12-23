@@ -6,6 +6,7 @@
 
 import json
 import sys
+import threading
 from pathlib import Path
 from typing import List, Dict, Optional
 from datetime import datetime
@@ -33,6 +34,8 @@ class PluginCache:
         # 使用字符串存储路径，避免 pywebview 序列化 Path 对象时出现警告
         self._cache_dir_str = str(Path(cache_dir))
         Path(self._cache_dir_str).mkdir(parents=True, exist_ok=True)
+        # 进程内缓存读写锁：避免后台刷新与任务线程同时读改写造成覆盖/损坏
+        self._io_lock = threading.RLock()
     
     @property
     def cache_dir(self) -> Path:
@@ -60,6 +63,15 @@ class PluginCache:
         path_attrs = ['cache_dir']
         return [attr for attr in attrs if attr not in path_attrs]
     
+    def update_plugins_cache(self, env_id: str, updater) -> bool:
+        """原子地读改写插件缓存（updater 接收列表并返回新列表或原地修改）。"""
+        with self._io_lock:
+            plugins = self.load_plugins_cache(env_id)
+            updated = updater(list(plugins))
+            if updated is not None:
+                plugins = updated
+            return self.save_plugins_cache(env_id, plugins)
+
     def _get_plugins_cache_path(self, env_id: str) -> Path:
         """获取插件缓存文件路径"""
         return self.cache_dir / f"env_{env_id}_plugins.json"
@@ -104,6 +116,11 @@ class PluginCache:
             fcntl.flock(file_obj.fileno(), fcntl.LOCK_UN)
     
     def _read_json_file(self, file_path: Path) -> Optional[Dict]:
+        """读取 JSON 文件（带锁）。"""
+        with self._io_lock:
+            return self._read_json_file_unlocked(file_path)
+
+    def _read_json_file_unlocked(self, file_path: Path) -> Optional[Dict]:
         """
         读取 JSON 文件（带文件锁、损坏恢复和重试机制）
         
@@ -158,6 +175,11 @@ class PluginCache:
         return None
     
     def _write_json_file(self, file_path: Path, data: Dict) -> bool:
+        """写入 JSON 文件（带锁）。"""
+        with self._io_lock:
+            return self._write_json_file_unlocked(file_path, data)
+
+    def _write_json_file_unlocked(self, file_path: Path, data: Dict) -> bool:
         """
         写入 JSON 文件（带文件锁）
         

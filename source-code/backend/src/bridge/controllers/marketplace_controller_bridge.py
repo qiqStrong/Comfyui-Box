@@ -328,6 +328,34 @@ class MarketplaceControllerBridge:
                 'error': str(e)
             }
     
+    def get_install_tasks(self) -> Dict:
+        """
+        获取安装队列中的所有任务
+
+        Returns:
+            dict: {
+                'success': bool,
+                'tasks': list,
+                'running': int,
+                'queued': int,
+                'max_workers': int,
+                'error': str (如果失败)
+            }
+        """
+        try:
+            logger.debug("[Bridge] 获取安装任务队列")
+            return self.controller.get_install_tasks()
+        except Exception as e:
+            logger.error(f"[Bridge] 获取安装任务队列失败: {e}")
+            return {
+                'success': False,
+                'tasks': [],
+                'running': 0,
+                'queued': 0,
+                'max_workers': 0,
+                'error': str(e)
+            }
+
     def cancel_installation(self, task_id: str) -> Dict:
         """
         取消正在进行的安装任务

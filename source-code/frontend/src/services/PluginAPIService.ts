@@ -19,6 +19,8 @@ import type {
   ApiResponse,
   PluginReadmeResponse,
   PluginCategory,
+  PluginTaskSubmitResponse,
+  PluginTaskListResponse,
 } from '../types/plugin';
 import { mockPluginService } from '../mocks/pluginService';
 
@@ -908,6 +910,193 @@ export class PluginAPIService {
       logError('获取插件备注', apiError, { pluginName });
       throw apiError;
     }
+  }
+
+  // ==================== 统一插件任务池（异步） ====================
+
+  async getPluginTasks(): Promise<PluginTaskListResponse> {
+    if (!isPyWebView()) {
+      return { success: true, tasks: [], running: 0, queued: 0, max_workers: 3 };
+    }
+    try {
+      return await window.pywebview.api.get_plugin_tasks();
+    } catch (error) {
+      const apiError = handleAPIError(error, '获取插件任务队列');
+      logError('获取插件任务队列', apiError);
+      throw apiError;
+    }
+  }
+
+  async cancelPluginTask(taskId: string): Promise<ApiResponse & { message?: string }> {
+    if (!isPyWebView()) {
+      return { success: true, message: '已取消（mock）' };
+    }
+    try {
+      return await window.pywebview.api.cancel_plugin_task(taskId);
+    } catch (error) {
+      const apiError = handleAPIError(error, '取消插件任务');
+      logError('取消插件任务', apiError, { taskId });
+      throw apiError;
+    }
+  }
+
+  async submitUpdatePlugin(pluginName: string, force: boolean = false): Promise<PluginTaskSubmitResponse> {
+    if (!isPyWebView()) {
+      return { success: true, message: '更新任务已加入队列（mock）' };
+    }
+    try {
+      const result = await window.pywebview.api.submit_update_plugin(pluginName, force);
+      if (!result.success) {
+        logError('提交更新插件任务', result.error, { pluginName, force });
+      }
+      return result;
+    } catch (error) {
+      const apiError = handleAPIError(error, '提交更新插件任务');
+      logError('提交更新插件任务', apiError, { pluginName, force });
+      throw apiError;
+    }
+  }
+
+  async submitUpdateAllPlugins(pythonPath?: string, maxWorkers?: number): Promise<PluginTaskListResponse> {
+    if (!isPyWebView()) {
+      return { success: true, task_ids: [], items: [], total: 0, message: '批量更新任务已提交（mock）' };
+    }
+    try {
+      const result = await window.pywebview.api.submit_update_all_plugins(pythonPath, maxWorkers);
+      if (!result.success) {
+        logError('提交批量更新任务', result.error);
+      }
+      return result;
+    } catch (error) {
+      const apiError = handleAPIError(error, '提交批量更新任务');
+      logError('提交批量更新任务', apiError);
+      throw apiError;
+    }
+  }
+
+  async submitSwitchPluginBranch(
+    pluginName: string,
+    branch: string,
+    commitHash?: string,
+    commitDate?: string
+  ): Promise<PluginTaskSubmitResponse> {
+    if (!isPyWebView()) {
+      return { success: true, message: '分支切换任务已加入队列（mock）' };
+    }
+    try {
+      const result = await window.pywebview.api.submit_switch_plugin_branch(pluginName, branch, commitHash, commitDate);
+      if (!result.success) {
+        logError('提交切换分支任务', result.error, { pluginName, branch });
+      }
+      return result;
+    } catch (error) {
+      const apiError = handleAPIError(error, '提交切换分支任务');
+      logError('提交切换分支任务', apiError, { pluginName, branch });
+      throw apiError;
+    }
+  }
+
+  async submitSwitchPluginVersion(
+    pluginName: string,
+    commitHash: string,
+    commitDate?: string,
+    behindCommits?: number,
+    force: boolean = false
+  ): Promise<PluginTaskSubmitResponse> {
+    if (!isPyWebView()) {
+      return { success: true, message: '版本切换任务已加入队列（mock）' };
+    }
+    try {
+      const result = await window.pywebview.api.submit_switch_plugin_version(
+        pluginName, commitHash, commitDate, behindCommits, force
+      );
+      if (!result.success) {
+        logError('提交切换版本任务', result.error, { pluginName, commitHash });
+      }
+      return result;
+    } catch (error) {
+      const apiError = handleAPIError(error, '提交切换版本任务');
+      logError('提交切换版本任务', apiError, { pluginName, commitHash });
+      throw apiError;
+    }
+  }
+
+  async submitUninstallPlugin(pluginName: string): Promise<PluginTaskSubmitResponse> {
+    if (!isPyWebView()) {
+      return { success: true, message: '卸载任务已加入队列（mock）' };
+    }
+    try {
+      const result = await window.pywebview.api.submit_uninstall_plugin(pluginName);
+      if (!result.success) {
+        logError('提交卸载插件任务', result.error, { pluginName });
+      }
+      return result;
+    } catch (error) {
+      const apiError = handleAPIError(error, '提交卸载插件任务');
+      logError('提交卸载插件任务', apiError, { pluginName });
+      throw apiError;
+    }
+  }
+
+  async submitTogglePluginEnabled(pluginName: string, enabled: boolean): Promise<PluginTaskSubmitResponse> {
+    if (!isPyWebView()) {
+      return { success: true, message: '启停任务已加入队列（mock）' };
+    }
+    try {
+      const result = await window.pywebview.api.submit_toggle_plugin_enabled(pluginName, enabled);
+      if (!result.success) {
+        logError('提交插件启停任务', result.error, { pluginName, enabled });
+      }
+      return result;
+    } catch (error) {
+      const apiError = handleAPIError(error, '提交插件启停任务');
+      logError('提交插件启停任务', apiError, { pluginName, enabled });
+      throw apiError;
+    }
+  }
+
+  async submitInstallDependency(
+    pluginName: string,
+    packageName: string,
+    version?: string,
+    pipOptions?: string[]
+  ): Promise<PluginTaskSubmitResponse> {
+    if (!isPyWebView()) {
+      return { success: true, message: '依赖安装任务已加入队列（mock）' };
+    }
+    try {
+      const result = await window.pywebview.api.submit_install_dependency(
+        pluginName, packageName, version || '', pipOptions ?? null
+      );
+      if (!result.success) {
+        logError('提交依赖安装任务', result.error, { pluginName, packageName, version });
+      }
+      return result;
+    } catch (error) {
+      const apiError = handleAPIError(error, '提交依赖安装任务');
+      logError('提交依赖安装任务', apiError, { pluginName, packageName, version });
+      throw apiError;
+    }
+  }
+
+  /**
+   * 轮询等待统一任务完成并返回任务对象；超时返回 null。
+   * 仅用于需要拿到任务结果继续更新界面的调用方，不阻塞页面。
+   */
+  async waitForPluginTask(taskId: string, timeoutMs: number = 10 * 60 * 1000): Promise<import('../types/plugin-marketplace').InstallTask | null> {
+    if (!taskId || !isPyWebView()) {
+      return null;
+    }
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const response = await this.getPluginTasks();
+      const task = (response.tasks || []).find(item => item.task_id === taskId);
+      if (task && (task.status === 'success' || task.status === 'failed')) {
+        return task;
+      }
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    return null;
   }
 
   async savePluginNote(pluginName: string, note: string): Promise<ApiResponse> {

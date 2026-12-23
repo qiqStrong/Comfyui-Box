@@ -1,37 +1,42 @@
 /**
  * 插件市场主容器组件
- * 
+ *
  * 功能：
  * - 选项卡切换（插件库）
- * - 顶部功能区（手动刷新按钮、自动安装依赖开关）
- * - 安装流程协调
+ * - 顶部功能区（手动刷新按钮、自动安装依赖开关、安装队列入口）
+ * - 安装流程协调（多个插件可同时提交，由后端任务池排队执行）
  * - 错误处理
- * 
+ *
  * 采用 Glassmorphism 风格
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, ArrowUpDown, RefreshCw, ShoppingCart } from 'lucide-react'
+import { AlertCircle, ArrowUpDown, ListChecks, RefreshCw, ShoppingCart } from 'lucide-react'
 import { PluginLibraryTab } from './PluginLibraryTab'
 import { InstallProgressModal } from './InstallProgressModal'
-import { Plugin, PluginMarketplaceState, SortMode } from '@/types/plugin-marketplace'
+import { InstallQueuePanel } from './InstallQueuePanel'
+import { useInstallQueue } from './useInstallQueue'
+import { InstallStatus, InstallTask, Plugin, PluginMarketplaceState, SortMode } from '@/types/plugin-marketplace'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { eventBus, EVENTS } from '@/utils/eventBus'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 import { Switch } from '@/components/ui/Switch'
 
+interface PendingSubmission {
+  taskId: string
+  pluginName: string
+}
+
 export const PluginMarketplace: React.FC = () => {
   const { t } = useTranslation()
   const { systemSettings, updateSystemSettings } = useSettingsStore()
-  
+
   const [state, setState] = useState<PluginMarketplaceState>({
     activeTab: 'library',
     autoInstallDeps: systemSettings.autoInstallDeps,
     isRefreshing: false,
-    installingPluginName: null,
-    currentTaskId: null,
     showProgressModal: false
   })
 
@@ -46,11 +51,53 @@ export const PluginMarketplace: React.FC = () => {
   const [currentPlugin, setCurrentPlugin] = useState<Plugin | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showConfirmDialog, setShowConfirmDialog] = useState<boolean>(false)
+  const [isQueueOpen, setIsQueueOpen] = useState<boolean>(false)
+  const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null)
+  // 刚提交、尚未出现在队列快照中的任务（避免轮询空档期重复点击）
+  const [pendingSubmissions, setPendingSubmissions] = useState<PendingSubmission[]>([])
 
-  const pluginLibraryTabRef = useRef<{ 
+  const pluginLibraryTabRef = useRef<{
     refresh: () => Promise<void>
     updateInstallationStatus: () => void
   } | null>(null)
+
+  const handleTaskFinished = useCallback((_task: InstallTask) => {
+    pluginLibraryTabRef.current?.updateInstallationStatus?.()
+    eventBus.emit(EVENTS.PLUGIN_INSTALLED)
+  }, [])
+
+  const queue = useInstallQueue({ onTaskFinished: handleTaskFinished })
+  const {
+    tasks: queueTasks,
+    running,
+    queued,
+    maxWorkers,
+    refresh: refreshQueue,
+    cancelTask
+  } = queue
+
+  // 队列快照已包含的任务不再需要本地占位
+  useEffect(() => {
+    if (pendingSubmissions.length === 0) return
+    const knownIds = new Set(queueTasks.map(task => task.task_id))
+    setPendingSubmissions(prev => {
+      const remaining = prev.filter(item => !knownIds.has(item.taskId))
+      return remaining.length === prev.length ? prev : remaining
+    })
+  }, [queueTasks, pendingSubmissions.length])
+
+  const installingPluginNames = useMemo(() => {
+    const names = new Set<string>()
+    for (const task of queueTasks) {
+      if (task.status === InstallStatus.PENDING || task.status === InstallStatus.RUNNING) {
+        names.add(task.plugin_name)
+      }
+    }
+    for (const item of pendingSubmissions) {
+      names.add(item.pluginName)
+    }
+    return Array.from(names)
+  }, [queueTasks, pendingSubmissions])
 
   useEffect(() => {
     setState(prev => ({
@@ -61,7 +108,7 @@ export const PluginMarketplace: React.FC = () => {
 
   const handleRefresh = useCallback(async () => {
     setState(prev => ({ ...prev, isRefreshing: true }))
-    
+
     try {
       // 手动刷新走真实网络请求，完成后才收起转圈
       await pluginLibraryTabRef.current?.refresh()
@@ -83,50 +130,88 @@ export const PluginMarketplace: React.FC = () => {
       setShowConfirmDialog(true)
       return
     }
-    
+
     setState(prev => ({ ...prev, autoInstallDeps: checked }))
     updateSystemSettings({ autoInstallDeps: checked })
   }, [updateSystemSettings])
-  
+
   const handleConfirmDisableAutoInstall = useCallback(() => {
     setState(prev => ({ ...prev, autoInstallDeps: false }))
     updateSystemSettings({ autoInstallDeps: false })
     setShowConfirmDialog(false)
   }, [updateSystemSettings])
-  
+
   const handleCancelDisableAutoInstall = useCallback(() => {
     setShowConfirmDialog(false)
   }, [])
 
   const handleInstallStart = useCallback((plugin: Plugin) => {
-    if (state.installingPluginName !== null) {
-      setError(t('plugin.installingOther'))
+    if (installingPluginNames.includes(plugin.name)) {
+      setError(t('pluginMarket.install.alreadyQueued'))
       return
     }
 
     setCurrentPlugin(plugin)
     setState(prev => ({
       ...prev,
-      installingPluginName: plugin.name,
       showProgressModal: true
     }))
     setError(null)
-  }, [state.installingPluginName])
+  }, [installingPluginNames, t])
+
+  const handleTaskSubmitted = useCallback((taskId: string, pluginName: string) => {
+    setPendingSubmissions(prev => [
+      ...prev.filter(item => item.taskId !== taskId),
+      { taskId, pluginName }
+    ])
+    void refreshQueue()
+  }, [refreshQueue])
 
   const handleInstallComplete = useCallback((_success: boolean) => {
-  }, [])
+    void refreshQueue()
+  }, [refreshQueue])
 
   const handleCloseProgressModal = useCallback(() => {
     setState(prev => ({
       ...prev,
-      installingPluginName: null,
-      currentTaskId: null,
       showProgressModal: false
     }))
 
     setCurrentPlugin(null)
     pluginLibraryTabRef.current?.updateInstallationStatus?.()
-    eventBus.emit(EVENTS.PLUGIN_INSTALLED)
+  }, [])
+
+  const handleMinimizeProgressModal = useCallback(() => {
+    handleCloseProgressModal()
+    setIsQueueOpen(true)
+  }, [handleCloseProgressModal])
+
+  const handleToggleQueue = useCallback(() => {
+    setIsQueueOpen(prev => !prev)
+  }, [])
+
+  const handleCancelTask = useCallback(async (taskId: string) => {
+    setCancellingTaskId(taskId)
+    try {
+      const result = await cancelTask(taskId)
+      if (result && result.success === false) {
+        setError(result.error_message || t('pluginMarket.install.stage.failed'))
+      }
+    } finally {
+      setCancellingTaskId(null)
+    }
+  }, [cancelTask, t])
+
+  const handleOpenTaskLog = useCallback(async (task: InstallTask) => {
+    if (!task.log_path || !window.pywebview?.api?.open_log_file) return
+    try {
+      const result = await window.pywebview.api.open_log_file(task.log_path)
+      if (!result?.success) {
+        console.error('[PluginMarketplace] 打开日志文件失败:', result?.message)
+      }
+    } catch (logError) {
+      console.error('[PluginMarketplace] 打开日志文件异常:', logError)
+    }
   }, [])
 
   useEffect(() => {
@@ -135,6 +220,8 @@ export const PluginMarketplace: React.FC = () => {
       return () => clearTimeout(timer)
     }
   }, [error])
+
+  const activeQueueCount = running + queued
 
   return (
     <div className="flex size-full flex-col overflow-hidden bg-background">
@@ -151,7 +238,6 @@ export const PluginMarketplace: React.FC = () => {
           <div className="flex items-center gap-6">
             <Button
               onClick={handleSortCycle}
-              disabled={state.installingPluginName !== null}
               variant="outline"
               size="sm"
               className="gap-1.5"
@@ -167,13 +253,31 @@ export const PluginMarketplace: React.FC = () => {
               <Switch
                 checked={state.autoInstallDeps}
                 onCheckedChange={handleAutoInstallDepsChange}
-                disabled={state.installingPluginName !== null}
               />
             </label>
-            
+
+            <Button
+              onClick={handleToggleQueue}
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              data-testid="install-queue-toggle"
+            >
+              <ListChecks className="size-4" />
+              {t('pluginMarket.install.queue.title')}
+              {activeQueueCount > 0 && (
+                <span
+                  data-testid="install-queue-badge"
+                  className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary"
+                >
+                  {activeQueueCount}
+                </span>
+              )}
+            </Button>
+
             <Button
               onClick={handleRefresh}
-              disabled={state.isRefreshing || state.installingPluginName !== null}
+              disabled={state.isRefreshing}
               variant="outline"
               className="gap-2"
             >
@@ -196,7 +300,7 @@ export const PluginMarketplace: React.FC = () => {
           ref={pluginLibraryTabRef}
           autoInstallDeps={state.autoInstallDeps}
           onInstallStart={handleInstallStart}
-          installingPluginName={state.installingPluginName}
+          installingPluginNames={installingPluginNames}
           sortMode={sortMode}
         />
       </div>
@@ -208,14 +312,28 @@ export const PluginMarketplace: React.FC = () => {
           githubUrl={currentPlugin.repository}
           autoInstallDeps={state.autoInstallDeps}
           onClose={handleCloseProgressModal}
+          onMinimize={handleMinimizeProgressModal}
+          onTaskSubmitted={handleTaskSubmitted}
           onInstallComplete={handleInstallComplete}
         />
       )}
-      
+
+      <InstallQueuePanel
+        tasks={queueTasks}
+        running={running}
+        queued={queued}
+        maxWorkers={maxWorkers}
+        isOpen={isQueueOpen}
+        onToggle={handleToggleQueue}
+        onCancelTask={handleCancelTask}
+        cancellingTaskId={cancellingTaskId}
+        onOpenLog={handleOpenTaskLog}
+      />
+
       {showConfirmDialog && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center">
           <div className="fixed inset-0 bg-black/50" onClick={handleCancelDisableAutoInstall} />
-          
+
           <div className="relative z-[60] w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-lg">
             <div className="mb-4 flex items-start gap-4">
               <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-warning/10">
@@ -223,14 +341,14 @@ export const PluginMarketplace: React.FC = () => {
               </div>
               <div className="flex-1">
                 <h3 className="mb-2 text-lg font-semibold text-content-primary">
-                  {t('plugin.confirmDisableAuto.title')}
+                  {t('pluginMarket.confirmDisableAuto.title')}
                 </h3>
                 <div className="space-y-2 text-sm text-content-secondary">
                   <p>
-                    {t('plugin.confirmDisableAuto.description')}
+                    {t('pluginMarket.confirmDisableAuto.description')}
                   </p>
                   <p className="font-medium text-warning">
-                    ⚠️ {t('plugin.confirmDisableAuto.warning')}
+                    ⚠️ {t('pluginMarket.confirmDisableAuto.warning')}
                   </p>
                 </div>
               </div>
@@ -246,7 +364,7 @@ export const PluginMarketplace: React.FC = () => {
                 onClick={handleConfirmDisableAutoInstall}
                 variant="destructive"
               >
-                {t('plugin.confirmDisableAuto.confirm')}
+                {t('pluginMarket.confirmDisableAuto.confirm')}
               </Button>
             </div>
           </div>

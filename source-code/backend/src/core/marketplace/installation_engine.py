@@ -10,6 +10,7 @@
 
 import os
 import subprocess
+import threading
 import uuid
 from pathlib import Path
 from typing import Dict, Callable, Optional, List, Tuple
@@ -18,6 +19,7 @@ from datetime import datetime
 from .models import InstallTask, InstallStage, InstallStatus
 from .logger import MarketplaceLogger
 from .constants import ERROR_GIT_CLONE_FAILED
+from ..plugin.plugin_task_pool import CANCELLED_MESSAGE, PluginOperation
 from .logger import marketplace_logger as logger
 from ...utils.git_config import GIT_EXECUTABLE
 from ...utils.python_command import PythonCommandBuilder
@@ -36,11 +38,27 @@ class InstallationEngine:
     - 安装任务取消和回滚
     """
     
-    def __init__(self):
-        """初始化安装引擎"""
-        self.active_tasks: Dict[str, InstallTask] = {}
+    def __init__(self, task_pool=None):
+        """初始化安装引擎
+
+        Args:
+            task_pool: 可选共享 PluginTaskPool（由 MarketplaceController 注入，
+                与 PluginController 的更新/卸载/启停任务共用同一调度与锁）；
+                不传则创建引擎私有任务池，便于单元测试隔离。
+        """
         self.active_processes: Dict[str, subprocess.Popen] = {}  # 保存正在运行的进程
         self.logger = MarketplaceLogger()
+        self._tasks_lock = threading.RLock()
+        from .install_task_pool import InstallTaskPool
+
+        self._task_pool = InstallTaskPool(self, pool=task_pool)
+        # 与 DependencyManager 共用进程级 pip 安装锁
+        self.pip_lock = self._task_pool.pool.pip_lock
+        self.active_tasks: Dict[str, InstallTask] = self._task_pool.pool.tasks
+
+    def get_task_pool(self):
+        """获取安装任务池适配器。"""
+        return self._task_pool
     
     @staticmethod
     def _validate_proxy_url(proxy_url: str) -> bool:
@@ -674,110 +692,45 @@ class InstallationEngine:
         }
     
     def get_progress(self, task_id: str) -> Optional[Dict]:
-        """
-        获取安装进度
-        
-        Args:
-            task_id: 任务 ID
-            
-        Returns:
-            任务状态字典，如果任务不存在则返回 None
-        """
-        task = self.active_tasks.get(task_id)
-        if task:
-            return task.to_dict()
-        return None
-    
-    def clear_completed_tasks(self) -> None:
-        """
-        清除已完成的任务
-        
-        从活动任务列表中移除已完成（成功或失败）的任务
-        """
-        completed_task_ids = [
-            task_id for task_id, task in self.active_tasks.items()
-            if task.status in (InstallStatus.SUCCESS, InstallStatus.FAILED)
-        ]
-        
-        for task_id in completed_task_ids:
-            del self.active_tasks[task_id]
-        
-        if completed_task_ids:
-            self.logger.info(f"清除了 {len(completed_task_ids)} 个已完成的任务")
-    
-    def has_active_installation(self) -> bool:
-        """
-        检查是否有正在进行的安装任务
-        
-        Returns:
-            是否有活动的安装任务
-        """
-        return any(
-            task.status == InstallStatus.RUNNING
-            for task in self.active_tasks.values()
-        )
-    
-    def get_active_task_id(self) -> Optional[str]:
-        """
-        获取当前活动的任务 ID
-        
-        Returns:
-            活动任务的 ID，如果没有则返回 None
-        """
-        for task_id, task in self.active_tasks.items():
-            if task.status == InstallStatus.RUNNING:
-                return task_id
-        return None
-    
-    def cancel_installation(self, task_id: str) -> Dict:
-        """
-        取消正在进行的安装任务
-        
-        执行以下操作：
-        1. 终止正在运行的 subprocess 进程
-        2. 删除已克隆的插件目录
-        3. 更新任务状态为 CANCELLED
-        
-        Args:
-            task_id: 任务 ID
-            
-        Returns:
-            结果字典：
-            {
-                'success': bool,
-                'message': str,
-                'error': str (如果失败)
-            }
-        """
+        """获取任务进度（统一任务池）。"""
         try:
-            logger.info(f"[InstallationEngine] ========== 开始取消安装任务 ==========")
-            logger.info(f"[InstallationEngine] 任务 ID: {task_id}")
-            
-            # 检查任务是否存在
+            return self.get_task_pool().pool.get_progress(task_id)
+        except Exception:
             task = self.active_tasks.get(task_id)
-            if not task:
-                error_msg = f"任务不存在: {task_id}"
-                logger.warning(f"[InstallationEngine] {error_msg}")
-                logger.info(f"[InstallationEngine] 当前活动任务: {list(self.active_tasks.keys())}")
-                return {
-                    'success': False,
-                    'error': error_msg
-                }
-            
-            logger.info(f"[InstallationEngine] 任务状态: {task.status.value}")
-            logger.info(f"[InstallationEngine] 任务阶段: {task.stage.value}")
-            logger.info(f"[InstallationEngine] 插件名称: {task.plugin_name}")
-            logger.info(f"[InstallationEngine] GitHub URL: {task.github_url}")
-            
-            # 检查任务是否正在运行
-            if task.status != InstallStatus.RUNNING:
-                error_msg = f"任务未在运行中: {task_id}，当前状态: {task.status.value}"
-                logger.warning(f"[InstallationEngine] {error_msg}")
-                return {
-                    'success': False,
-                    'error': error_msg
-                }
-            
+            return task.to_dict() if task else None
+
+    def clear_completed_tasks(self) -> None:
+        """清除已完成的任务。"""
+        cleared = self.get_task_pool().pool.clear_completed()
+        if cleared:
+            self.logger.info(f"清除了 {cleared} 个已完成的任务")
+
+    def get_tasks(self) -> Dict:
+        """获取全部插件任务（安装/更新/卸载/启停等）与队列概况。"""
+        return self.get_task_pool().pool.list_tasks()
+
+    def has_active_installation(self) -> bool:
+        """检查是否有正在进行的安装任务（含排队中）。"""
+        return self.get_task_pool().pool.has_active(PluginOperation.INSTALL)
+
+    def get_active_task_id(self) -> Optional[str]:
+        """获取当前活动的安装任务 ID。"""
+        return self.get_task_pool().pool.get_active_task_id(PluginOperation.INSTALL)
+
+    def cancel_installation(self, task_id: str) -> Dict:
+        """取消任务：排队中直接移出队列，运行中由任务池调用取消钩子终止进程并清理目录。"""
+        try:
+            return self.get_task_pool().pool.cancel_task(task_id)
+        except Exception as e:
+            error_msg = f"取消安装任务失败: {str(e)}"
+            logger.error(f"[InstallationEngine] {error_msg}")
+            logger.exception("详细错误信息")
+            return {'success': False, 'error': error_msg}
+
+    def _cancel_running_install(self, task: InstallTask) -> Dict:
+        """运行中的安装任务取消钩子：终止进程 -> 删除插件目录 -> 标记取消。"""
+        task_id = task.task_id
+        try:
             # 1. 终止正在运行的进程
             logger.info(f"[InstallationEngine] 步骤 1: 终止正在运行的进程")
             logger.info(f"[InstallationEngine] 当前活动进程: {list(self.active_processes.keys())}")
@@ -899,7 +852,7 @@ class InstallationEngine:
             
             # 3. 更新任务状态为 CANCELLED
             logger.info(f"[InstallationEngine] 步骤 3: 更新任务状态")
-            task.mark_failed("安装已被用户取消")
+            task.mark_failed(CANCELLED_MESSAGE)
             task.stage = InstallStage.FAILED
             logger.info(f"[InstallationEngine] 任务状态已更新: {task.status.value}")
             
@@ -919,12 +872,8 @@ class InstallationEngine:
                 'success': True,
                 'message': success_msg
             }
-            
         except Exception as e:
             error_msg = f"取消安装任务失败: {str(e)}"
             logger.error(f"[InstallationEngine] {error_msg}")
             logger.exception("详细错误信息")
-            return {
-                'success': False,
-                'error': error_msg
-            }
+            return {'success': False, 'error': error_msg}

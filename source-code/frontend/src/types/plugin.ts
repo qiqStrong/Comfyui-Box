@@ -322,6 +322,29 @@ export interface PluginUpdateResponse extends ApiResponse {
 }
 
 /**
+ * 统一插件任务提交响应
+ */
+export interface PluginTaskSubmitResponse extends ApiResponse {
+  task_id?: string;
+  status?: string;
+  operation?: string;
+  existing_task_id?: string;
+}
+
+/**
+ * 统一插件任务列表/批量提交响应
+ */
+export interface PluginTaskListResponse extends ApiResponse {
+  tasks?: import('./plugin-marketplace').InstallTask[];
+  running?: number;
+  queued?: number;
+  max_workers?: number;
+  task_ids?: string[];
+  items?: Array<{ plugin_name: string; task_id?: string | null; error?: string }>;
+  total?: number;
+}
+
+/**
  * 依赖安装响应
  */
 export interface DependencyInstallResponse extends ApiResponse {

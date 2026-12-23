@@ -94,12 +94,44 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
     setError(null);
 
     try {
-      const response = await pluginAPI.switchBranch(
-        pluginName, 
-        branch.name,
-        branch.commit_hash,
-        branch.commit_date
-      );
+      const api = pluginAPI as any;
+      let response: any;
+      if (typeof api.submitSwitchPluginBranch === 'function') {
+        const submitted = await api.submitSwitchPluginBranch(
+          pluginName,
+          branch.name,
+          branch.commit_hash,
+          branch.commit_date
+        );
+        if (!submitted?.success) {
+          setSwitchResult({
+            success: false,
+            message: submitted?.error || submitted?.message || t('plugin.switchBranchFailed'),
+          });
+          return;
+        }
+        if (submitted.task_id) {
+          const task = await api.waitForPluginTask(submitted.task_id);
+          if (!task || task.status !== 'success') {
+            const taskResult = (task?.result && typeof task.result === 'object') ? task.result : {};
+            setSwitchResult({
+              success: false,
+              message: taskResult.error || taskResult.message || task?.error_message || t('plugin.switchBranchFailed'),
+            });
+            return;
+          }
+          response = { ...(task.result || {}), success: true };
+        } else {
+          response = { success: true };
+        }
+      } else {
+        response = await pluginAPI.switchBranch(
+          pluginName,
+          branch.name,
+          branch.commit_hash,
+          branch.commit_date
+        );
+      }
 
       if (response.success) {
         setSwitchResult({

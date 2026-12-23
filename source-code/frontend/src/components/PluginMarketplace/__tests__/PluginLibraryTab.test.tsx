@@ -119,7 +119,7 @@ describe('PluginLibraryTab', () => {
   const defaultProps = {
     autoInstallDeps: true,
     onInstallStart: vi.fn(),
-    installingPluginName: null,
+    installingPluginNames: [] as string[],
   }
 
   beforeEach(() => {
@@ -625,20 +625,22 @@ describe('PluginLibraryTab', () => {
       })
     })
 
-    it('应该在有插件正在安装时禁用安装按钮', async () => {
-      render(<PluginLibraryTab {...defaultProps} installingPluginName="Some Plugin" />)
+    it('有插件正在安装时仍允许从 GitHub 地址提交其他插件', async () => {
+      render(<PluginLibraryTab {...defaultProps} installingPluginNames={['Some Plugin']} />)
 
       // 等待加载完成
       await waitFor(() => {
         expect(screen.getByText('暂无插件数据')).toBeInTheDocument()
       })
 
-      // GitHub 安装按钮应该被禁用
+      const githubInput = screen.getByPlaceholderText(/github/i)
+      await user.type(githubInput, 'https://github.com/owner/AnotherPlugin')
+
       const buttons = screen.getAllByTestId('button')
       const installButton = buttons.find(btn => 
         btn.textContent === '安装' && btn.getAttribute('data-variant') === 'secondary'
       )
-      expect(installButton).toBeDisabled()
+      expect(installButton).not.toBeDisabled()
     })
   })
 
@@ -677,7 +679,7 @@ describe('PluginLibraryTab', () => {
         plugins: mockPlugins,
       })
 
-      render(<PluginLibraryTab {...defaultProps} installingPluginName="Plugin 1" />)
+      render(<PluginLibraryTab {...defaultProps} installingPluginNames={['Plugin 1']} />)
 
       // 等待插件加载完成
       await waitFor(() => {

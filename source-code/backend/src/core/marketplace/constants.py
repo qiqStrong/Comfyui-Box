@@ -218,6 +218,7 @@ ERROR_DISK_SPACE_INSUFFICIENT = "磁盘空间不足，无法安装插件"
 ERROR_INVALID_GITHUB_URL = "无效的 GitHub 地址"
 ERROR_PATH_TRAVERSAL = "检测到路径遍历攻击"
 ERROR_COMMAND_INJECTION = "检测到命令注入攻击"
+ERROR_INSTALL_CANCELLED = "安装已被用户取消"
 
 
 # ============================================================================

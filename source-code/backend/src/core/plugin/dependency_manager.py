@@ -37,7 +37,8 @@ def sanitize_filename(name: str) -> str:
     return name
 
 
-_install_lock = threading.Lock()
+from .plugin_locks import PIP_INSTALL_LOCK
+_install_lock = PIP_INSTALL_LOCK
 
 
 class DependencyManager:

@@ -273,6 +273,36 @@ export const PluginRow: React.FC<PluginRowProps> = ({ plugin, onRefresh, onUpdat
     setShowUninstallDialog(false);
 
     try {
+      const api = pluginAPI as any;
+      if (typeof api.submitUninstallPlugin === 'function') {
+        const submitted = await api.submitUninstallPlugin(plugin.name);
+        if (!submitted?.success) {
+          showError(submitted?.error || submitted?.message || t('plugin.row.uninstallFailed'));
+          return;
+        }
+        let result: any = { success: true, message: submitted.message };
+        if (submitted.task_id) {
+          const task = await api.waitForPluginTask(submitted.task_id);
+          if (!task) {
+            showError(t('plugin.row.uninstallFailed'));
+            return;
+          }
+          if (task.status !== 'success') {
+            const taskResult = (task.result && typeof task.result === 'object') ? task.result : {};
+            showError(taskResult.error || taskResult.message || task.error_message || t('plugin.row.uninstallFailed'));
+            return;
+          }
+          result = { ...(task.result || {}), success: true };
+        }
+        if (result.success) {
+          success(t('plugin.row.uninstallSuccess', { name: actualPluginName }));
+          onRemove(plugin.name);
+        } else {
+          showError(result.error || t('plugin.row.uninstallFailed'));
+        }
+        return;
+      }
+
       const result = await pluginAPI.uninstallPlugin(plugin.name);
       if (result.success) {
         success(t('plugin.row.uninstallSuccess', { name: actualPluginName }));
@@ -321,7 +351,28 @@ export const PluginRow: React.FC<PluginRowProps> = ({ plugin, onRefresh, onUpdat
     setToggling(true);
     
     try {
-      const result = await pluginAPI.togglePluginEnabled(actualPluginName, checked);
+      const api = pluginAPI as any;
+      let result: any;
+      if (typeof api.submitTogglePluginEnabled === 'function') {
+        const submitted = await api.submitTogglePluginEnabled(actualPluginName, checked);
+        if (!submitted?.success) {
+          showError(submitted?.error || submitted?.message || t('plugin.row.toggleFailed'));
+          return;
+        }
+        if (submitted.task_id) {
+          const task = await api.waitForPluginTask(submitted.task_id);
+          if (!task || task.status !== 'success') {
+            const taskResult = (task?.result && typeof task.result === 'object') ? task.result : {};
+            showError(taskResult.error || taskResult.message || task?.error_message || t('plugin.row.toggleFailed'));
+            return;
+          }
+          result = { ...(task.result || {}), success: true };
+        } else {
+          result = { success: true };
+        }
+      } else {
+        result = await pluginAPI.togglePluginEnabled(actualPluginName, checked);
+      }
       
       if (result.success) {
         success(checked ? t('plugin.row.enabledSuccess', { name: actualPluginName }) : t('plugin.row.disabledSuccess', { name: actualPluginName }));

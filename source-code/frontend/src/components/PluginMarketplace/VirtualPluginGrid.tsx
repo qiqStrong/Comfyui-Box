@@ -22,7 +22,7 @@ interface VirtualPluginGridProps {
   plugins: Plugin[]
   autoInstallDeps: boolean
   onInstall: (plugin: Plugin) => void
-  installingPluginName: string | null
+  installingPluginNames: string[]
   height: number
   width: number
   onShowMore?: (plugin: Plugin) => void
@@ -41,7 +41,7 @@ interface CellData {
   columnCount: number
   autoInstallDeps: boolean
   onInstall: (plugin: Plugin) => void
-  installingPluginName: string | null
+  installingPluginNames: string[]
   onShowMore?: (plugin: Plugin) => void
 }
 
@@ -49,7 +49,7 @@ export const VirtualPluginGrid: React.FC<VirtualPluginGridProps> = ({
   plugins,
   autoInstallDeps,
   onInstall,
-  installingPluginName,
+  installingPluginNames,
   height,
   width,
   onShowMore
@@ -71,9 +71,9 @@ export const VirtualPluginGrid: React.FC<VirtualPluginGridProps> = ({
     columnCount,
     autoInstallDeps,
     onInstall,
-    installingPluginName,
+    installingPluginNames,
     onShowMore
-  }), [plugins, columnCount, autoInstallDeps, onInstall, installingPluginName, onShowMore])
+  }), [plugins, columnCount, autoInstallDeps, onInstall, installingPluginNames, onShowMore])
 
   const CellComponent = useCallback(({ columnIndex, rowIndex, style }: CellComponentProps<CellData>) => {
     const index = rowIndex * cellData.columnCount + columnIndex
@@ -107,7 +107,7 @@ export const VirtualPluginGrid: React.FC<VirtualPluginGridProps> = ({
             plugin={plugin}
             autoInstallDeps={cellData.autoInstallDeps}
             onInstall={cellData.onInstall}
-            isInstalling={cellData.installingPluginName === plugin.name}
+            isInstalling={cellData.installingPluginNames.includes(plugin.name)}
             onShowMore={cellData.onShowMore}
           />
         </div>

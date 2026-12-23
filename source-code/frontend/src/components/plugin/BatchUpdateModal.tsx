@@ -185,8 +185,105 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
         source: maxWorkers !== undefined ? 'props' : 'settings'
       });
 
-      // 调用批量更新 API
-      const response = await pluginAPI.updateAllPlugins(undefined, concurrency);
+      // 调用批量更新 API：优先提交到统一任务池并轮询进度，旧 mock 环境回退同步接口
+      let response: any;
+      const api = pluginAPI as any;
+      if (typeof api.submitUpdateAllPlugins === 'function') {
+        const submitted = await api.submitUpdateAllPlugins(undefined, concurrency);
+        if (!submitted?.success) {
+          response = { success: false, error: submitted?.error || submitted?.message };
+        } else {
+          const items: Array<{ plugin_name: string; task_id?: string | null; error?: string }> = submitted.items || [];
+          const finalByPlugin = new Map<string, UpdateResult>();
+
+          if (items.length === 0) {
+            response = {
+              success: true,
+              results: [],
+              summary: { total: 0, success: 0, failed: 0, dependencies_installed: 0 },
+            };
+          } else {
+            const deadline = Date.now() + 30 * 60 * 1000;
+            while (Date.now() < deadline) {
+              const list = await pluginAPI.getPluginTasks();
+              const tasks = list.tasks || [];
+              let allDone = true;
+              for (const item of items) {
+                if (finalByPlugin.has(item.plugin_name)) continue;
+                if (!item.task_id) {
+                  finalByPlugin.set(item.plugin_name, {
+                    plugin_name: item.plugin_name,
+                    success: false,
+                    message: item.error || '提交更新任务失败',
+                    dependency_changed: false,
+                    new_dependencies: [],
+                    dependencies_installed: 0,
+                    plugin: null as any,
+                  } as any);
+                  continue;
+                }
+                const task = tasks.find(t => t.task_id === item.task_id);
+                if (!task) {
+                  allDone = false;
+                  continue;
+                }
+                if (task.status === 'pending' || task.status === 'running') {
+                  allDone = false;
+                  updatePluginProgress(item.plugin_name, {
+                    status: 'updating',
+                    progress: task.progress || 0,
+                    message: t('plugin.batchUpdate.updatingPlugin'),
+                  });
+                  continue;
+                }
+                const taskResult = (task.result && typeof task.result === 'object') ? task.result : {};
+                const succeeded = task.status === 'success' && taskResult.success !== false;
+                finalByPlugin.set(item.plugin_name, {
+                  plugin_name: item.plugin_name,
+                  success: succeeded,
+                  message: succeeded
+                    ? (taskResult.message || t('plugin.updateSuccess'))
+                    : (taskResult.message || taskResult.error || task.error_message || t('plugin.updateFailed')),
+                  dependency_changed: Boolean(taskResult.dependency_changed),
+                  new_dependencies: taskResult.new_dependencies || [],
+                  dependencies_installed: 0,
+                  plugin: taskResult.plugin || null,
+                } as any as UpdateResult);
+              }
+              if (allDone && finalByPlugin.size >= items.length) break;
+              await new Promise(resolve => setTimeout(resolve, 500));
+            }
+
+            const results: UpdateResult[] = items.map(item => {
+              if (finalByPlugin.has(item.plugin_name)) {
+                return finalByPlugin.get(item.plugin_name)!;
+              }
+              return {
+                plugin_name: item.plugin_name,
+                success: false,
+                message: t('plugin.batchUpdate.failed'),
+                dependency_changed: false,
+                new_dependencies: [],
+                dependencies_installed: 0,
+                plugin: null as any,
+              } as any as UpdateResult;
+            });
+            const successCount = results.filter(r => r.success).length;
+            response = {
+              success: true,
+              results,
+              summary: {
+                total: results.length,
+                success: successCount,
+                failed: results.length - successCount,
+                dependencies_installed: 0,
+              },
+            };
+          }
+        }
+      } else {
+        response = await pluginAPI.updateAllPlugins(undefined, concurrency);
+      }
 
       // 日志：记录 API 响应
       console.log('[BatchUpdateModal] API 响应', {

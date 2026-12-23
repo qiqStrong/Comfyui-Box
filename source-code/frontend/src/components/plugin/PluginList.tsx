@@ -12,7 +12,7 @@
  * 验证需求: 1.1, 1.5, 5.5, 15.1, 15.4（列表展示、刷新和性能）
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { usePlugins } from '@/hooks/usePlugins';
@@ -22,6 +22,8 @@ import { PluginRow } from './PluginRow';
 import { PluginSearchBar } from './PluginSearchBar';
 import { Button } from '@/components/ui/Button';
 import { BatchUpdateModal } from './BatchUpdateModal';
+import { InstallQueuePanel } from '../PluginMarketplace/InstallQueuePanel';
+import { usePluginTaskQueue } from '@/hooks/usePluginTaskQueue';
 import { Loading } from '@/components/ui/Loading';
 import { Switch } from '@/components/ui/Switch';
 import type { PluginInfo, PluginCategory } from '@/types/plugin';
@@ -113,6 +115,38 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
   const [pluginNotes, setPluginNotes] = useState<Record<string, string>>({});
   const [categories, setCategories] = useState<PluginCategory[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [taskQueueOpen, setTaskQueueOpen] = useState(false);
+  const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
+  const prevActiveTaskCountRef = useRef(0);
+
+  const handlePluginTaskFinished = useCallback((task: { operation?: string }) => {
+    const operation = task.operation || 'install';
+    if (['install', 'update', 'uninstall', 'toggle', 'switch_branch', 'switch_version'].includes(operation)) {
+      void refreshPlugins();
+    }
+  }, [refreshPlugins]);
+
+  const taskQueue = usePluginTaskQueue({ onTaskFinished: handlePluginTaskFinished });
+  const activeTaskCount = taskQueue.running + taskQueue.queued;
+
+  useEffect(() => {
+    if (activeTaskCount > 0 && prevActiveTaskCountRef.current === 0) {
+      setTaskQueueOpen(true);
+    }
+    prevActiveTaskCountRef.current = activeTaskCount;
+  }, [activeTaskCount]);
+
+  const handleCancelPluginTask = useCallback(async (taskId: string) => {
+    setCancellingTaskId(taskId);
+    try {
+      const result = await taskQueue.cancelTask(taskId);
+      if (result && result.success === false) {
+        toast.error(result.error_message || result.message || t('common.operationFailed'));
+      }
+    } finally {
+      setCancellingTaskId(null);
+    }
+  }, [taskQueue, t]);
   
   const handleSort = (column: SortColumn) => {
     if (sortColumn === column) {
@@ -223,9 +257,24 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
       }
       
       const actualNames = targetPlugins.map(p => p.name.replace(/\.disabled$/, ''));
-      
-      for (const name of actualNames) {
-        await pluginAPI.togglePluginEnabled(name, enabled);
+      const api = pluginAPI as any;
+      if (typeof api.submitTogglePluginEnabled === 'function') {
+        const submissions = await Promise.all(
+          actualNames.map(name => api.submitTogglePluginEnabled(name, enabled))
+        );
+        const failed = submissions.find((item: any) => !item?.success);
+        if (failed) {
+          toast.error(failed.error || failed.message || t('common.operationFailed'));
+          return;
+        }
+        const taskIds = submissions.map((item: any) => item?.task_id).filter(Boolean);
+        if (taskIds.length > 0) {
+          await Promise.all(taskIds.map((id: string) => api.waitForPluginTask(id)));
+        }
+      } else {
+        for (const name of actualNames) {
+          await pluginAPI.togglePluginEnabled(name, enabled);
+        }
       }
       
       toast.success(enabled 
@@ -468,6 +517,18 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
           </div>
         </div>
       )}
+
+      <InstallQueuePanel
+        tasks={taskQueue.tasks}
+        running={taskQueue.running}
+        queued={taskQueue.queued}
+        maxWorkers={taskQueue.maxWorkers}
+        isOpen={taskQueueOpen}
+        onToggle={() => setTaskQueueOpen(prev => !prev)}
+        onCancelTask={handleCancelPluginTask}
+        cancellingTaskId={cancellingTaskId}
+        onOpenLog={(task) => { if (task.log_path) void pluginAPI.openLogFile(task.log_path); }}
+      />
 
       {/* 批量更新模态窗口 */}
       {showBatchUpdate && (

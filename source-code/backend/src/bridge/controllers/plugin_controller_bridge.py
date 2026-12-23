@@ -326,6 +326,185 @@ class PluginControllerBridge:
             pip_options=pip_options
         )
     
+    # ==================== 统一异步任务接口 ====================
+
+    def get_plugin_tasks(self) -> Dict:
+        """获取统一插件任务池快照（安装/更新/切换/卸载/启停/依赖安装）"""
+        try:
+            return self.controller.get_plugin_tasks()
+        except Exception as e:
+            logger.error(f"[Bridge] 获取插件任务队列失败: {e}")
+            return {
+                'success': False,
+                'tasks': [],
+                'running': 0,
+                'queued': 0,
+                'max_workers': 0,
+                'error': str(e),
+            }
+
+    def cancel_plugin_task(self, task_id: str) -> Dict:
+        """取消统一任务池中的插件任务"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("取消插件任务")
+        if error:
+            return {'success': False, 'error': error}
+        try:
+            return self.controller.cancel_plugin_task(task_id)
+        except Exception as e:
+            logger.error(f"[Bridge] 取消插件任务失败: {e}")
+            return {'success': False, 'error': str(e)}
+
+    def _make_progress_dispatcher(self, event_name: str, plugin_name: str):
+        """构造向页面派发 CustomEvent 的进度回调（异步任务在后台线程中持续触发）"""
+        def progress_callback(progress_data: Dict):
+            if not self._window:
+                return
+            try:
+                import json
+                event_data = {**progress_data, 'plugin_name': plugin_name}
+                js_code = (
+                    f"window.dispatchEvent(new CustomEvent('{event_name}', "
+                    f"{{detail: {json.dumps(event_data, ensure_ascii=False)}}}));"
+                )
+                self._window.evaluate_js(js_code)
+            except Exception as e:
+                logger.warning(f"[Bridge] 发送进度事件失败: {e}")
+        return progress_callback
+
+    def submit_update_plugin(self, plugin_name: str, force: bool = False) -> Dict:
+        """异步提交单个插件更新任务，立即返回 task_id"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("更新插件")
+        if error:
+            return {'success': False, 'error': error}
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+        return self.controller.submit_update_plugin(
+            plugin_name,
+            force=force,
+            progress_callback=self._make_progress_dispatcher('plugin-update-progress', plugin_name),
+        )
+
+    def submit_update_all_plugins(self, python_path: Optional[str] = None, max_workers: Optional[int] = None) -> Dict:
+        """异步提交批量更新任务，立即返回 task_ids"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("批量更新插件")
+        if error:
+            return {'success': False, 'error': error}
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+
+        if python_path is None:
+            env = self._get_current_environment()
+            if not env:
+                return {'success': False, 'error': '无法获取当前环境配置'}
+            python_path = env.get("pythonPath")
+            if not python_path:
+                return {'success': False, 'error': '当前环境未配置 Python 路径'}
+
+        if max_workers is None:
+            max_workers = 10
+            settings_result = self.settings_manager.get_settings()
+            if settings_result.get("success"):
+                general = settings_result.get("settings", {}).get("general", {})
+                max_workers = general.get("git_concurrent_workers", 10)
+
+        return self.controller.submit_update_all_plugins(
+            python_path=Path(python_path),
+            max_workers=max_workers,
+        )
+
+    def submit_switch_plugin_branch(
+        self,
+        plugin_name: str,
+        branch: str,
+        commit_hash: str = None,
+        commit_date: str = None,
+    ) -> Dict:
+        """异步提交切换分支任务"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("切换插件分支")
+        if error:
+            return {'success': False, 'error': error}
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+        return self.controller.submit_switch_branch(plugin_name, branch, commit_hash, commit_date)
+
+    def submit_switch_plugin_version(
+        self,
+        plugin_name: str,
+        commit_hash: str,
+        commit_date: str = None,
+        behind_commits: int = None,
+        force: bool = False,
+    ) -> Dict:
+        """异步提交切换版本任务"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("切换插件版本")
+        if error:
+            return {'success': False, 'error': error}
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+        return self.controller.submit_switch_plugin_version(
+            plugin_name,
+            commit_hash,
+            commit_date=commit_date,
+            behind_commits=behind_commits,
+            force=force,
+            progress_callback=self._make_progress_dispatcher('plugin-switch-progress', plugin_name),
+        )
+
+    def submit_uninstall_plugin(self, plugin_name: str) -> Dict:
+        """异步提交卸载任务"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("卸载插件")
+        if error:
+            return {'success': False, 'error': error}
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+        return self.controller.submit_uninstall_plugin(plugin_name)
+
+    def submit_toggle_plugin_enabled(self, plugin_name: str, enabled: bool) -> Dict:
+        """异步提交启用/禁用任务"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("切换插件启停状态")
+        if error:
+            return {'success': False, 'error': error}
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+        return self.controller.submit_toggle_plugin_enabled(plugin_name, enabled)
+
+    def submit_install_dependency(self, plugin_name: str, package: str, version: str = "", pip_options: list = None) -> Dict:
+        """异步提交依赖安装任务"""
+        from backend.src.utils.test_isolation import guard_write
+
+        error = guard_write("安装插件依赖")
+        if error:
+            return {'success': False, 'error': error}
+        if not self._ensure_environment_set():
+            return {'success': False, 'error': '未设置环境'}
+        env = self._get_current_environment()
+        if not env:
+            return {'success': False, 'error': '无法获取当前环境配置'}
+        python_path = env.get("pythonPath")
+        if not python_path:
+            return {'success': False, 'error': '当前环境未配置 Python 路径'}
+        return self.controller.submit_install_dependency(
+            plugin_name=plugin_name,
+            package=package,
+            version=version,
+            python_path=Path(python_path),
+            pip_options=pip_options,
+        )
+
     def update_plugin(self, plugin_name: str, force: bool = False) -> Dict:
         """
         更新插件

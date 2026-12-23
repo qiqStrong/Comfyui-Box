@@ -748,6 +748,126 @@ describe('InstallProgressModal', () => {
     })
   })
 
+  describe('队列化与后台运行', () => {
+    const mockRunningProgress = () => {
+      vi.mocked(pluginMarketplaceService.checkDependencies).mockResolvedValue({
+        success: true,
+        has_conflicts: false,
+        conflicts: []
+      })
+      vi.mocked(pluginMarketplaceService.installPlugin).mockResolvedValue({
+        success: true,
+        task_id: mockTaskId
+      })
+      vi.mocked(pluginMarketplaceService.getInstallProgress).mockResolvedValue({
+        success: true,
+        task: {
+          task_id: mockTaskId,
+          plugin_name: mockPluginName,
+          github_url: mockGithubUrl,
+          stage: InstallStage.CLONING,
+          progress: 20,
+          current_package: '',
+          status: InstallStatus.RUNNING,
+          error_message: '',
+          log_path: '',
+          started_at: new Date().toISOString(),
+          finished_at: null
+        }
+      })
+    }
+
+    it('安装过程中点击后台运行应该回调 onMinimize 而不中断任务', async () => {
+      mockRunningProgress()
+      const mockOnMinimize = vi.fn()
+      const mockOnTaskSubmitted = vi.fn()
+
+      render(
+        <InstallProgressModal
+          isOpen={true}
+          pluginName={mockPluginName}
+          githubUrl={mockGithubUrl}
+          autoInstallDeps={true}
+          onClose={mockOnClose}
+          onMinimize={mockOnMinimize}
+          onTaskSubmitted={mockOnTaskSubmitted}
+        />
+      )
+
+      await waitFor(() => {
+        expect(pluginMarketplaceService.installPlugin).toHaveBeenCalled()
+      })
+      expect(mockOnTaskSubmitted).toHaveBeenCalledWith(mockTaskId, mockPluginName)
+
+      const minimizeButton = await screen.findByRole('button', { name: '后台运行' })
+      await userEvent.click(minimizeButton)
+
+      expect(mockOnMinimize).toHaveBeenCalledTimes(1)
+      expect(mockOnClose).not.toHaveBeenCalled()
+    })
+
+    it('任务处于排队中时应该显示排队提示', async () => {
+      vi.mocked(pluginMarketplaceService.checkDependencies).mockResolvedValue({
+        success: true,
+        has_conflicts: false,
+        conflicts: []
+      })
+      vi.mocked(pluginMarketplaceService.installPlugin).mockResolvedValue({
+        success: true,
+        task_id: mockTaskId
+      })
+      vi.mocked(pluginMarketplaceService.getInstallProgress).mockResolvedValue({
+        success: true,
+        task: {
+          task_id: mockTaskId,
+          plugin_name: mockPluginName,
+          github_url: mockGithubUrl,
+          stage: InstallStage.CLONING,
+          progress: 0,
+          current_package: '',
+          status: InstallStatus.PENDING,
+          error_message: '',
+          log_path: '',
+          started_at: new Date().toISOString(),
+          finished_at: null
+        }
+      })
+
+      render(
+        <InstallProgressModal
+          isOpen={true}
+          pluginName={mockPluginName}
+          githubUrl={mockGithubUrl}
+          autoInstallDeps={true}
+          onClose={mockOnClose}
+        />
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText(/排队中/)).toBeInTheDocument()
+      })
+    })
+
+    it('点击取消安装按钮应该显示确认取消对话框', async () => {
+      mockRunningProgress()
+
+      render(
+        <InstallProgressModal
+          isOpen={true}
+          pluginName={mockPluginName}
+          githubUrl={mockGithubUrl}
+          autoInstallDeps={true}
+          onClose={mockOnClose}
+        />
+      )
+
+      const cancelButton = await screen.findByRole('button', { name: '取消安装' })
+      await userEvent.click(cancelButton)
+
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+    })
+  })
+
   describe('按钮交互', () => {
     it('安装过程中不应该允许关闭弹窗', async () => {
       vi.mocked(pluginMarketplaceService.checkDependencies).mockResolvedValue({

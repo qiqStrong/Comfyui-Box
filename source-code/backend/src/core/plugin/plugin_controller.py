@@ -20,6 +20,12 @@ from .git_permission_fixer import GitPermissionFixer
 from .git_utils import GitUtils
 from .plugin_classifier import PluginClassifier
 from .plugin_readme import find_readme_info, read_plugin_readme
+from .plugin_task_pool import (
+    PluginTaskPool,
+    get_shared_plugin_task_pool,
+    make_task_progress_callback,
+)
+from .task_models import InstallStage, PluginOperation
 
 # 导入日志工具
 from ...utils.logger import app_logger as logger
@@ -33,7 +39,8 @@ class PluginController:
         cache_dir: Path,
         git_path: str = None,
         python_path: Optional[Path] = None,
-        max_workers: int = 10
+        max_workers: int = 10,
+        task_pool: Optional[PluginTaskPool] = None,
     ):
         """
         初始化插件控制器
@@ -42,7 +49,8 @@ class PluginController:
             cache_dir: 缓存目录
             git_path: Git 可执行文件路径（可选，默认使用项目内置 MinGit）
             python_path: Python 可执行文件路径
-            max_workers: 最大并发数
+            max_workers: 最大并发数（批量更新探测等只读并发）
+            task_pool: 可选统一插件任务池；默认使用应用级共享任务池
         """
         # 如果未提供 git_path，使用项目内置的 MinGit
         if git_path is None:
@@ -95,6 +103,9 @@ class PluginController:
         self._plugin_op_locks_guard = threading.Lock()
         self._batch_update_lock = threading.Lock()
 
+        # 统一插件任务池：安装/更新/切换/卸载/启停/依赖安装共用，按插件串行
+        self.task_pool: PluginTaskPool = task_pool or get_shared_plugin_task_pool()
+
     def _try_lock_plugin_operation(self, plugin_name: str) -> Optional[threading.Lock]:
         """尝试获取插件操作锁（非阻塞），拿不到说明已有相同操作在执行"""
         key = (plugin_name or '').strip().lower()
@@ -106,6 +117,35 @@ class PluginController:
         if lock.acquire(blocking=False):
             return lock
         return None
+
+    # ==================== 统一任务池公共接口 ====================
+
+    @staticmethod
+    def _plugin_key(plugin_name: str) -> str:
+        """插件操作队列 key：忽略大小写与 .disabled 后缀，确保启停/卸载/更新命中同一队列。"""
+        key = (plugin_name or '').strip().lower()
+        if key.endswith('.disabled'):
+            key = key[: -len('.disabled')]
+        return key
+
+    def get_plugin_tasks(self) -> Dict:
+        """获取统一插件任务池快照（安装/更新/切换/卸载/启停/依赖安装）。"""
+        try:
+            return {'success': True, **self.task_pool.list_tasks()}
+        except Exception as e:
+            logger.error(f"[PluginController] 获取插件任务队列失败: {e}")
+            return {
+                'success': False,
+                'tasks': [],
+                'running': 0,
+                'queued': 0,
+                'max_workers': 0,
+                'error': str(e),
+            }
+
+    def cancel_plugin_task(self, task_id: str) -> Dict:
+        """取消统一任务池中的任务（排队中可直接取消，运行中仅安装任务支持取消）。"""
+        return self.task_pool.cancel_task(task_id)
     
     def set_environment(self, env_id: str, custom_nodes_paths: List[Path], python_path: Optional[Path] = None):
         """
@@ -1270,6 +1310,73 @@ class PluginController:
         python_path: Optional[Path] = None,
         pip_options: Optional[List[str]] = None
     ) -> Dict:
+        """同步安装依赖（兼容旧接口）：提交到统一任务池并等待结果。"""
+        submitted = self._submit_install_dependency_task(
+            plugin_name, package, version, python_path, pip_options
+        )
+        if not submitted.get('success'):
+            return {
+                'success': False,
+                'error': submitted.get('error', '提交失败'),
+                'installed': False,
+                'installed_version': '',
+                'log_file': None,
+            }
+        return self.task_pool.wait_for_task_result(submitted['task_id'])
+
+    def submit_install_dependency(
+        self,
+        plugin_name: str,
+        package: str,
+        version: str = "",
+        python_path: Optional[Path] = None,
+        pip_options: Optional[List[str]] = None
+    ) -> Dict:
+        """异步提交依赖安装任务。"""
+        return self._submit_install_dependency_task(
+            plugin_name, package, version, python_path, pip_options
+        )
+
+    def _submit_install_dependency_task(
+        self,
+        plugin_name: str,
+        package: str,
+        version: str = "",
+        python_path: Optional[Path] = None,
+        pip_options: Optional[List[str]] = None,
+    ) -> Dict:
+        display_name = plugin_name or package
+
+        def worker(task, _pool):
+            task.update_progress(
+                InstallStage.INSTALLING_DEPENDENCY.value,
+                10.0,
+                f"正在安装依赖: {package}{version or ''}",
+            )
+            return self._install_dependency_unlocked(
+                plugin_name=display_name,
+                package=package,
+                version=version,
+                python_path=python_path,
+                pip_options=pip_options,
+            )
+
+        return self.task_pool.submit(
+            PluginOperation.INSTALL_DEPENDENCY,
+            display_name,
+            worker,
+            plugin_key=self._plugin_key(display_name),
+            initial_stage=InstallStage.INSTALLING_DEPENDENCY.value,
+        )
+
+    def _install_dependency_unlocked(
+        self,
+        plugin_name: str,
+        package: str,
+        version: str = "",
+        python_path: Optional[Path] = None,
+        pip_options: Optional[List[str]] = None
+    ) -> Dict:
         """
         安装依赖（增强版：支持指定 Python 路径和 pip 选项）
         
@@ -1333,29 +1440,68 @@ class PluginController:
             }
     
     def update_plugin(
-        self, 
-        plugin_name: str, 
+        self,
+        plugin_name: str,
         force: bool = False,
         backup: bool = True,
         progress_callback: Optional[callable] = None,
         auto_install_deps: bool = True
     ) -> Dict:
-        """更新单个插件（同一插件正在更新时直接拒绝，避免并发备份/回滚）"""
-        op_lock = self._try_lock_plugin_operation(plugin_name)
-        if op_lock is None:
-            message = '该插件正在更新中，请稍候再试'
-            logger.warning(f"[PluginController] 拒绝重复更新 {plugin_name}: 已有更新任务在执行")
-            return {'success': False, 'message': message, 'error': message}
-        try:
+        """同步更新单个插件（兼容旧接口）：提交到统一任务池并等待结果。"""
+        submitted = self._submit_update_task(
+            plugin_name,
+            force=force,
+            backup=backup,
+            progress_callback=progress_callback,
+            auto_install_deps=auto_install_deps,
+        )
+        if not submitted.get('success'):
+            return {'success': False, 'message': submitted.get('error', '提交失败'), 'error': submitted.get('error', '提交失败')}
+        return self.task_pool.wait_for_task_result(submitted['task_id'])
+
+    def submit_update_plugin(
+        self,
+        plugin_name: str,
+        force: bool = False,
+        backup: bool = True,
+        auto_install_deps: bool = True,
+        progress_callback: Optional[callable] = None,
+    ) -> Dict:
+        """异步提交单个插件更新任务，立即返回 task_id。"""
+        return self._submit_update_task(
+            plugin_name,
+            force=force,
+            backup=backup,
+            progress_callback=progress_callback,
+            auto_install_deps=auto_install_deps,
+        )
+
+    def _submit_update_task(
+        self,
+        plugin_name: str,
+        force: bool = False,
+        backup: bool = True,
+        progress_callback: Optional[callable] = None,
+        auto_install_deps: bool = True,
+    ) -> Dict:
+        def worker(task, _pool):
+            task_callback = make_task_progress_callback(task, progress_callback)
+            task.update_progress(InstallStage.UPDATING.value, 5.0, f'正在准备更新 {plugin_name}...')
             return self._update_plugin_unlocked(
                 plugin_name,
                 force=force,
                 backup=backup,
-                progress_callback=progress_callback,
-                auto_install_deps=auto_install_deps
+                progress_callback=task_callback,
+                auto_install_deps=auto_install_deps,
             )
-        finally:
-            op_lock.release()
+
+        return self.task_pool.submit(
+            PluginOperation.UPDATE,
+            plugin_name,
+            worker,
+            plugin_key=self._plugin_key(plugin_name),
+            initial_stage=InstallStage.UPDATING.value,
+        )
 
     def _update_plugin_unlocked(
         self,
@@ -1444,12 +1590,12 @@ class PluginController:
                             updated_plugin.behind_commits = 0
                     
                     # 更新缓存
-                    cached_plugins = self.cache.load_plugins_cache(self.current_env_id)
-                    for i, p in enumerate(cached_plugins):
-                        if p.name == plugin_name:
-                            cached_plugins[i] = updated_plugin
-                            break
-                    self.cache.save_plugins_cache(self.current_env_id, cached_plugins)
+                    self.cache.update_plugins_cache(
+                        self.current_env_id,
+                        lambda plugins: [
+                            updated_plugin if p.name == plugin_name else p for p in plugins
+                        ],
+                    )
                     
                 except Exception as e:
                     logger.warning(f"[PluginController] 扫描更新后的插件 {plugin_name} 失败: {e}")
@@ -1480,193 +1626,144 @@ class PluginController:
         max_workers: Optional[int] = None,
         backup: bool = True
     ) -> Dict:
-        """一键更新所有插件（同一时间只允许一个批量更新任务）"""
-        if not self._batch_update_lock.acquire(blocking=False):
-            message = '批量更新正在进行中，请勿重复操作'
-            logger.warning("[PluginController] 拒绝重复的批量更新请求")
-            return {'success': False, 'message': message, 'error': message}
-        try:
-            return self._update_all_plugins_unlocked(
-                python_path=python_path,
-                max_workers=max_workers,
-                backup=backup
-            )
-        finally:
-            self._batch_update_lock.release()
+        """同步批量更新所有插件（兼容旧接口）：逐个提交到统一任务池并等待全部结束。"""
+        submitted_payload = self.submit_update_all_plugins(
+            python_path=python_path,
+            max_workers=max_workers,
+            backup=backup,
+        )
+        if not submitted_payload.get('success'):
+            return submitted_payload
+        items = submitted_payload.get('items', [])
+        if not items:
+            return {
+                'success': True,
+                'message': submitted_payload.get('message', '没有需要更新的插件'),
+                'results': [],
+                'summary': {
+                    'total': 0,
+                    'success': 0,
+                    'failed': 0,
+                    'dependencies_installed': 0,
+                },
+            }
 
-    def _update_all_plugins_unlocked(
+        results = []
+        for item in items:
+            plugin_name = item['plugin_name']
+            task_id = item.get('task_id')
+            if not task_id:
+                results.append({
+                    'plugin_name': plugin_name,
+                    'success': False,
+                    'message': item.get('error', '提交更新任务失败'),
+                    'dependency_changed': False,
+                    'dependencies_installed': 0,
+                    'plugin': None,
+                })
+                continue
+            task = self.task_pool.wait_for_task(task_id)
+            task_result = task.result if task is not None and isinstance(task.result, dict) else {}
+            succeeded = task is not None and task.status.value == 'success' and bool(task_result.get('success', True))
+            if succeeded:
+                results.append({
+                    'plugin_name': plugin_name,
+                    'success': True,
+                    'message': task_result.get('message', '更新成功'),
+                    'dependency_changed': bool(task_result.get('dependency_changed', False)),
+                    'dependencies_installed': int(task_result.get('dependencies_installed', 0) or 0),
+                    'plugin': task_result.get('plugin'),
+                })
+            else:
+                error_message = (
+                    task_result.get('message')
+                    or task_result.get('error')
+                    or (task.error_message if task is not None else '')
+                    or '更新失败'
+                )
+                results.append({
+                    'plugin_name': plugin_name,
+                    'success': False,
+                    'message': error_message,
+                    'dependency_changed': False,
+                    'dependencies_installed': 0,
+                    'plugin': None,
+                })
+
+        success_count = sum(1 for r in results if r['success'])
+        failed_count = len(results) - success_count
+        dependencies_installed = sum(r.get('dependencies_installed', 0) for r in results)
+        return {
+            'success': True,
+            'results': results,
+            'summary': {
+                'total': len(results),
+                'success': success_count,
+                'failed': failed_count,
+                'dependencies_installed': dependencies_installed,
+            },
+        }
+
+    def submit_update_all_plugins(
         self,
         python_path: Optional[Path] = None,
         max_workers: Optional[int] = None,
-        backup: bool = True
+        backup: bool = True,
     ) -> Dict:
-        """
-        一键更新所有插件(增强版)
-        
-        增强功能:
-        1. 获取当前环境配置
-        2. 获取并发数配置
-        3. 获取待更新插件列表
-        4. 调用 PluginManager.update_all_plugins()
-        5. 统计结果摘要(总数、成功、失败、依赖安装数)
-        6. 返回结果和摘要
-        7. 支持更新前备份和失败回滚
-        
-        Args:
-            python_path: Python 可执行文件路径(用于安装依赖)
-            max_workers: 最大并发数(None 使用默认值)
-            backup: 是否在更新前备份(默认True)
-        
-        Returns:
-            dict: 更新结果摘要
-            {
-                "success": bool,
-                "results": [
-                    {
-                        "plugin_name": str,
-                        "success": bool,
-                        "message": str,
-                        "dependency_changed": bool,
-                        "dependencies_installed": int
-                    }
-                ],
-                "summary": {
-                    "total": int,
-                    "success": int,
-                    "failed": int,
-                    "dependencies_installed": int
-                }
-            }
-        """
+        """异步提交批量更新：为每个待更新插件提交一个独立 UPDATE 任务，立即返回 task_ids。"""
         try:
             if not self.current_env_id or not self.custom_nodes_paths:
-                return {
-                    'success': False,
-                    'error': '未设置环境'
-                }
-            
-            # 如果没有提供 python_path,使用默认的
-            if python_path is None:
-                python_path = Path("python")  # 使用系统 Python
-            
-            # 获取有更新的插件
+                return {'success': False, 'error': '未设置环境'}
+
             plugins = self.cache.load_plugins_cache(self.current_env_id)
-            plugins_to_update = [p for p in plugins if p.has_update]
-            
+            plugins_to_update = [p for p in plugins if getattr(p, 'has_update', False)]
             if not plugins_to_update:
                 return {
                     'success': True,
                     'message': '没有需要更新的插件',
-                    'results': [],
-                    'summary': {
-                        'total': 0,
-                        'success': 0,
-                        'failed': 0,
-                        'dependencies_installed': 0
-                    }
+                    'task_ids': [],
+                    'tasks': [],
+                    'items': [],
+                    'total': 0,
                 }
-            
-            # 批量更新(传递 python_path, max_workers 和 backup)
-            results = self.manager.update_all_plugins(
-                plugins=plugins_to_update,
-                python_path=python_path,
-                max_workers=max_workers,
-                backup=backup
-            )
-            
-            # 统计结果
-            success_count = sum(1 for r in results if r.success)
-            failed_count = len(results) - success_count
-            dependencies_installed = sum(
-                getattr(r, 'dependencies_installed', 0) for r in results
-            )
-            
-            # 优化:只重新扫描已更新的插件,而不是所有插件
-            # 这样可以大幅减少响应时间
-            updated_plugins_dict = {}
-            
-            # 只扫描成功更新的插件
-            for result in results:
-                if result.success:
-                    plugin_path = self._find_plugin_path(result.plugin_name)
-                    if plugin_path and plugin_path.exists():
-                        try:
-                            # 检查是否为 Git 仓库
-                            is_git = self.scanner.git_utils.is_git_repo(plugin_path)
-                            
-                            # 获取安装日期
-                            install_date = ""
-                            try:
-                                from datetime import datetime
-                                stat_info = plugin_path.stat()
-                                timestamp = stat_info.st_ctime
-                                install_date = datetime.fromtimestamp(timestamp).isoformat()
-                            except Exception as e:
-                                logger.debug(f"获取插件 {result.plugin_name} 的创建时间失败: {e}")
-                            
-                            # 创建插件信息
-                            plugin = PluginInfo(
-                                name=result.plugin_name,
-                                path=plugin_path,
-                                is_git_repo=is_git,
-                                install_date=install_date
-                            )
-                            
-                            # 获取 Git 信息(跳过更新检查,因为刚更新完)
-                            if is_git:
-                                git_info = self.scanner.get_git_info(plugin_path, fetch_updates=False)
-                                if git_info:
-                                    plugin.git_url = git_info.remote_url
-                                    plugin.branch = git_info.current_branch
-                                    plugin.default_branch = git_info.default_branch
-                                    plugin.commit_hash = git_info.commit_hash
-                                    plugin.commit_date = git_info.commit_date
-                                    plugin.has_update = False  # 刚更新完,没有更新
-                                    plugin.behind_commits = 0
-                            
-                            updated_plugins_dict[result.plugin_name] = plugin
-                        except Exception as e:
-                            logger.warning(f"[PluginController] 扫描已更新插件 {result.plugin_name} 失败: {e}")
-            
-            # 更新缓存:合并已更新的插件信息
-            if updated_plugins_dict:
-                cached_plugins = self.cache.load_plugins_cache(self.current_env_id)
-                plugins_dict = {p.name: p for p in cached_plugins}
-                
-                # 更新已更新的插件信息
-                for name, updated_plugin in updated_plugins_dict.items():
-                    plugins_dict[name] = updated_plugin
-                
-                # 保存更新后的缓存
-                self.cache.save_plugins_cache(self.current_env_id, list(plugins_dict.values()))
-            
+
+            items = []
+            task_ids = []
+            for plugin in plugins_to_update:
+                submitted = self._submit_update_task(
+                    plugin.name,
+                    force=False,
+                    backup=backup,
+                    progress_callback=None,
+                    auto_install_deps=False,
+                )
+                if submitted.get('success'):
+                    items.append({'plugin_name': plugin.name, 'task_id': submitted['task_id']})
+                    task_ids.append(submitted['task_id'])
+                elif submitted.get('existing_task_id'):
+                    existing_id = submitted['existing_task_id']
+                    items.append({'plugin_name': plugin.name, 'task_id': existing_id})
+                    task_ids.append(existing_id)
+                else:
+                    items.append({'plugin_name': plugin.name, 'task_id': None, 'error': submitted.get('error', '提交任务失败')})
+
+            tasks = []
+            for task_id in task_ids:
+                task = self.task_pool.get_task(task_id)
+                if task is not None:
+                    tasks.append(task.to_dict())
             return {
                 'success': True,
-                'results': [
-                    {
-                        'plugin_name': r.plugin_name,
-                        'success': r.success,
-                        'message': r.message,
-                        'dependency_changed': r.dependency_changed,
-                        'dependencies_installed': getattr(r, 'dependencies_installed', 0),
-                        'plugin': self._plugin_to_dict(updated_plugins_dict.get(r.plugin_name)) if r.success and r.plugin_name in updated_plugins_dict else None
-                    }
-                    for r in results
-                ],
-                'summary': {
-                    'total': len(results),
-                    'success': success_count,
-                    'failed': failed_count,
-                    'dependencies_installed': dependencies_installed
-                }
+                'task_ids': task_ids,
+                'tasks': tasks,
+                'items': items,
+                'total': len(items),
+                'message': f'已提交 {len(task_ids)} 个更新任务到队列',
             }
-        
         except Exception as e:
-            return {
-                'success': False,
-                'error': str(e)
-            }
-    
+            logger.error(f"[PluginController] 提交批量更新失败: {e}")
+            return {'success': False, 'error': str(e)}
+
     def get_update_info(self, plugin_name: str) -> Dict:
         """
         获取更新信息
@@ -1734,6 +1831,48 @@ class PluginController:
             }
     
     def switch_branch(
+        self,
+        plugin_name: str,
+        branch: str,
+        commit_hash: Optional[str] = None,
+        commit_date: Optional[str] = None
+    ) -> Dict:
+        """同步切换分支（兼容旧接口）。"""
+        submitted = self._submit_switch_branch_task(plugin_name, branch, commit_hash, commit_date)
+        if not submitted.get('success'):
+            return {'success': False, 'error': submitted.get('error', '提交失败'), 'message': submitted.get('error', '提交失败')}
+        return self.task_pool.wait_for_task_result(submitted['task_id'])
+
+    def submit_switch_branch(
+        self,
+        plugin_name: str,
+        branch: str,
+        commit_hash: Optional[str] = None,
+        commit_date: Optional[str] = None
+    ) -> Dict:
+        """异步提交分支切换任务。"""
+        return self._submit_switch_branch_task(plugin_name, branch, commit_hash, commit_date)
+
+    def _submit_switch_branch_task(
+        self,
+        plugin_name: str,
+        branch: str,
+        commit_hash: Optional[str] = None,
+        commit_date: Optional[str] = None
+    ) -> Dict:
+        def worker(task, _pool):
+            task.update_progress(InstallStage.SWITCHING.value, 10.0, f'正在切换分支: {branch}...')
+            return self._switch_branch_unlocked(plugin_name, branch, commit_hash, commit_date)
+
+        return self.task_pool.submit(
+            PluginOperation.SWITCH_BRANCH,
+            plugin_name,
+            worker,
+            plugin_key=self._plugin_key(plugin_name),
+            initial_stage=InstallStage.SWITCHING.value,
+        )
+
+    def _switch_branch_unlocked(
         self, 
         plugin_name: str, 
         branch: str,
@@ -1777,30 +1916,22 @@ class PluginController:
             # 立即返回结果，使用前端传来的信息或缓存信息
             updated_plugin = None
             if success and self.current_env_id:
-                # 从缓存获取插件信息
-                cached_plugins = self.cache.load_plugins_cache(self.current_env_id)
-                for p in cached_plugins:
-                    if p.name == plugin_name:
-                        # 更新分支相关字段
-                        p.branch = branch
-                        # 如果前端传来了 commit 信息，直接使用
-                        if commit_hash:
-                            p.commit_hash = commit_hash
-                        if commit_date:
-                            p.commit_date = commit_date
-                        # 切换分支后，重置更新状态
-                        p.has_update = False
-                        p.behind_commits = 0
-                        updated_plugin = p
-                        break
-                
-                # 立即保存缓存
-                if updated_plugin:
-                    for i, p in enumerate(cached_plugins):
+                def _apply_branch(plugins):
+                    nonlocal updated_plugin
+                    for p in plugins:
                         if p.name == plugin_name:
-                            cached_plugins[i] = updated_plugin
+                            p.branch = branch
+                            if commit_hash:
+                                p.commit_hash = commit_hash
+                            if commit_date:
+                                p.commit_date = commit_date
+                            p.has_update = False
+                            p.behind_commits = 0
+                            updated_plugin = p
                             break
-                    self.cache.save_plugins_cache(self.current_env_id, cached_plugins)
+                    return plugins
+
+                self.cache.update_plugins_cache(self.current_env_id, _apply_branch)
             
             return {
                 'success': success,
@@ -1825,13 +1956,58 @@ class PluginController:
         progress_callback: Optional[callable] = None,
         auto_install_deps: bool = True
     ) -> Dict:
-        """切换插件版本（同一插件已有操作在执行时拒绝，避免并发切换/回滚）"""
-        op_lock = self._try_lock_plugin_operation(plugin_name)
-        if op_lock is None:
-            message = '该插件正在更新或切换中，请稍候再试'
-            logger.warning(f"[PluginController] 拒绝重复切换版本 {plugin_name}: 已有操作在执行")
-            return {'success': False, 'message': message, 'error': message}
-        try:
+        """同步切换插件版本（兼容旧接口）：提交到统一任务池并等待结果。"""
+        submitted = self._submit_switch_version_task(
+            plugin_name,
+            commit_hash,
+            commit_date=commit_date,
+            behind_commits=behind_commits,
+            force=force,
+            backup=backup,
+            progress_callback=progress_callback,
+            auto_install_deps=auto_install_deps,
+        )
+        if not submitted.get('success'):
+            return {'success': False, 'message': submitted.get('error', '提交失败'), 'error': submitted.get('error', '提交失败')}
+        return self.task_pool.wait_for_task_result(submitted['task_id'])
+
+    def submit_switch_plugin_version(
+        self,
+        plugin_name: str,
+        commit_hash: str,
+        commit_date: Optional[str] = None,
+        behind_commits: Optional[int] = None,
+        force: bool = False,
+        backup: bool = True,
+        progress_callback: Optional[callable] = None,
+        auto_install_deps: bool = True
+    ) -> Dict:
+        """异步提交版本切换任务。"""
+        return self._submit_switch_version_task(
+            plugin_name,
+            commit_hash,
+            commit_date=commit_date,
+            behind_commits=behind_commits,
+            force=force,
+            backup=backup,
+            progress_callback=progress_callback,
+            auto_install_deps=auto_install_deps,
+        )
+
+    def _submit_switch_version_task(
+        self,
+        plugin_name: str,
+        commit_hash: str,
+        commit_date: Optional[str] = None,
+        behind_commits: Optional[int] = None,
+        force: bool = False,
+        backup: bool = True,
+        progress_callback: Optional[callable] = None,
+        auto_install_deps: bool = True
+    ) -> Dict:
+        def worker(task, _pool):
+            task_callback = make_task_progress_callback(task, progress_callback)
+            task.update_progress(InstallStage.SWITCHING.value, 5.0, f'正在切换版本 {plugin_name}...')
             return self._switch_plugin_version_unlocked(
                 plugin_name,
                 commit_hash,
@@ -1839,11 +2015,17 @@ class PluginController:
                 behind_commits=behind_commits,
                 force=force,
                 backup=backup,
-                progress_callback=progress_callback,
-                auto_install_deps=auto_install_deps
+                progress_callback=task_callback,
+                auto_install_deps=auto_install_deps,
             )
-        finally:
-            op_lock.release()
+
+        return self.task_pool.submit(
+            PluginOperation.SWITCH_VERSION,
+            plugin_name,
+            worker,
+            plugin_key=self._plugin_key(plugin_name),
+            initial_stage=InstallStage.SWITCHING.value,
+        )
 
     def _switch_plugin_version_unlocked(
         self,
@@ -1933,12 +2115,12 @@ class PluginController:
                             updated_plugin.has_update = behind > 0
                             updated_plugin.behind_commits = behind
                     
-                    cached_plugins = self.cache.load_plugins_cache(self.current_env_id)
-                    for i, p in enumerate(cached_plugins):
-                        if p.name == plugin_name:
-                            cached_plugins[i] = updated_plugin
-                            break
-                    self.cache.save_plugins_cache(self.current_env_id, cached_plugins)
+                    self.cache.update_plugins_cache(
+                        self.current_env_id,
+                        lambda plugins: [
+                            updated_plugin if p.name == plugin_name else p for p in plugins
+                        ],
+                    )
                     
                 except Exception as e:
                     logger.warning(f"[PluginController] 扫描切换版本后的插件 {plugin_name} 失败: {e}")
@@ -2001,6 +2183,30 @@ class PluginController:
             }
     
     def uninstall_plugin(self, plugin_name: str) -> Dict:
+        """同步卸载插件（兼容旧接口）：提交到统一任务池并等待结果。"""
+        submitted = self._submit_uninstall_task(plugin_name)
+        if not submitted.get('success'):
+            return {'success': False, 'error': submitted.get('error', '提交失败'), 'removed': False}
+        return self.task_pool.wait_for_task_result(submitted['task_id'])
+
+    def submit_uninstall_plugin(self, plugin_name: str) -> Dict:
+        """异步提交卸载任务。"""
+        return self._submit_uninstall_task(plugin_name)
+
+    def _submit_uninstall_task(self, plugin_name: str) -> Dict:
+        def worker(task, _pool):
+            task.update_progress(InstallStage.UNINSTALLING.value, 10.0, f'正在卸载插件 {plugin_name}...')
+            return self._uninstall_plugin_unlocked(plugin_name)
+
+        return self.task_pool.submit(
+            PluginOperation.UNINSTALL,
+            plugin_name,
+            worker,
+            plugin_key=self._plugin_key(plugin_name),
+            initial_stage=InstallStage.UNINSTALLING.value,
+        )
+
+    def _uninstall_plugin_unlocked(self, plugin_name: str) -> Dict:
         """
         卸载插件
         
@@ -2029,9 +2235,10 @@ class PluginController:
             if success:
                 # 从缓存中移除
                 if self.current_env_id:
-                    plugins = self.cache.load_plugins_cache(self.current_env_id)
-                    plugins = [p for p in plugins if p.name != plugin_name]
-                    self.cache.save_plugins_cache(self.current_env_id, plugins)
+                    self.cache.update_plugins_cache(
+                        self.current_env_id,
+                        lambda plugins: [p for p in plugins if p.name != plugin_name],
+                    )
                 
                 return {
                     'success': True,
@@ -2091,6 +2298,32 @@ class PluginController:
             }
     
     def toggle_plugin_enabled(self, plugin_name: str, enabled: bool) -> Dict:
+        """同步切换插件启用/禁用状态（兼容旧接口）。"""
+        submitted = self._submit_toggle_task(plugin_name, enabled)
+        if not submitted.get('success'):
+            return {'success': False, 'error': submitted.get('error', '提交失败'), 'message': submitted.get('error', '提交失败')}
+        return self.task_pool.wait_for_task_result(submitted['task_id'])
+
+    def submit_toggle_plugin_enabled(self, plugin_name: str, enabled: bool) -> Dict:
+        """异步提交启用/禁用任务。"""
+        return self._submit_toggle_task(plugin_name, enabled)
+
+    def _submit_toggle_task(self, plugin_name: str, enabled: bool) -> Dict:
+        action_text = '启用' if enabled else '禁用'
+
+        def worker(task, _pool):
+            task.update_progress(InstallStage.TOGGLING.value, 10.0, f'正在{action_text}插件 {plugin_name}...')
+            return self._toggle_plugin_enabled_unlocked(plugin_name, enabled)
+
+        return self.task_pool.submit(
+            PluginOperation.TOGGLE,
+            plugin_name,
+            worker,
+            plugin_key=self._plugin_key(plugin_name),
+            initial_stage=InstallStage.TOGGLING.value,
+        )
+
+    def _toggle_plugin_enabled_unlocked(self, plugin_name: str, enabled: bool) -> Dict:
         """
         切换插件启用/禁用状态
         
@@ -2124,15 +2357,17 @@ class PluginController:
                     
                     # 更新缓存并获取更新后的插件信息
                     if self.current_env_id:
-                        plugins = self.cache.load_plugins_cache(self.current_env_id)
-                        # 找到并更新插件信息
-                        for i, p in enumerate(plugins):
-                            if p.name == f"{plugin_name}.disabled":
-                                p.name = plugin_name
-                                p.path = plugin_path
-                                updated_plugin = p
-                                break
-                        self.cache.save_plugins_cache(self.current_env_id, plugins)
+                        def _enable_in_cache(plugins):
+                            nonlocal updated_plugin
+                            for p in plugins:
+                                if p.name == f"{plugin_name}.disabled":
+                                    p.name = plugin_name
+                                    p.path = plugin_path
+                                    updated_plugin = p
+                                    break
+                            return plugins
+
+                        self.cache.update_plugins_cache(self.current_env_id, _enable_in_cache)
                     
                     return {
                         'success': True,
@@ -2166,15 +2401,17 @@ class PluginController:
                     
                     # 更新缓存并获取更新后的插件信息
                     if self.current_env_id:
-                        plugins = self.cache.load_plugins_cache(self.current_env_id)
-                        # 找到并更新插件信息
-                        for i, p in enumerate(plugins):
-                            if p.name == plugin_name:
-                                p.name = f"{plugin_name}.disabled"
-                                p.path = plugin_path_disabled
-                                updated_plugin = p
-                                break
-                        self.cache.save_plugins_cache(self.current_env_id, plugins)
+                        def _disable_in_cache(plugins):
+                            nonlocal updated_plugin
+                            for p in plugins:
+                                if p.name == plugin_name:
+                                    p.name = f"{plugin_name}.disabled"
+                                    p.path = plugin_path_disabled
+                                    updated_plugin = p
+                                    break
+                            return plugins
+
+                        self.cache.update_plugins_cache(self.current_env_id, _disable_in_cache)
                     
                     return {
                         'success': True,
@@ -2418,6 +2655,23 @@ class PluginController:
             }
     
     def set_plugin_remote_url(self, plugin_name: str, remote_url: str) -> Dict:
+        """设置插件远端地址（走统一任务池，与更新/卸载等同插件操作串行）。"""
+        def worker(task, _pool):
+            task.update_progress(InstallStage.PREPARING.value, 10.0, f'正在更新远端地址 {plugin_name}...')
+            return self._set_plugin_remote_url_unlocked(plugin_name, remote_url)
+
+        submitted = self.task_pool.submit(
+            PluginOperation.SET_REMOTE,
+            plugin_name,
+            worker,
+            plugin_key=self._plugin_key(plugin_name),
+            initial_stage=InstallStage.PREPARING.value,
+        )
+        if not submitted.get('success'):
+            return {'success': False, 'error': submitted.get('error', '提交失败'), 'message': submitted.get('error', '提交失败')}
+        return self.task_pool.wait_for_task_result(submitted['task_id'])
+
+    def _set_plugin_remote_url_unlocked(self, plugin_name: str, remote_url: str) -> Dict:
         """
         设置插件的远端地址
         
