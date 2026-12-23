@@ -45,7 +45,7 @@ class ProviderFactory:
         'deepseek': 'https://api.deepseek.com',
         'dashscope': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         'siliconflow': 'https://api.siliconflow.cn/v1',
-        'agnes': 'https://apihub.agnes-ai.com/v1',
+        'agnes': 'https://apihub.agnes-ai.cn/v1',  # 中国大陆用户使用国内节点
         'openrouter': 'https://openrouter.ai/api/v1',
         'lmstudio': 'http://127.0.0.1:1234/v1',
         'xflow': 'https://api.xflow.cc/v1',
