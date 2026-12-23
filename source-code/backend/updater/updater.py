@@ -438,11 +438,15 @@ class UpdaterAPI:
     """更新器 API，暴露给前端"""
     
     def __init__(self):
-        self.window = None
+        # 注意：window 与路径必须保持私有（下划线开头）。pywebview 会把 js_api
+        # 对象的所有公开属性递归扫描成 JS 函数表；公用 window 会遍历 pywebview
+        # Window -> WinForms/WebView2 的 .NET 对象图，触发 AccessibilityObject
+        # 递归与 UI 线程错误，导致 API 注入失败、更新器停在初始界面。
+        self._window = None
         self._zip_path: str = ""
         self._target_dir: str = ""
         self._main_exe: str = ""
-        self.backup_dir: Optional[Path] = None
+        self._backup_dir: Optional[Path] = None
         self.is_updating = False
         self.current_step = ""
         self.progress = 0
@@ -452,33 +456,15 @@ class UpdaterAPI:
         self.error = ""
         logger.debug("UpdaterAPI 初始化完成")
     
-    def set_window(self, window):
-        self.window = window
+    def _set_window(self, window):
+        self._window = window
         logger.debug("窗口引用已设置")
-    
-    @property
-    def zip_path(self) -> Path:
-        return Path(self._zip_path) if self._zip_path else None
-    
-    @zip_path.setter
-    def zip_path(self, value: Path):
-        self._zip_path = str(value) if value else ""
-    
-    @property
-    def target_dir(self) -> Path:
-        return Path(self._target_dir) if self._target_dir else None
-    
-    @target_dir.setter
-    def target_dir(self, value: Path):
-        self._target_dir = str(value) if value else ""
-    
-    @property
-    def main_exe(self) -> Path:
-        return Path(self._main_exe) if self._main_exe else None
-    
-    @main_exe.setter
-    def main_exe(self, value: Path):
-        self._main_exe = str(value) if value else ""
+
+    def _set_paths(self, zip_path, target_dir, main_exe):
+        """设置更新上下文路径；路径保持私有字符串，不作为 js_api 属性暴露。"""
+        self._zip_path = str(zip_path) if zip_path else ""
+        self._target_dir = str(target_dir) if target_dir else ""
+        self._main_exe = str(main_exe) if main_exe else ""
     
     def get_status(self) -> dict:
         """获取当前状态"""
@@ -504,12 +490,12 @@ class UpdaterAPI:
             logger.error("zip_path 为空")
             return {"success": False, "error": "更新包路径未设置"}
         
-        zip_path = self.zip_path
+        zip_path = Path(self._zip_path) if self._zip_path else None
         if not zip_path or not zip_path.exists():
             logger.error(f"更新包不存在: {zip_path}")
             return {"success": False, "error": f"更新包不存在"}
         
-        target_dir = self.target_dir
+        target_dir = Path(self._target_dir) if self._target_dir else None
         if not target_dir or not target_dir.exists():
             logger.error(f"目标目录不存在: {target_dir}")
             return {"success": False, "error": "目标目录不存在"}
@@ -528,11 +514,11 @@ class UpdaterAPI:
     def close(self):
         """关闭窗口"""
         logger.info("请求关闭窗口")
-        if self.window and not self.is_updating:
-            self.window.destroy()
+        if self._window and not self.is_updating:
+            self._window.destroy()
             logger.debug("窗口已销毁")
         else:
-            logger.warning(f"无法关闭: window={self.window is not None}, is_updating={self.is_updating}")
+            logger.warning(f"无法关闭: window={self._window is not None}, is_updating={self.is_updating}")
     
     def _update_progress(self, step: str, message: str, progress: int = 0, progress_max: int = 0):
         """更新进度"""
@@ -546,9 +532,9 @@ class UpdaterAPI:
         """执行更新"""
         logger.info("=== 开始执行更新 ===")
         try:
-            target_dir = self.target_dir
-            zip_path = self.zip_path
-            main_exe = self.main_exe
+            target_dir = Path(self._target_dir) if self._target_dir else None
+            zip_path = Path(self._zip_path) if self._zip_path else None
+            main_exe = Path(self._main_exe) if self._main_exe else None
             
             total_files = count_files(target_dir)
             logger.info(f"目标目录文件数（排除后）: {total_files}")
@@ -561,8 +547,8 @@ class UpdaterAPI:
             
             logger.info("步骤 2/4: 备份整个目录")
             self._update_progress("backup", "备份应用目录...", 0, total_files)
-            self.backup_dir = self._backup_directory(target_dir)
-            logger.debug(f"备份完成: {self.backup_dir}")
+            self._backup_dir = self._backup_directory(target_dir)
+            logger.debug(f"备份完成: {self._backup_dir}")
             
             logger.info("步骤 3/4: 解压更新包")
             self._update_progress("extract", "解压更新包...", 0, 100)
@@ -599,10 +585,10 @@ class UpdaterAPI:
             self.error = str(e)
             self.is_updating = False
             
-            if self.backup_dir and self.backup_dir.exists():
+            if self._backup_dir and self._backup_dir.exists():
                 logger.info("正在回滚...")
                 self._update_progress("rollback", "正在回滚...", 0, 100)
-                self._restore_backup(self.backup_dir, self.target_dir)
+                self._restore_backup(self._backup_dir, target_dir)
                 self.message = f"更新失败: {e}（已回滚）"
                 logger.debug("回滚完成")
             else:
@@ -803,10 +789,10 @@ class UpdaterAPI:
                 zip_path.unlink()
                 logger.debug(f"删除更新包: {zip_path}")
             
-            if self.backup_dir and self.backup_dir.exists():
-                shutil.rmtree(self.backup_dir)
-                logger.debug(f"删除备份目录: {self.backup_dir}")
-                self.backup_dir = None
+            if self._backup_dir and self._backup_dir.exists():
+                shutil.rmtree(self._backup_dir)
+                logger.debug(f"删除备份目录: {self._backup_dir}")
+                self._backup_dir = None
             
             self._update_progress("cleanup", "清理完成", 2, 2)
             
@@ -850,7 +836,7 @@ class UpdaterAPI:
     
     def launch_main_app(self):
         """启动主程序"""
-        main_exe = self.main_exe
+        main_exe = Path(self._main_exe) if self._main_exe else None
         logger.info(f"启动主程序：{main_exe}")
         if main_exe and main_exe.exists():
             subprocess.Popen([str(main_exe)])
@@ -862,8 +848,8 @@ class UpdaterAPI:
         else:
             logger.warning(f"主程序不存在：{main_exe}")
         
-        if self.window:
-            self.window.destroy()
+        if self._window:
+            self._window.destroy()
     
     def get_window(self) -> dict:
         """
@@ -872,12 +858,12 @@ class UpdaterAPI:
         Returns:
             dict: 窗口位置信息
         """
-        if self.window:
+        if self._window:
             return {
-                "x": self.window.x,
-                "y": self.window.y,
-                "width": self.window.width,
-                "height": self.window.height
+                "x": self._window.x,
+                "y": self._window.y,
+                "width": self._window.width,
+                "height": self._window.height
             }
         return {"x": 0, "y": 0, "width": 480, "height": 600}
     
@@ -894,12 +880,12 @@ class UpdaterAPI:
         Returns:
             dict: 操作结果
         """
-        if self.window:
+        if self._window:
             width = max(350, width)
             height = max(400, height)
             
-            self.window.move(int(x), int(y))
-            self.window.resize(int(width), int(height))
+            self._window.move(int(x), int(y))
+            self._window.resize(int(width), int(height))
             
         return {"success": True}
 
@@ -1602,9 +1588,7 @@ def main():
         logger.info(f"WebView2 Fixed Version: {runtime_webview2}")
     
     api = UpdaterAPI()
-    api.zip_path = zip_path
-    api.target_dir = target_dir
-    api.main_exe = main_exe
+    api._set_paths(zip_path, target_dir, main_exe)
     
     logger.info("创建 webview 窗口")
     window = webview.create_window(
@@ -1618,7 +1602,7 @@ def main():
         easy_drag=False,
     )
     
-    api.set_window(window)
+    api._set_window(window)
     logger.info("启动 webview")
     
     try:
