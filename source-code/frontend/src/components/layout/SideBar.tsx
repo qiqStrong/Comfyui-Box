@@ -98,22 +98,13 @@ function SidebarModuleItem({
         asChild
         isActive={isActive}
         tooltip={moduleName}
-        className={cn(
-          !isCollapsed && (hasBadge ? 'pr-12' : 'pr-4'),
-          'active:scale-[0.97]'
-        )}
+        className={cn(!isCollapsed && (hasBadge ? 'pr-12' : 'pr-3'))}
       >
         <a href={module.path} onClick={handleClick} aria-current={isActive ? 'page' : undefined}>
           {isActive && (
-            <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
+            <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
           )}
-          {renderIcon(
-            module.icon,
-            cn(
-              'size-[18px] shrink-0 transition-transform duration-200',
-              isActive && 'scale-110'
-            )
-          )}
+          {renderIcon(module.icon, 'size-4 shrink-0')}
           {!isCollapsed && <span className="flex-1 truncate">{moduleName}</span>}
 
           {isCollapsed && showPluginBadge && (
@@ -128,12 +119,12 @@ function SidebarModuleItem({
       </SidebarMenuButton>
 
       {!isCollapsed && showPluginBadge && (
-        <SidebarMenuBadge className="bg-destructive text-destructive-foreground">
+        <SidebarMenuBadge className="h-4 min-w-[18px] bg-destructive px-1.5 text-[10px] text-destructive-foreground shadow-none">
           {updateCount}
         </SidebarMenuBadge>
       )}
       {!isCollapsed && showAppUpdateBadge && (
-        <SidebarMenuBadge className="bg-success px-2 text-primary-foreground">
+        <SidebarMenuBadge className="h-4 bg-success/15 px-1.5 text-[10px] text-success shadow-none">
           {t('sidebar.newVersion')}
         </SidebarMenuBadge>
       )}
@@ -386,8 +377,9 @@ function SidebarBody() {
 
       <div
         className={cn(
-          'relative shrink-0 flex flex-col gap-1',
-          isCollapsed ? 'items-center px-2 pt-2.5' : 'px-3 pt-2.5'
+          'relative shrink-0 flex flex-col gap-0.5',
+          isCollapsed ? 'items-center px-2 pt-2' : 'px-3 pt-2',
+          !isCollapsed && 'border-b border-sidebar-border/60 pb-2'
         )}
       >
         <SidebarMenu>
@@ -428,7 +420,7 @@ function SidebarBody() {
       >
         <SidebarContent
           className={cn(
-            'flex-1 gap-0 py-3',
+            'flex-1 gap-0 pt-2 pb-3',
             '[&::-webkit-scrollbar]:w-1',
             '[&::-webkit-scrollbar-track]:bg-transparent',
             '[&::-webkit-scrollbar-thumb]:rounded [&::-webkit-scrollbar-thumb]:bg-transparent',
@@ -437,7 +429,7 @@ function SidebarBody() {
             isCollapsed ? 'items-center px-0' : 'px-2'
           )}
         >
-          {menuGroups.map((group) => {
+          {menuGroups.map((group, index) => {
             const isGroupExpanded = isCollapsed || expandedGroups[group.id] !== false
 
             return (
@@ -449,22 +441,27 @@ function SidebarBody() {
                   if (!isCollapsed) toggleGroup(group.id)
                 }}
               >
-                <SidebarGroup className={cn('py-0.5', isCollapsed ? 'px-0' : 'px-1')}>
+                <SidebarGroup
+                  className={cn(
+                    'py-0.5',
+                    index > 0 && !isCollapsed && 'mt-1 border-t border-sidebar-border/60 pt-2.5',
+                    isCollapsed ? 'px-0' : 'px-1'
+                  )}
+                >
                   <SidebarGroupLabel asChild>
                     <CollapsibleTrigger
                       type="button"
                       className={cn(
-                        'group/trigger flex w-full items-center gap-2 rounded-md px-2 py-1.5',
-                        'text-[11px] font-semibold uppercase tracking-wider text-muted-foreground',
-                        'transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                        'group/trigger flex w-full items-center gap-2 rounded-md px-2 py-1',
+                        'text-[11px] font-medium uppercase tracking-wider text-muted-foreground/75',
+                        'transition-colors hover:text-foreground',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring'
                       )}
                     >
-                      {renderIcon(group.icon, 'size-3.5 shrink-0')}
                       <span className="flex-1 truncate text-left">{t(group.labelKey)}</span>
                       <ChevronDown
                         className={cn(
-                          'size-3.5 shrink-0 transition-transform duration-200',
+                          'size-3 shrink-0 opacity-70 transition-transform duration-200',
                           !isGroupExpanded && '-rotate-90'
                         )}
                       />

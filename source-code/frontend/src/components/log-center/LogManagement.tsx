@@ -3,6 +3,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Archive,
@@ -82,7 +83,17 @@ function clampInt(value: number, min: number, max: number, fallback: number): nu
   return Math.min(max, Math.max(min, Math.round(value)))
 }
 
-export function LogManagement() {
+interface LogManagementProps {
+  /**
+   * 保存按钮挂载容器（由页面右上角提供）。
+   * - undefined：独立使用，按钮渲染在组件底部（兼容单独渲染/测试）
+   * - null：外部管理但槽位尚未就绪，暂不渲染按钮避免底部闪现
+   * - HTMLElement：通过 portal 把按钮渲染到右上角
+   */
+  saveSlot?: HTMLElement | null
+}
+
+export function LogManagement({ saveSlot }: LogManagementProps) {
   const { t } = useTranslation()
   const systemSettings = useSettingsStore((state) => state.systemSettings)
   const updateSystemSettings = useSettingsStore((state) => state.updateSystemSettings)
@@ -299,6 +310,17 @@ export function LogManagement() {
       setBusyAction(null)
     }
   }
+
+  const saveButton = (
+    <Button onClick={handleSave} disabled={saving} title={t('logCenter.manage.saveHint')}>
+      {saving ? (
+        <Loader2 className="mr-2 size-4 animate-spin" />
+      ) : (
+        <Save className="mr-2 size-4" />
+      )}
+      {t('logCenter.manage.save')}
+    </Button>
+  )
 
   return (
     <div className="space-y-6">
@@ -574,17 +596,14 @@ export function LogManagement() {
         </Card>
       </div>
 
-      <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-        <span className="text-xs text-muted-foreground">{t('logCenter.manage.saveHint')}</span>
-        <Button onClick={handleSave} disabled={saving}>
-          {saving ? (
-            <Loader2 className="mr-2 size-4 animate-spin" />
-          ) : (
-            <Save className="mr-2 size-4" />
-          )}
-          {t('logCenter.manage.save')}
-        </Button>
-      </div>
+      {saveSlot === undefined ? (
+        <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+          <span className="text-xs text-muted-foreground">{t('logCenter.manage.saveHint')}</span>
+          {saveButton}
+        </div>
+      ) : (
+        saveSlot && createPortal(saveButton, saveSlot)
+      )}
 
       <ConfirmDialog
         open={cleanupConfirmOpen}

@@ -252,22 +252,22 @@ SidebarMenuItem.displayName = 'SidebarMenuItem'
 
 const sidebarMenuButtonVariants = cva(
   cn(
-    'peer/menu-button relative flex w-full items-center overflow-hidden rounded-lg text-left',
-    'text-sm font-medium outline-none transition-all duration-200',
+    'peer/menu-button relative flex w-full items-center overflow-hidden rounded-md text-left',
+    'text-[13px] font-medium outline-none transition-colors duration-150',
     'focus-visible:ring-2 focus-visible:ring-sidebar-ring',
     'disabled:pointer-events-none disabled:opacity-50',
-    'data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground',
-    'data-[state=open]:hover:bg-sidebar-accent'
+    'data-[active=true]:bg-primary/10 data-[active=true]:text-primary',
+    'data-[state=open]:hover:bg-sidebar-accent/70'
   ),
   {
     variants: {
       variant: {
-        default: 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+        default: 'hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground',
         outline:
           'border border-sidebar-border bg-background shadow-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
       },
       size: {
-        default: 'h-10 gap-3 px-3 py-2.5',
+        default: 'h-9 gap-2.5 px-3',
         sm: 'h-8 gap-2 px-2.5 text-xs',
         lg: 'h-12 gap-3 p-3',
       },

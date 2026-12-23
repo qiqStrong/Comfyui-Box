@@ -3,6 +3,7 @@
  * 系统日志（Box 运行日志）/ ComfyUI 终端日志 / 日志管理（清理与备份）
  */
 
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { FileText, ScrollText, Settings2, Terminal } from 'lucide-react'
@@ -23,6 +24,8 @@ export default function LogCenterPage() {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = resolveLogTab(searchParams.get('tab'))
+  // 日志管理的保存按钮挂载到顶部标题行右侧，与环境设置/系统配置保持一致
+  const [saveSlot, setSaveSlot] = useState<HTMLDivElement | null>(null)
 
   // 切换页签时同步到 URL，支持外部以 /logs?tab=comfyui 直达指定页签
   const setActiveTab = (tab: LogTab) => {
@@ -44,6 +47,7 @@ export default function LogCenterPage() {
             <h1 className="text-2xl font-bold">{t('logCenter.title')}</h1>
             <p className="text-xs text-muted-foreground">{t('logCenter.subtitle')}</p>
           </div>
+          {activeTab === 'manage' && <div className="ml-auto" ref={setSaveSlot} />}
         </div>
 
         <div className="flex gap-2 overflow-x-auto border-b border-border">
@@ -68,7 +72,7 @@ export default function LogCenterPage() {
 
       {activeTab === 'system' && <LogFileViewer kind="system" />}
       {activeTab === 'comfyui' && <LogFileViewer kind="comfyui" />}
-      {activeTab === 'manage' && <LogManagement />}
+      {activeTab === 'manage' && <LogManagement saveSlot={saveSlot} />}
     </div>
   )
 }

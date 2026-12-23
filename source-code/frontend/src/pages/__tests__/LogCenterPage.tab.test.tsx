@@ -4,6 +4,7 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import LogCenterPage from '../LogCenterPage'
 
@@ -12,7 +13,11 @@ vi.mock('@/components/log-center/LogFileViewer', () => ({
 }))
 
 vi.mock('@/components/log-center/LogManagement', () => ({
-  LogManagement: () => <div data-testid="management" />,
+  LogManagement: ({ saveSlot }: { saveSlot?: HTMLElement | null }) => (
+    <div data-testid="management">
+      {saveSlot && createPortal(<button type="button">保存日志设置</button>, saveSlot)}
+    </div>
+  ),
 }))
 
 function LocationProbe() {
@@ -60,5 +65,13 @@ describe('LogCenterPage 页签路由', () => {
   it('非法 tab 参数回退到系统日志', () => {
     renderPage('/logs?tab=unknown')
     expect(screen.getByTestId('viewer')).toHaveTextContent('system')
+  })
+
+  it('日志管理页签把保存按钮挂到顶部标题行右侧容器', () => {
+    renderPage('/logs?tab=manage')
+    const saveButton = screen.getByRole('button', { name: '保存日志设置' })
+    const heading = screen.getByRole('heading', { name: '日志中心' })
+    // 按钮位于标题行内（同一父容器），而非页面底部
+    expect(heading.parentElement?.parentElement).toContainElement(saveButton)
   })
 })
