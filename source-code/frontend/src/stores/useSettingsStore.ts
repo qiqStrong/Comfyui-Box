@@ -62,10 +62,14 @@ export interface SystemSettings {
   gitCustomPath?: string                      // 自定义 Git 路径
   
   // 翻译设置
-  translationProvider?: 'google' | 'llm'  // 翻译提供商
+  translationProvider?: 'google' | 'baidu' | 'llm'  // 翻译提供商
   translationLlmConfigId?: string          // LLM配置ID
   translationSourceLanguage?: string       // 源语言
   translationTargetLanguage?: string       // 目标语言
+  translationBaiduAppId?: string           // 百度翻译 APPID
+  translationBaiduApiKey?: string          // 百度翻译 API Key（掩码展示）
+  translationBaiduSecretKey?: string       // 百度翻译密钥（掩码展示）
+  translationBaiduPlan?: string            // 百度翻译认证档位
   
   // 版本管理设置
   autoTranslateChangelog?: boolean  // 是否自动翻译更新日志
@@ -144,6 +148,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     translationLlmConfigId: '',  // 默认无 LLM 配置
     translationSourceLanguage: 'auto',  // 默认自动检测
     translationTargetLanguage: 'zh-CN',  // 默认翻译为中文
+    translationBaiduAppId: '',
+    translationBaiduApiKey: '',
+    translationBaiduSecretKey: '',
+    translationBaiduPlan: 'unverified',
     autoTranslateChangelog: false,  // 默认不自动翻译更新日志
     hardwareAcceleration: true,  // 默认启用硬件加速
   },
@@ -289,12 +297,25 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
         if ('gitCustomPath' in settings) updates.git.customPath = settings.gitCustomPath
       }
       
-      if ('translationProvider' in settings || 'translationLlmConfigId' in settings || 'translationSourceLanguage' in settings || 'translationTargetLanguage' in settings) {
+      if (
+        'translationProvider' in settings ||
+        'translationLlmConfigId' in settings ||
+        'translationSourceLanguage' in settings ||
+        'translationTargetLanguage' in settings ||
+        'translationBaiduAppId' in settings ||
+        'translationBaiduApiKey' in settings ||
+        'translationBaiduSecretKey' in settings ||
+        'translationBaiduPlan' in settings
+      ) {
         updates.translation = {}
         if ('translationProvider' in settings) updates.translation.provider = settings.translationProvider
         if ('translationLlmConfigId' in settings) updates.translation.llmConfigId = settings.translationLlmConfigId
         if ('translationSourceLanguage' in settings) updates.translation.sourceLanguage = settings.translationSourceLanguage
         if ('translationTargetLanguage' in settings) updates.translation.targetLanguage = settings.translationTargetLanguage
+        if ('translationBaiduAppId' in settings) updates.translation.baiduAppId = settings.translationBaiduAppId
+        if ('translationBaiduApiKey' in settings) updates.translation.baiduApiKey = settings.translationBaiduApiKey
+        if ('translationBaiduSecretKey' in settings) updates.translation.baiduSecretKey = settings.translationBaiduSecretKey
+        if ('translationBaiduPlan' in settings) updates.translation.baiduPlan = settings.translationBaiduPlan
       }
       
       if ('closeButtonAction' in settings) {
@@ -396,6 +417,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
             translationLlmConfigId: (settings as any).translation?.llmConfigId || '',
             translationSourceLanguage: (settings as any).translation?.sourceLanguage || 'auto',
             translationTargetLanguage: (settings as any).translation?.targetLanguage || 'zh-CN',
+            translationBaiduAppId: (settings as any).translation?.baiduAppId || '',
+            translationBaiduApiKey: (settings as any).translation?.baiduApiKey || '',
+            translationBaiduSecretKey: (settings as any).translation?.baiduSecretKey || '',
+            translationBaiduPlan: (settings as any).translation?.baiduPlan || 'unverified',
             closeButtonAction: mapCloseButtonAction((settings as any).closeBehavior),
             titleBarDoubleClickAction: (settings as any).general?.titleBarDoubleClickAction || 'maximize',
             autoTranslateChangelog: (settings as any).versionSettings?.autoTranslateChangelog ?? false,

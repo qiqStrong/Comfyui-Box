@@ -113,10 +113,14 @@ class SettingsManager(ConfigMigrator):
                 "lastChecked": ""  # 上次检查时间（ISO 格式）
             },
             "translation": {
-                "provider": "google",  # 翻译提供商: google | llm
+                "provider": "google",  # 翻译提供商: google | baidu | llm
                 "llmConfigId": "",  # LLM配置ID（provider为llm时使用）
                 "sourceLanguage": "auto",  # 源语言（auto表示自动检测）
-                "targetLanguage": "zh-CN"  # 目标语言
+                "targetLanguage": "zh-CN",  # 目标语言
+                "baiduAppId": "",  # 百度翻译 APPID
+                "baiduApiKey": "",  # 百度翻译 API Key（加密存储，优先走大模型翻译）
+                "baiduSecretKey": "",  # 百度翻译密钥（加密存储，用于通用翻译 sign 鉴权）
+                "baiduPlan": "unverified"  # 认证档位: unverified | personal | enterprise
             },
             "versionSettings": {
                 "autoTranslateChangelog": False  # 是否自动翻译更新日志，默认关闭
@@ -156,6 +160,70 @@ class SettingsManager(ConfigMigrator):
             }
         }
     
+    # ========== 翻译设置：百度密钥保护辅助 ==========
+
+    _BAIDU_SECRET_FIELDS = ("baiduApiKey", "baiduSecretKey")
+
+    @classmethod
+    def _mask_baidu_secrets_for_frontend(cls, translation: Dict) -> Dict:
+        """返回翻译设置副本：百度密钥以掩码暴露，并附带 has* 标记是否已配置。"""
+        from backend.src.core.ai import secret_store
+
+        result = dict(translation or {})
+        for field in cls._BAIDU_SECRET_FIELDS:
+            stored = result.get(field, "")
+            plaintext = ""
+            if stored:
+                try:
+                    plaintext, _ = secret_store.decrypt_secret(stored)
+                except Exception as exc:
+                    logger.warning(f"[SettingsManager] 解密百度翻译密钥失败({field}): {exc}")
+                    plaintext = ""
+            result[field] = secret_store.mask_api_key(plaintext) if plaintext else ""
+            flag_key = f"has{field[0].upper()}{field[1:]}"
+            result[flag_key] = bool(plaintext)
+        return result
+
+    @classmethod
+    def _prepare_baidu_secrets_for_save(cls, incoming: Dict, existing: Dict) -> Dict:
+        """加密待保存的百度密钥；识别前端回传掩码，避免把掩码写回覆盖真实密钥。"""
+        from backend.src.core.ai import secret_store
+
+        result = dict(incoming or {})
+        for field in cls._BAIDU_SECRET_FIELDS:
+            if field not in result:
+                continue
+            value = result.get(field)
+            if value is None:
+                result.pop(field, None)
+                continue
+            value = str(value)
+            existing_stored = (existing or {}).get(field, "")
+            existing_plain = ""
+            if existing_stored:
+                try:
+                    existing_plain, _ = secret_store.decrypt_secret(existing_stored)
+                except Exception:
+                    existing_plain = ""
+            if value == "":
+                result[field] = ""
+                continue
+            if secret_store.is_masked_value(value, existing_plain):
+                if existing_stored:
+                    result[field] = existing_stored
+                else:
+                    result.pop(field, None)
+                continue
+            result[field] = secret_store.encrypt_secret(value)
+        return result
+
+    def _sanitize_config_for_frontend(self, config: Dict) -> Dict:
+        """浅拷贝配置并对翻译节中的百度密钥做掩码处理。"""
+        sanitized = dict(config or {})
+        if isinstance(sanitized.get("translation"), dict):
+            sanitized["translation"] = self._mask_baidu_secrets_for_frontend(sanitized["translation"])
+        return sanitized
+
     def get_settings(self) -> Dict:
         """
         获取所有设置
@@ -168,7 +236,7 @@ class SettingsManager(ConfigMigrator):
             
             return {
                 "success": True,
-                "settings": config
+                "settings": self._sanitize_config_for_frontend(config)
             }
         except Exception as e:
             logger.error(f"[SettingsManager] 读取设置失败: {str(e)}")
@@ -198,6 +266,8 @@ class SettingsManager(ConfigMigrator):
 
             # 更新设置（深度合并）
             for section, values in updates.items():
+                if section == "translation" and isinstance(values, dict):
+                    values = self._prepare_baidu_secrets_for_save(values, config.get("translation", {}))
                 if section in config and isinstance(config[section], dict):
                     logger.debug(f"[SettingsManager] 合并 {section} 配置")
                     config[section].update(values)
@@ -225,7 +295,7 @@ class SettingsManager(ConfigMigrator):
             return {
                 "success": True,
                 "message": "设置已保存",
-                "settings": config
+                "settings": self._sanitize_config_for_frontend(config)
             }
         except Exception as e:
             logger.error(f"[SettingsManager] 更新设置失败: {str(e)}")
@@ -976,23 +1046,46 @@ class SettingsManager(ConfigMigrator):
                 "message": f"保存悬浮窗位置失败: {str(e)}"
             }
     
+    def get_translation_runtime_settings(self) -> Dict:
+        """
+        获取翻译运行时设置（内部使用，百度密钥已解密为明文，缺失字段以默认值补齐）
+        
+        Returns:
+            dict: 翻译设置
+        """
+        config = self.load_config()
+        defaults = self.get_default_config()["translation"]
+        merged = {**defaults, **config.get("translation", {})}
+
+        from backend.src.core.ai import secret_store
+        for field in self._BAIDU_SECRET_FIELDS:
+            stored = merged.get(field, "")
+            if not stored:
+                merged[field] = ""
+                continue
+            try:
+                plaintext, _ = secret_store.decrypt_secret(stored)
+            except Exception as exc:
+                logger.error(f"[SettingsManager] 解密百度翻译密钥失败({field}): {exc}")
+                plaintext = ""
+            merged[field] = plaintext
+        return merged
+
     def get_translation_settings(self) -> Dict:
         """
-        获取翻译设置
+        获取翻译设置（返回前端，百度密钥以掩码展示）
         
         Returns:
             dict: 翻译设置
         """
         try:
             config = self.load_config()
-            translation_config = config.get("translation", {})
-            
-            if not translation_config:
-                translation_config = self.get_default_config()["translation"]
+            defaults = self.get_default_config()["translation"]
+            translation_config = {**defaults, **config.get("translation", {})}
             
             return {
                 "success": True,
-                "settings": translation_config
+                "settings": self._mask_baidu_secrets_for_frontend(translation_config)
             }
         except Exception as e:
             logger.error(f"[SettingsManager] 读取翻译设置失败: {str(e)}")
@@ -1018,9 +1111,10 @@ class SettingsManager(ConfigMigrator):
             if "translation" not in config:
                 config["translation"] = self.get_default_config()["translation"]
             
-            config["translation"].update(updates)
+            prepared = self._prepare_baidu_secrets_for_save(updates, config.get("translation", {}))
+            config["translation"].update(prepared)
             
-            logger.debug(f"[SettingsManager] 更新翻译设置: {updates}")
+            logger.debug(f"[SettingsManager] 更新翻译设置: {sanitize_for_log(prepared)}")
             
             save_result = self.save_config(config)
             
@@ -1036,7 +1130,7 @@ class SettingsManager(ConfigMigrator):
             return {
                 "success": True,
                 "message": "翻译设置已保存",
-                "settings": config["translation"]
+                "settings": self._mask_baidu_secrets_for_frontend(config["translation"])
             }
         except Exception as e:
             logger.error(f"[SettingsManager] 更新翻译设置失败: {str(e)}")

@@ -7,11 +7,16 @@
 from typing import Optional, Dict, Any
 
 from .base_translator import TranslationResult
+from .baidu_translator import BaiduTranslator
+from .baidu_usage import BaiduUsageTracker
 from .google_translator import GoogleTranslator
 from .llm_translator import LLMTranslator
 from .translation_cache import TranslationCache
 from backend.src.core.settings_manager import SettingsManager
 from backend.src.utils.logger import app_logger as logger
+
+BAIDU_CONSOLE_USAGE_URL = "https://fanyi-api.baidu.com/manage/overview"
+BAIDU_CONSOLE_API_KEY_URL = "https://fanyi-api.baidu.com/manage/apiKey"
 
 
 class TranslationManager:
@@ -54,18 +59,12 @@ class TranslationManager:
     
     def _get_translation_settings(self) -> Dict[str, Any]:
         """
-        获取翻译设置
+        获取翻译设置（内部使用，百度密钥已解密为明文）
         
         Returns:
             翻译设置字典
         """
-        settings = self.settings_manager.load_config()
-        return settings.get('translation', {
-            'provider': 'google',
-            'llmConfigId': '',
-            'sourceLanguage': 'auto',
-            'targetLanguage': 'zh-CN',
-        })
+        return self.settings_manager.get_translation_runtime_settings()
     
     def _get_google_translator(self, target_lang: str) -> GoogleTranslator:
         """
@@ -83,6 +82,28 @@ class TranslationManager:
             source_language='auto',
             target_language=target_lang,
             proxy_config=proxy_config,
+        )
+    
+    def _get_baidu_translator(self, target_lang: str) -> BaiduTranslator:
+        """
+        获取百度翻译器实例
+        
+        Args:
+            target_lang: 目标语言
+            
+        Returns:
+            BaiduTranslator 实例
+        """
+        settings = self._get_translation_settings()
+        proxy_config = self._get_proxy_config()
+        
+        return BaiduTranslator(
+            source_language='auto',
+            target_language=target_lang,
+            proxy_config=proxy_config,
+            app_id=settings.get('baiduAppId', ''),
+            api_key=settings.get('baiduApiKey', ''),
+            secret_key=settings.get('baiduSecretKey', ''),
         )
     
     def _get_llm_translator(self, config_id: str, target_lang: str) -> LLMTranslator:
@@ -119,7 +140,7 @@ class TranslationManager:
         
         Args:
             text: 要翻译的文本
-            provider: 翻译提供商（"google" 或 "llm"），默认使用设置中的值
+            provider: 翻译提供商（"google"、"baidu" 或 "llm"），默认使用设置中的值
             llm_config_id: LLM配置ID（provider为"llm"时使用）
             target_lang: 目标语言，默认使用设置中的值
             use_cache: 是否使用缓存
@@ -160,6 +181,9 @@ class TranslationManager:
         try:
             if provider == 'google':
                 translator = self._get_google_translator(target_lang)
+                result = translator.translate(text)
+            elif provider == 'baidu':
+                translator = self._get_baidu_translator(target_lang)
                 result = translator.translate(text)
             elif provider == 'llm':
                 if not llm_config_id:
@@ -228,6 +252,34 @@ class TranslationManager:
         """
         return self.cache.get_stats()
     
+    def get_baidu_usage(self) -> Dict[str, Any]:
+        """
+        获取百度翻译本月用量（本机统计）与免费额度估算。
+        
+        百度翻译开放平台未提供公开的用量查询接口，这里返回本应用调用百度翻译的
+        本地字符统计，并附带控制台链接供核对真实额度。
+        
+        Returns:
+            用量汇总字典
+        """
+        settings = self._get_translation_settings()
+        plan = settings.get('baiduPlan', 'unverified')
+        tracker = BaiduUsageTracker()
+        summary = tracker.get_summary(plan)
+        configured = bool(
+            settings.get('baiduAppId')
+            and (settings.get('baiduApiKey') or settings.get('baiduSecretKey'))
+        )
+        return {
+            'success': True,
+            **summary,
+            'configured': configured,
+            'authMode': 'api_key' if settings.get('baiduApiKey') else ('sign' if settings.get('baiduSecretKey') else 'none'),
+            'consoleUrl': BAIDU_CONSOLE_USAGE_URL,
+            'apiKeyUrl': BAIDU_CONSOLE_API_KEY_URL,
+            'note': '百度翻译未提供公开的用量查询接口，此处为本应用调用百度翻译的本地字符统计（按自然月累计）；实际额度与消费请以百度翻译开放平台控制台为准。',
+        }
+    
     def get_settings(self) -> Dict[str, Any]:
         """
         获取翻译设置
@@ -248,22 +300,10 @@ class TranslationManager:
             操作结果
         """
         try:
-            current_config = self.settings_manager.load_config()
-            
-            if 'translation' not in current_config:
-                current_config['translation'] = {}
-            
-            current_config['translation'].update(settings)
-            
-            self.settings_manager.save_config(current_config)
-            
-            logger.info(f"[TranslationManager] 翻译设置已更新: {settings}")
-            
-            return {
-                'success': True,
-                'message': '翻译设置已保存',
-                'settings': current_config['translation'],
-            }
+            result = self.settings_manager.update_translation_settings(settings)
+            if result.get('success'):
+                logger.info(f"[TranslationManager] 翻译设置已更新")
+            return result
         except Exception as e:
             error_msg = str(e)
             logger.error(f"[TranslationManager] 更新翻译设置失败: {error_msg}")
@@ -286,7 +326,7 @@ class TranslationManager:
         
         Args:
             items: 要翻译的条目列表，格式为 [{"id": "xxx", "text": "xxx"}, ...]
-            provider: 翻译提供商（"google" 或 "llm"），默认使用设置中的值
+            provider: 翻译提供商（"google"、"baidu" 或 "llm"），默认使用设置中的值
             llm_config_id: LLM配置ID（provider为"llm"时使用）
             target_lang: 目标语言，默认使用设置中的值
             use_cache: 是否使用缓存

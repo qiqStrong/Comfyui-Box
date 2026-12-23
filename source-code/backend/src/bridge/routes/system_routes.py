@@ -159,6 +159,10 @@ class SystemRoutes:
         """获取翻译缓存统计信息"""
         return self._system_domain.get_translation_cache_stats()
 
+    def get_baidu_usage(self):
+        """获取百度翻译本月用量（本机统计）与免费额度估算"""
+        return self._system_domain.get_baidu_usage()
+
     def get_version_settings(self):
         """获取版本设置"""
         return self._system_domain.get_version_settings()

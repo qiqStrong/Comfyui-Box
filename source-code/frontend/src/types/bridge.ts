@@ -2145,7 +2145,7 @@ export interface PyWebViewAPI {
   
   translate_text: (
     text: string,
-    provider?: 'google' | 'llm',
+    provider?: 'google' | 'baidu' | 'llm',
     llm_config_id?: string,
     target_lang?: string
   ) => Promise<{
@@ -2158,7 +2158,7 @@ export interface PyWebViewAPI {
   
   translate_batch: (
     items: { id: string; text: string }[],
-    provider?: 'google' | 'llm',
+    provider?: 'google' | 'baidu' | 'llm',
     llm_config_id?: string,
     target_lang?: string
   ) => Promise<{
@@ -2172,27 +2172,63 @@ export interface PyWebViewAPI {
   get_translation_settings: () => Promise<{
     success: boolean
     settings?: {
-      provider: 'google' | 'llm'
+      provider: 'google' | 'baidu' | 'llm'
       llmConfigId: string
       sourceLanguage: string
       targetLanguage: string
+      baiduAppId: string
+      baiduApiKey: string
+      baiduSecretKey: string
+      baiduPlan: string
+      hasBaiduApiKey?: boolean
+      hasBaiduSecretKey?: boolean
     }
   }>;
   
   update_translation_settings: (settings: {
-    provider?: 'google' | 'llm'
+    provider?: 'google' | 'baidu' | 'llm'
     llmConfigId?: string
     sourceLanguage?: string
     targetLanguage?: string
+    baiduAppId?: string
+    baiduApiKey?: string
+    baiduSecretKey?: string
+    baiduPlan?: string
   }) => Promise<{
     success: boolean
     message?: string
     settings?: {
-      provider: 'google' | 'llm'
+      provider: 'google' | 'baidu' | 'llm'
       llmConfigId: string
       sourceLanguage: string
       targetLanguage: string
+      baiduAppId: string
+      baiduApiKey: string
+      baiduSecretKey: string
+      baiduPlan: string
+      hasBaiduApiKey?: boolean
+      hasBaiduSecretKey?: boolean
     }
+  }>;
+  
+  get_baidu_usage: () => Promise<{
+    success: boolean
+    month?: string
+    usedChars?: number
+    requests?: number
+    plan?: string
+    planLabel?: string
+    quotaChars?: number
+    remainingChars?: number
+    quotaKnown?: boolean
+    source?: string
+    updatedAt?: string
+    configured?: boolean
+    authMode?: 'api_key' | 'sign' | 'none'
+    consoleUrl?: string
+    apiKeyUrl?: string
+    note?: string
+    error?: string
   }>;
   
   clear_translation_cache: () => Promise<{

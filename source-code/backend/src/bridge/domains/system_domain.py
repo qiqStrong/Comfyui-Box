@@ -609,7 +609,7 @@ class SystemDomain:
         
         Args:
             text: 要翻译的文本
-            provider: 翻译提供商（"google" 或 "llm"），默认使用设置中的值
+            provider: 翻译提供商（"google"、"baidu" 或 "llm"），默认使用设置中的值
             llm_config_id: LLM配置ID（provider为"llm"时使用）
             target_lang: 目标语言，默认使用设置中的值
             
@@ -681,7 +681,7 @@ class SystemDomain:
         
         Args:
             items: 要翻译的条目列表，格式为 [{"id": "xxx", "text": "xxx"}, ...]
-            provider: 翻译提供商（"google" 或 "llm"），默认使用设置中的值
+            provider: 翻译提供商（"google"、"baidu" 或 "llm"），默认使用设置中的值
             llm_config_id: LLM配置ID（provider为"llm"时使用）
             target_lang: 目标语言，默认使用设置中的值
             
@@ -753,6 +753,39 @@ class SystemDomain:
             logger.error(f"[API] 获取缓存统计失败: {e}")
             return {
                 "error": str(e)
+            }
+
+    def get_baidu_usage(self):
+        """
+        获取百度翻译本月用量（本机统计）与免费额度估算
+        
+        Returns:
+            dict: {
+                "success": bool,
+                "month": str,
+                "usedChars": int,
+                "requests": int,
+                "plan": str,
+                "planLabel": str,
+                "quotaChars": int,
+                "remainingChars": int,
+                "configured": bool,
+                "authMode": str,
+                "consoleUrl": str,
+                "apiKeyUrl": str,
+                "note": str
+            }
+        """
+        try:
+            from backend.src.core.translation import TranslationManager
+
+            manager = TranslationManager(self._settings_manager)
+            return manager.get_baidu_usage()
+        except Exception as e:
+            logger.error(f"[API] 获取百度翻译用量失败: {e}")
+            return {
+                "success": False,
+                "error": str(e),
             }
 
     def get_version_settings(self):

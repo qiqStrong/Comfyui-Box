@@ -701,8 +701,13 @@ export default function SystemSettingsPage() {
                 <TranslationSettings
                   provider={settings.translationProvider || 'google'}
                   llmConfigId={settings.translationLlmConfigId || ''}
+                  baiduAppId={settings.translationBaiduAppId || ''}
+                  baiduApiKey={settings.translationBaiduApiKey || ''}
+                  baiduSecretKey={settings.translationBaiduSecretKey || ''}
+                  baiduPlan={settings.translationBaiduPlan || 'unverified'}
                   onProviderChange={(provider) => setSettings({ ...settings, translationProvider: provider })}
                   onLlmConfigChange={(configId) => setSettings({ ...settings, translationLlmConfigId: configId })}
+                  onBaiduChange={(updates) => setSettings({ ...settings, ...updates })}
                 />
               </CardContent>
             </Card>
