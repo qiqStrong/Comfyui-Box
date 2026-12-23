@@ -215,6 +215,7 @@ __marimo__/
 
 # WorkBuddy 助手工作区（记忆、截图等本地数据）
 .workbuddy-ai/
+.workbuddy/
 
 # 运行环境检测工具解压产物（Comfyui-BoxDiag.exe 由 backend/scripts/diagnose_system.py + Comfyui-BoxDiag.spec 构建，不入库）
 Comfyui-Box运行环境检测/
