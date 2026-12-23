@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { VersionConfirmDialog } from './ConfirmDialog'
 import { VersionInfo } from '@/types/version'
 
@@ -25,7 +25,7 @@ vi.mock('react-i18next', () => ({
       }
       return translations[key] || key
     },
-  })),
+  }),
 }))
 
 const mockCurrentVersion: VersionInfo = {
@@ -101,7 +101,7 @@ describe('VersionConfirmDialog', () => {
     expect(screen.getByText('3. 自动重启 ComfyUI 进程')).toBeInTheDocument()
   })
 
-  it('应该在点击确认时调用 onConfirm', () => {
+  it('应该在点击确认时调用 onConfirm', async () => {
     const onOpenChange = vi.fn()
     const onConfirm = vi.fn()
 
@@ -119,7 +119,9 @@ describe('VersionConfirmDialog', () => {
     fireEvent.click(confirmButton)
 
     expect(onConfirm).toHaveBeenCalled()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
   })
 
   it('应该在点击取消时关闭对话框', () => {

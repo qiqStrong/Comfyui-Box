@@ -690,37 +690,6 @@ describe('BatchUpdateModal 属性测试', () => {
         }
       );
     });
-              // 等待组件初始化
-              await waitFor(() => {
-                expect(screen.queryByText('批量更新插件')).not.toBeNull();
-              }, { timeout: 1000 });
-
-              // 查找背景元素（backdrop）
-              const backdrop = container.querySelector('.fixed.inset-0.bg-black\\/50');
-              
-              if (backdrop) {
-                // 模拟点击背景
-                backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-                // 等待一小段时间
-                await new Promise(resolve => setTimeout(resolve, 100));
-
-                // 验证：onClose 不应该被调用
-                expect(onClose).not.toHaveBeenCalled();
-              }
-
-              return true;
-            } finally {
-              unmount();
-            }
-          }
-        ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
-      );
-    });
   });
 
   /**
