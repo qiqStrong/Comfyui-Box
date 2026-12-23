@@ -34,6 +34,7 @@
 │   ├── prompt\*.json + images\
 │   ├── workflows\*.json
 │   ├── system_prompts.json / active_system_prompts.json
+│   ├── translation\baidu_usage.json
 │   ├── snapshot_metadata.json
 │   ├── ai_assistant.db
 │   └── secrets\ai_fernet.key
@@ -121,6 +122,7 @@ resource\
 | `data/prompt/*.json`、`prompt/images` | 用户 | 否 | 是 | 否 | 提示词库 |
 | `data/workflows/*.json` | 用户 | 否 | 是 | 否 | 工作流元数据 |
 | `data/system_prompts.json`、`active_system_prompts.json` | 用户 | 否 | 是 | 否 | AI 系统提示词 |
+| `data/translation/baidu_usage.json` | 用户 | 是（可重新统计） | 否 | 是 | 百度翻译本地用量统计（按自然月） |
 | `data/snapshot_metadata.json` | 用户 | 否 | 是 | 否 | 快照元数据 |
 | `data/ai_assistant.db` | 用户 | 否 | 是 | 否 | AI 对话 / API Key |
 | `data/secrets/ai_fernet.key` | 用户（最不能丢） | 否 | **是** | 否 | 解密数据库 API Key |

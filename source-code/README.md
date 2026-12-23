@@ -4,7 +4,7 @@
 > 架构、命令、约定与调试方法见 [`AGENTS.md`](../AGENTS.md)；打包发布见 [`build_scripts/打包说明.md`](build_scripts/打包说明.md)。
 > 请勿在本文件里复制产品章节（规则见 [`README更新规范.md`](README更新规范.md)）。
 >
-> Last verified: 2026-11-01（本次整改后按 `git ls-files` 与本地实测命令核对；目录清单与测试命令均已复核）
+> Last verified: 2026-12-23（对照 commit 3704104；按 `git ls-files` 与本地实测命令核对，目录清单与测试命令均已复核）
 
 ## 该看哪个文档
 
@@ -21,8 +21,8 @@
 source-code/
 ├── frontend/            # React 19 + TypeScript + Vite 7 桌面端界面（npm run build → ../dist/）
 ├── backend/             # Python 3.12.x + pywebview + Flask 后端，入口 main.py
-│   ├── src/bridge/      # 暴露给前端的 class Api 与 controllers/
-│   ├── src/core/        # env / plugin / marketplace / ai / dependency / cache / updater ... 业务服务
+│   ├── src/bridge/      # 前端桥接：api.py 组合根 + routes/ 路由 Mixin + domains/ 六域实现 + controllers/
+│   ├── src/core/        # env / plugin（含统一插件任务池）/ marketplace / ai / translation / dependency / cache / updater ... 业务服务
 │   ├── src/utils/       # logger、paths、git_config、mingit_downloader 等
 │   ├── tests/           # pytest 套件（配置见 backend/pyproject.toml）
 │   ├── requirements.txt / requirements-test.txt / tox.ini

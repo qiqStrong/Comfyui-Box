@@ -2,7 +2,7 @@
 
 > 本文件是本仓库对 AI 编码代理的强制指令。开始任何工作前必须完整读取并遵守。
 >
-> **最后核验**：2026-12-22
+> **最后核验**：2026-12-23
 > **版本号**：本文不记录具体值，唯一事实来源是 `source-code/comfyui_box_version.py`
 
 ---
@@ -62,8 +62,9 @@ Comfyui-Box 是一个为 ComfyUI 设计的 Windows 桌面管理平台，核心�
 ### 核心功能
 
 - **环境管理**：多 ComfyUI 环境扫描、验证、启动
-- **插件市场**：搜索、安装、依赖分析与冲突检测
-- **AI 助手**：多模型支持（OpenAI、Ollama、智谱等）+ 联网搜索
+- **插件市场与插件管理**：搜索、安装、依赖分析与冲突检测；安装/更新/切换/卸载/启停/依赖安装统一走异步插件任务池（同插件串行、跨插件有界并发）
+- **多引擎翻译**：Google / LLM / 百度翻译（百度密钥加密存储、本地用量统计）
+- **AI 助手**：多模型支持（DeepSeek、Ollama、智谱等）+ 联网搜索
 - **工作流解析**：导入、分析、可视化 ComfyUI 工作流
 - **资产库**：图片/视频管理、NSFW 检测、批量操作、转入提示词库
 - **提示词库**：提示词管理与生成参数复用
@@ -273,6 +274,8 @@ logger.info(f"完整配置: {config}")
 | `backend/src/utils/security_utils.py` | 日志脱敏 `sanitize_for_log()` |
 | `backend/src/core/ai/security_utils.py` | API Key 掩码 `mask_api_key()` |
 
+**翻译服务密钥**：百度翻译的 APPID / API Key / 密钥由 `core/settings_manager.py` 调用 `core/ai/secret_store.py` 加密存储，桥接层只回传掩码（`_mask_baidu_secrets_for_frontend` / `_prepare_baidu_secrets_for_save`）。
+
 **兼容性约束（后续容易踩到）：**
 
 - 加密密钥是本机唯一的，换机、删除或替换密钥文件后，已存密钥**无法解密**，只能让用户重新填写
@@ -319,6 +322,15 @@ logger.info(f"完整配置: {config}")
 - **领域清单与边界规则**：以 `docs/architecture/api-domains.md` 为准（属于 A 类稳定约束，变更需同步更新）。
 - **自动守卫**：`source-code/backend/tests/unit/bridge/test_domains_contract.py` 校验方法暴露完整、
   签名一致、路由单行转发、领域方法名 MECE、领域实例私有；违反即失败。
+
+### 4.9 插件写操作与任务调度（必须遵守）
+
+- 一切会修改插件目录或 Python 环境的插件操作（安装、更新、切换分支/版本、卸载、启用/禁用、依赖安装、修改远端地址、批量更新）必须提交到 `core/plugin/plugin_task_pool.py` 的 `PluginTaskPool`，**禁止绕过任务池直接写插件目录**。
+- 同一插件按归一化 key（忽略大小写与 `.disabled` 后缀）严格 FIFO 串行，不同插件有界并发（默认 3）；旧的同步接口只做「提交 + 等待结果」的兼容包装。
+- 安装引擎 `InstallationEngine` 通过 `core/marketplace/install_task_pool.py` 适配同一任务池；应用级共享实例为 `get_shared_plugin_task_pool()`。
+- 任何 pip 安装（安装依赖、更新后补依赖、手动依赖安装）必须持有 `core/plugin/plugin_locks.py` 的 `PIP_INSTALL_LOCK`。
+- 插件缓存写回必须用 `PluginCache.update_plugins_cache()` 原子读改写，禁止跨线程直接 `load → 改 → save`。
+- 新增插件操作类桥接方法走插件域：提交 `submit_*`、队列快照 `get_plugin_tasks` / `get_install_tasks`、取消 `cancel_plugin_task`。
 
 ---
 
@@ -432,9 +444,9 @@ CI 用它回写 `version.json` 的 `download_url` / `file_size` / `file_hash`；
 | 根更新源 | `version.json` | `v1.0.x`（小写 v） | `scripts/sync_version.py` + CI 回填 |
 | 开发副本 | `source-code/version.json` | `V1.0.x` | 手写 |
 | npm 元数据 | `source-code/frontend/package.json` | `1.0.x`（无前缀） | `scripts/sync_version.py` |
-| 构建文档 | `source-code/build_scripts/打包说明.md` | `V1.0.x` | 手写 |
+| 构建文档 | `source-code/build_scripts/打包说明.md` | 不写具体版本号（运行时读取 `__version__`） | 无需同步 |
 
-**本文不记录版本号**，因此无需同步。上表 5 处中，`sync_version.py` 只自动覆盖 2 处，其余 3 处必须手工确认。
+**本文不记录版本号**，因此无需同步。上表 4 处版本号载体中，`sync_version.py` 只自动覆盖 2 处（根 `version.json` 与 `package.json`），其余 2 处（`comfyui_box_version.py`、`source-code/version.json`）必须手工确认。
 
 ---
 
@@ -459,7 +471,7 @@ CI 用它回写 `version.json` 的 `download_url` / `file_size` / `file_hash`；
 ### 7.2 开发 / 测试环境隔离红线
 
 - **禁止**把 dev / test 实例的 userdata（`config/environments.json`、`config/workflow_config.json`、`data_spaces` 等）指向用户正在使用的真实 ComfyUI 整合包或其正式 userdata（`%LOCALAPPDATA%\Comfyui-Box\userdata`）。
-- 测试必须使用独立沙盒：隔离的 ComfyUI 目录（少量代表性插件 + 工作流副本）+ 独立的用户数据副本。本地沙盒位于 `.workbuddy-ai/sandbox`（环境）与 `.workbuddy-ai/perf-test-userdata`（用户数据副本，其 `ds_legacy` 指向自身）。隔离配置示例见反馈清单「测试数据隔离整改」章节。
+- 测试必须使用独立沙盒：隔离的 ComfyUI 目录（少量代表性插件 + 工作流副本）+ 独立的用户数据副本。本地沙盒示例放在 `.workbuddy-ai/<沙盒名>`（测试结束后清理，下次按同一规则重建；用户数据副本的 `ds_legacy` 指向自身）。隔离配置示例见反馈清单「测试数据隔离整改」章节。
 - 测试实例统一用 `--user-data-dir <隔离目录> --instance-name <唯一名>` 启动，验证完立即停止；不得对真实插件目录执行更新 / 备份 / 恢复，不得在真实 input / output 目录做写入或删除。
 - 若测试已写入正式环境：必须在反馈文档登记影响清单（文件 / 时间 / 处理方式），能恢复的恢复，不能恢复的向用户说明。
 
@@ -471,6 +483,9 @@ CI 用它回写 `version.json` 的 `download_url` / `file_size` / `file_hash`；
 | `PluginManager` | `core/plugin/plugin_manager.py` | 插件安装、更新、启用/禁用 |
 | `DependencyAnalyzer` | `core/dependency/dependency_analyzer.py` | 依赖树分析、冲突检测 |
 | `ProcessManager` | `core/process_manager.py` | 子进程生命周期与日志捕获 |
+| `PluginTaskPool` | `core/plugin/plugin_task_pool.py` | 统一插件任务队列（安装/更新/切换/卸载/启停/依赖/远端/批量更新的串行与并发调度） |
+| `InstallationEngine` | `core/marketplace/installation_engine.py` | 插件安装执行（克隆、依赖安装、日志）；通过适配器接入统一任务池 |
+| `TranslationManager` | `core/translation/translation_manager.py` | 多引擎翻译（Google / LLM / 百度翻译）与百度本地用量统计 |
 
 **冲突分级**：`info`（无影响）/ `warning`（可能影响）/ `critical`（严重冲突），判定逻辑见 `core/dependency/conflict_detector.py`
 

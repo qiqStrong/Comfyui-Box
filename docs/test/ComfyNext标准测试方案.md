@@ -5,7 +5,7 @@
 | 项 | 内容 |
 |---|---|
 | 文档名称 | Comfyui-Box 标准测试方案 |
-| 版本 | v1.1 |
+| 版本 | v1.2 |
 | 基线日期 | 2026-12-03 |
 | 适用产品 | Comfyui-Box（Windows 桌面端） |
 | 配套文档 | [测试用例索引](testCase/README.md)、[问题模板索引](issue/README.md) |
@@ -16,6 +16,7 @@
 |---|---|---|
 | v1.0 | 2026-11-04 | 首版：按当前单机环境、现有自动化能力与 `quality.yml` 门禁编写 |
 | v1.1 | 2026-12-03 | 基线更新：ESLint 775 errors / 1214 warnings，vitest 494 failed / 1350 passed / 4 skipped（2026-12-03 实测）；同步 quality.yml 注释与步骤名、§12.2 准出标准及门禁清单 |
+| v1.2 | 2026-12-23 | 复核：新增插件统一任务池与百度翻译相关自动化测试（后端 `test_install_task_pool.py`、`test_plugin_unified_operations.py`、`test_baidu_translation.py`，前端 `InstallQueuePanel.test.tsx` 等）；业务模块补充插件管理与统一任务池、翻译（Google / LLM / 百度）；门禁结构未变，基线数字仍以 2026-12-03 实测为准 |
 
 ## 一、文档目的
 
@@ -41,7 +42,7 @@ Comfyui-Box 是 ComfyUI 的 Windows 管理平台，采用「单 Python 进程 + 
 | 媒体通道 | Flask `/gallery/thumbnail/<id>`、`/gallery/asset/<id>` 等只读路由 | 回环 HTTP |
 | 外部进程 | ComfyUI 子进程（默认 127.0.0.1:8188）、更新器 onefile | 由后端拉起 |
 
-核心业务模块：资产库（Gallery）、提示词库（Prompt）、工作流（Workflow）、系统设置、自动更新、窗口与图标、AI Key 安全、启动日志。
+核心业务模块：资产库（Gallery）、提示词库（Prompt）、工作流（Workflow）、插件管理与插件市场（统一插件任务池）、翻译（Google / LLM / 百度）、系统设置、自动更新、窗口与图标、AI Key 安全、启动日志。
 
 ## 三、测试目标
 

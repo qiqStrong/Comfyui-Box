@@ -17,8 +17,8 @@
 |:---|:---|:---|
 | 密钥日志脱敏 | 已实现 `mask_api_key()`，前端侧亦以 `'***'` 掩码 | `src/core/ai/security_utils.py:13`（实测存在于 HEAD）、`frontend/src/stores/useAPIConfigStore.ts:916,1004` |
 | 运行时数据目录不入库 | `source-code/.gitignore:16` 的 `data/` 已覆盖 `data/secrets/ai_fernet.key` | 实测 `git check-ignore -v` → 命中 `source-code/.gitignore:16`；该规则在 HEAD 即存在 |
-| 应用自动更新默认关闭 | `autoUpdate` 默认 `False`，与 `README.md:151` 表述一致 | `src/core/settings_manager.py:47`（未被在途改动触及） |
-| README 单一事实来源 | 已确立并声明维护规则 | `README.md:218`、`source-code/README更新规范.md` |
+| 应用自动更新默认关闭 | `autoUpdate` 默认 `False`，与 `README.md:156` 表述一致 | `src/core/settings_manager.py:47`（未被在途改动触及） |
+| README 单一事实来源 | 已确立并声明维护规则 | `README.md:223`、`source-code/README更新规范.md` |
 
 **一处「疑似风险」经核实排除**：`git config` 中 `filter.lfs.*` 且 `filter.lfs.required=true` 属**用户全局配置**，仓库内无 `.gitattributes`、无 LFS 跟踪对象（实测 `ls .gitattributes` → 不存在）。不应作为整改项，也不要在仓库里新增 LFS 配置。
 
@@ -124,7 +124,7 @@
 
 **影响**：本 fork 的 `.github/workflows/update-version.yml` 会写自己仓库的 `version.json`；客户端读取的是同一仓库（当前 HEAD 已指向 `qiqStrong/Comfyui-Box`）。若用户手动开启更新检查，得到的是**本 fork 发布的构建产物**——但 release 资产需人工上传，否则下载链接 404。
 
-**现状缓解**：`autoUpdate` 默认 `False`（`settings_manager.py:47`），且 `README.md:151` 已声明默认关闭——这条文档表述与代码一致，已核对。
+**现状缓解**：`autoUpdate` 默认 `False`（`settings_manager.py:47`），且 `README.md:156` 已声明默认关闭——这条文档表述与代码一致，已核对。
 
 **Phase 1 归属**：安全基线（供应链一致性）。
 
@@ -181,7 +181,7 @@
 
 ### R-10 · 构建产物与运行时数据混入版本控制 · 中 / high 置信
 
-**证据**（计数为实测 `git ls-files`）：跟踪文件共 **1195**；其中 `.pyc` **0 个**；`source-code/dist/` + `source-code/build/` 产物 **0 个**；`source-code/data/` 整目录被忽略，**0 个文件仍被跟踪**（种子数据已迁移至 `source-code/backend/data/`，其中仅 `active_system_prompts.json`、`system_prompts.json` 两个文件被跟踪）。
+**证据**（计数为实测 `git ls-files`，2026-12-23 复核为 **1145**）：跟踪文件共 **1145**；其中 `.pyc` **0 个**；`source-code/dist/` + `source-code/build/` 产物 **0 个**；`source-code/data/` 整目录被忽略，**0 个文件仍被跟踪**（种子数据已迁移至 `source-code/backend/data/`，其中仅 `active_system_prompts.json`、`system_prompts.json` 两个文件被跟踪）。
 
 **当前工作区状态（2026-12-03）**：`git status --short` 实测无已跟踪文件改动，仅有 3 个未跟踪文档（本核对报告、质量评分报告、CLAUDE_vs_AGENTS 对比报告——后者用户明确不管）。工作区干净，「工作区干净」前置条件可用。
 

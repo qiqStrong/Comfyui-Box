@@ -24,9 +24,9 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
       }
     }
 
-    aiProviders = softwareSystem "AI 服务商 API" "OpenAI / Ollama / 讯飞星火 / 火山引擎 / 智谱GLM / iFlow / xflow 等，OpenAI 兼容协议" {
+    aiProviders = softwareSystem "AI 服务商 API" "DeepSeek / 阿里云百炼 / 硅基流动 / 智谱 / 火山引擎 / Agnes AI / OpenRouter / Ollama / LM Studio / OpenAI 兼容接口等，旧版讯飞星火/iFlow/xflow 兼容" {
       tags "ExternalSystem"
-      properties { state "current" confidence "high" sourceRefs "README.md:109" }
+      properties { state "current" confidence "high" sourceRefs "README.md:113" }
     }
 
     github = softwareSystem "GitHub" "插件仓库、Release 资源、raw version.json、GitHub API（Token 提升配额）" {
@@ -36,12 +36,12 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
 
     pypi = softwareSystem "PyPI 及镜像源" "依赖安装与缺失依赖修复，支持国内镜像 fallback" {
       tags "ExternalSystem"
-      properties { state "current" confidence "medium" sourceRefs "README.md:93" }
+      properties { state "current" confidence "medium" sourceRefs "README.md:97" }
     }
 
     civitai = softwareSystem "Civitai" "LoRA 模型元数据、预览图与触发词来源" {
       tags "ExternalSystem"
-      properties { state "current" confidence "medium" sourceRefs "README.md:104" }
+      properties { state "current" confidence "medium" sourceRefs "README.md:108" }
     }
 
     nexus = softwareSystem "Comfyui-Box" "绿色免安装的 Windows 桌面应用（PyInstaller onedir）" {
@@ -73,16 +73,16 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
         }
       }
 
-      bridgeApi = container "pywebview 桥门面" "单一 Api 类 8097 行 / 412 顶层 def（总 def 420），聚合 11 个 bridge 控制器暴露给前端 JS" "Python" {
+      bridgeApi = container "pywebview 桥门面" "Api 组合根 214 行 + 6 个路由 Mixin / 6 个领域类（423 个公共方法），聚合 11 个 bridge 控制器暴露给前端 JS" "Python" {
         tags "TrustBoundary"
         properties {
           state "current"
           confidence "high"
-          sourceRefs "source-code/backend/src/bridge/api.py (wc -l=8097, top-level def=412 / total def=420), source-code/backend/src/bridge/controllers/ (11 控制器), source-code/backend/main.py:817"
+          sourceRefs "source-code/backend/src/bridge/api.py (wc -l=214, 组合根), source-code/backend/src/bridge/domains/ (6 领域, 423 公共方法), source-code/backend/src/bridge/controllers/ (11 控制器), source-code/backend/main.py:941 (js_api=api)"
         }
       }
 
-      coreSvc = container "领域服务层" "环境/进程/插件/市场/工作流/LoRA/资产库/依赖/监控/救援/版本/设置/Git 等核心逻辑" "Python" {
+      coreSvc = container "领域服务层" "环境/进程/插件（含统一任务池）/市场/工作流/LoRA/资产库/依赖/翻译/监控/救援/版本/设置/Git 等核心逻辑" "Python" {
         properties {
           state "current"
           confidence "high"
@@ -151,7 +151,7 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
         note "SPA 兜底路由会把未命中路径回落到 index.html"
       }
     }
-    spa -> bridgeApi "调用 412 顶层 def / 420 总 def（业务 API 主通道）" "window.pywebview.api，WebView2 内联通信（sync），非 HTTP、无鉴权、无来源校验" {
+    spa -> bridgeApi "调用 423 个公共方法（业务 API 主通道）" "window.pywebview.api，WebView2 内联通信（sync），非 HTTP、无鉴权、无来源校验" {
       properties {
         confidence "high"
         sourceRefs "source-code/frontend/src/services/bridge.ts, source-code/frontend/src/api/dependencyApi.ts (头注释: 通过 pywebview JS Bridge 通信), source-code/backend/src/bridge/api.py"
@@ -185,7 +185,7 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
       }
     }
     coreSvc -> aiProviders "provider 适配器转发对话/流式响应" "HTTPS（讯飞星火另用 WebSocket 流式）" {
-      properties { confidence "medium" sourceRefs "README.md:109 与 src/core/ai/providers/ 目录结构" }
+      properties { confidence "medium" sourceRefs "README.md:113 与 src/core/ai/providers/ 目录结构" }
     }
 
   }

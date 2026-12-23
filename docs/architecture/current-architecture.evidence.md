@@ -2,6 +2,8 @@
 
 配套 `current-architecture.structurizr.dsl`。每条给出 **验证方式**，区分「亲自读码」「实测」「复核后采纳」。
 
+> 2026-12-23 复核：桥接领域分层（提交 `0029c14`）与 V1.0.29 后，已更新 `bridgeApi` 规模/方法数、仓库跟踪文件数与 workflow 数；其余 `file:line` 锚点为 2026-11-01 基线 `88bdb15`，随代码演进可能偏移。
+
 **验证方式图例**
 - `读码` — 本人直接打开该文件并核对该行内容。
 - `实测` — 离线运行确定性探针得到运行时行为（见文末）。
@@ -15,14 +17,14 @@
 | 桌面壳进程 `shell` | `source-code/backend/main.py:378`（`main()`）、`597-598`、`805-817`、`1203` | high | 读码 + grep 锚点 |
 | 前端 SPA `spa` | `source-code/frontend/package.json`、`source-code/frontend/vite.config.ts:15,17`（`base:'./'`、`outDir:'../dist'`） | high | 读码 |
 | 回环服务 `mediaSrv` | `source-code/backend/src/utils/http_server.py:19-44`（端口自 5000 探测）、`31-33`（`ALLOWED_CORS_ORIGINS` 白名单正则）、`199-202`（`CORS(self.app, resources={r"/*": {origins: …}})`，`supports_credentials=False`）、`49`（`_resolve_within()` 路径收敛）、`381`（catch-all `/<path:path>`）、`300`（`make_server('127.0.0.1', …)`） | high | 读码 + 实测 |
-| 桥门面 `bridgeApi` | `source-code/backend/src/bridge/api.py`（`wc -l`=8097、顶层 def 412 / 总 def 420）、`src/bridge/controllers/`（11 控制器）、`main.py:817`（`js_api=api`） | high | 聚合 + 读码 |
+| 桥门面 `bridgeApi` | `source-code/backend/src/bridge/api.py`（214 行组合根）、`src/bridge/domains/`（6 领域、423 个公共方法）、`src/bridge/controllers/`（11 控制器）、`main.py:941`（`js_api=api`） | high | 聚合 + 读码 |
 | 领域服务 `coreSvc` | `source-code/backend/src/core/` | high | 读码（目录职责按文件名与调用点归并） |
 | 独立更新器 `updater` | `source-code/backend/updater/updater.py:484,599-680`、`updater/updater.spec:75-99`、`src/core/updater/update_controller.py:258-286` | high | 读码 + 复核 |
 | SQLite 库 `sqliteDb` | `source-code/backend/src/core/ai/database.py:15`（`DB_PATH = get_data_dir()/"ai_assistant.db"`） | high | 读码 |
 | 配置目录 `cfgStore` | `source-code/backend/src/utils/paths.py:166-197`（开发 `backend/config` / 打包 `exe 同级 config`）、`src/core/settings_manager.py:47`（`"autoUpdate": False`） | high | 读码 |
 | 本机密钥 `keyStore` | `src/core/ai/secret_store.py:4-16, 44, 62, 71-116`（`icacls /inheritance:r /grant:r {principal}:F`）、`134-183`（原子写）；忽略规则 `source-code/.gitignore:16` | high | 读码 + 实测 `git check-ignore`；已被 git 跟踪，提交于 `10f6df2` → **在基线中** |
 | ComfyUI `comfyui` | `src/core/process/comfyui_process.py:33`（`subprocess.Popen` 类型）、`40`（`self.port=8188`）、`362`（启动）、`537`/`1415`（`sock.connect_ex(('127.0.0.1', port))` 探活）、`1382-1397`（端口解析） | high | 读码 + 复核 |
-| GitHub 等外部系统 | `src/core/updater/update_checker.py:16`（`VERSION_JSON_URL`）、`149-153`；`README.md:93,104,109-110` | high / medium | 读码；Civitai、PyPI 仅依 README 表述 → medium |
+| GitHub 等外部系统 | `src/core/updater/update_checker.py:16`（`VERSION_JSON_URL`）、`149-153`；`README.md:97,108,113-114` | high / medium | 读码；Civitai、PyPI 仅依 README 表述 → medium |
 
 ## 关系证据
 
@@ -37,7 +39,7 @@
 | `coreSvc → github` 下载更新包 | `update_checker.py:16,149-153`、`update_downloader.py:433,550`（`requests.get`） | high | 读码 |
 | `coreSvc → sqliteDb` / `cfgStore` / `keyStore` | `ai/database.py:15`、`utils/paths.py:166-197`、`ai/secret_store.py:162-183` | high | 读码 |
 | `coreSvc → comfyui` 进程管理 | `comfyui_process.py:362`、`1382-1397` | high | 读码 |
-| `coreSvc → aiProviders` 协议细节 | `README.md:109` + `src/core/ai/providers/` 目录 | medium | 未逐个 provider 读实现 → 显式降级 |
+| `coreSvc → aiProviders` 协议细节 | `README.md:113` + `src/core/ai/providers/` 目录 | medium | 未逐个 provider 读实现 → 显式降级 |
 
 ## 实测记录（离线，无网络）
 
@@ -62,11 +64,11 @@
 
 | 事实 | 值 | 命令 |
 |:---|:---|:---|
-| 仓库跟踪文件总数 | 1195 | `git ls-files \| wc -l` |
+| 仓库跟踪文件总数 | 1145 | `git ls-files \| wc -l` |
 | 被跟踪的 `.pyc` | 0 | `git ls-files \| grep -c '\.pyc$'` |
 | 被跟踪的 `source-code/dist` + `build` 产物 | 0 | `git ls-files \| grep -E '^source-code/(dist\|build)/' \| wc -l` |
-| 根 `.github/workflows` | 5 个，含 `quality.yml`（tsc/ESLint/vitest + pytest）；其余 4 个为定时/数据同步类 | `ls .github/workflows/` |
-| 非根 workflow 目录 | `source-code/.github/workflows/update-version.yml`（与根同名、永不触发的遗留副本） | `git ls-files \| grep workflows/` |
+| 根 `.github/workflows` | 6 个，含 `quality.yml`（tsc/ESLint/vitest + pytest）；其余 5 个为发布构建/版本回填/定时数据同步类（`build-release.yml`、`update-version.yml`、`sync_pytorch_versions.yml`、`update_comfyui_release.yml`、`update_nodes.yml`） | `ls .github/workflows/` |
+| 非根 workflow 目录 | 无（原 `source-code/.github/workflows/update-version.yml` 遗留副本已删除） | `git ls-files \| grep workflows/` |
 | `data/` 目录 | `source-code/data/` 0 个被跟踪；种子数据迁移至 `source-code/backend/data/`（2 个文件：`active_system_prompts.json`、`system_prompts.json`） | `git ls-files \| grep -E '^source-code/(data\|backend/data)/'` |
 
 ## 基线与工作区的分叉台账

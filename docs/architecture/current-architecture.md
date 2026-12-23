@@ -31,29 +31,30 @@ Windows 绿色免安装桌面应用：**单个 Python 进程**（`main.py:378`�
 
 | 通道 | 协议 | 暴露范围 | 鉴权 |
 |:---|:---|:---|:---|
-| SPA → 桥（412 顶层 def / 420 总 def） | `window.pywebview.api`，WebView2 内联 | 仅窗口内 JS | 无（依赖「页面是我自己加载的」这一前提） |
+| SPA → 桥（423 个公共方法，6 个领域） | `window.pywebview.api`，WebView2 内联 | 仅窗口内 JS | 无（依赖「页面是我自己加载的」这一前提） |
 | SPA/任意来源 → 回环服务 | HTTP，`127.0.0.1:{5000 起自动探测}` | 本机任意进程 + 任意浏览器页面 | 无 |
 
 回环服务只托管静态文件与媒体预览（`http_server.py:242-381` 的 7 组路由），**不含业务 API**。这一点决定了它的影响面是「读文件」而不是「调用能力」。
 
 ### 3. 桥是事实上的信任边界
 
-`src/bridge/api.py` 是 8097 行、412 个顶层 def（总 def 420）的单一门面（实测 `wc -l` 与 `grep -cE "^    def |^def "`），聚合 11 个控制器（`src/bridge/controllers/`，实测文件数）。其中存在接收任意文件路径或 URL 的方法（如 `api.py:2367` 写 `model_paths.yaml`、`api.py:2717` 按路径读日志、`api.py:3262` 打开任意目录）。这些能力**只对窗口内 JS 开放**，因此它们本身不是远程入口，而是「一旦前端被注入即等于本机文件操作」的放大面。
+`src/bridge/api.py` 是 214 行的组合根（仅 `__init__`、`set_window` 与少量私有包装；2026-12-23 复核），按领域分层：`bridge/routes/*_routes.py` 的 6 个路由 Mixin 暴露 423 个公共方法，实现分在 `bridge/domains/` 的 6 个领域类（`AiDomain` / `PluginMarketDomain` / `ContentDomain` / `SystemDomain` / `EnvironmentDomain` / `WindowDomain`），底层聚合 11 个控制器（`src/bridge/controllers/`）。其中存在接收任意文件路径或 URL 的方法（如 `domains/environment_domain.py` 的 `write_model_paths_yaml` 写模型路径 YAML、`domains/window_domain.py::open_log_file` 按路径读日志、`domains/window_domain.py::open_folder` 打开任意目录）。这些能力**只对窗口内 JS 开放**，因此它们本身不是远程入口，而是「一旦前端被注入即等于本机文件操作」的放大面。
 
 ### 4. 数据落在三类位置
 
 - SQLite `data/ai_assistant.db`（`src/core/ai/database.py:15`）——会话与 AI 配置，`api_key` 以 `encrypted:` 前缀存 Fernet 密文。
 - 明文 JSON 配置 `backend/config`（开发）/ `exe 同级 config`（打包）（`src/utils/paths.py:166-197`）——`autoUpdate` 默认 `false`（`settings_manager.py:47`）。
 - 本机密钥文件 `data/secrets/ai_fernet.key`（`secret_store.py:44, 62`）——首用生成、原子写、`icacls /inheritance:r` 只授权当前用户（`secret_store.py:71-116`），已被 `source-code/.gitignore:16` 的 `data/` 覆盖。
+- 翻译本地用量统计 `data/translation/baidu_usage.json`（`core/translation/baidu_usage.py`，按自然月累计，原子写入）。
   **注意状态**：该修复已以独立提交 `10f6df2` 进入基线；当前 HEAD 上 `config_manager.py` 无 `_ENCRYPTION_KEY` 命中，`secret_store.py` 已被 git 跟踪。历史暴露的固定密钥无法追回（详见 `risk-register.md` R-12）。
 
 ### 5. 后台并发是常驻线程，不是进程池
 
-Flask 服务线程（`http_server.py:289-301`）、插件市场后台预取（`main.py:640-647`）、监控采集 1s 轮询（`monitor_collector.py:47, 58, 155`）、WebView 健康检查与窗口重置线程（`main.py:1088, 1179`）、ComfyUI 日志读取线程。全部与主进程同生共死，无独立伸缩单元。
+Flask 服务线程（`http_server.py:289-301`）、插件市场后台预取（`main.py:640-647`）、监控采集 1s 轮询（`monitor_collector.py:47, 58, 155`）、WebView 健康检查与窗口重置线程（`main.py:1088, 1179`）、ComfyUI 日志读取线程；插件写操作由常驻线程池 `PluginTaskPool`（`core/plugin/plugin_task_pool.py`，默认 3 并发、同插件严格串行）调度，pip 安装由进程级 `PIP_INSTALL_LOCK`（`core/plugin/plugin_locks.py`）串行。全部与主进程同生共死，无独立伸缩单元。
 
 ## 外部依赖清单
 
-ComfyUI（托管）、AI 服务商 API、GitHub（raw `version.json` / Release 资源 / 插件仓库 / API）、PyPI 及镜像、Civitai、搜索引擎（DuckDuckGo 默认可用，Google/Tavily 需密钥，`README.md:110`）。
+ComfyUI（托管）、AI 服务商 API、GitHub（raw `version.json` / Release 资源 / 插件仓库 / API）、PyPI 及镜像、Civitai、百度翻译开放平台、搜索引擎（DuckDuckGo 默认可用，Google/Tavily 需密钥，`README.md:114`）。
 
 ## 假设与未知
 
@@ -63,7 +64,7 @@ ComfyUI（托管）、AI 服务商 API、GitHub（raw `version.json` / Release �
 | 前端 iframe 直连 ComfyUI | **high** | `WorkspaceFrame.tsx:6, 35, 190-193` 明确跨域 iframe + `postMessage` |
 | 打包产物的最终文件布局 | **medium** | 依 `.spec` 与 `main.py:548-556` 路径回落逻辑推得，未实机跑完整构建验证 |
 | `dist` 内 SPA 与 `_MEIPASS` 的实际解析优先级 | **medium** | `main.py:548-556` 三档回落，未逐一执行 |
-| AI provider 各自的协议细节 | **medium** | 依目录结构 + `README.md:109`，未逐个 provider 读实现 |
+| AI provider 各自的协议细节 | **medium** | 依目录结构 + `README.md:113`，未逐个 provider 读实现 |
 
 ## 局限
 
