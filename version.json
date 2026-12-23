@@ -1,8 +1,8 @@
 {
   "version": "v1.0.27",
-  "published_at": "2026-12-22T15:06:01Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.26/Comfyui-Box-v1.0.26-win64.zip",
-  "file_size": 119089435,
-  "file_hash": "ec7421375c98276ed20ded019c78378cc41cfbd2f93e3f42a326b9432569a6e4",
-  "release_notes": "## V1.0.26\n\n### 修复\n- 点击侧栏菜单卡在旧页 / 长时间无响应：关闭路由过渡，导航立即显示加载态并新增路由错误边界，chunk 失败给出重载入口。\n- 打包门禁稳定性修复。\n\n### 新增\n- 侧栏两级分组菜单；外观「界面排版」设置；日志中心（查看/清理/备份/规则展示）；终端页跳转 ComfyUI 日志入口。\n"
+  "published_at": "2026-12-23T01:45:00Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.27/Comfyui-Box-v1.0.27-win64.zip",
+  "file_size": 119093816,
+  "file_hash": "6799410a0cc197527239b4bd33a3654b3031223d7726680e06ca2b13be57dc51",
+  "release_notes": "## V1.0.27\n\n### 修复\n- Agnes AI 默认 Base URL 改用中国大陆节点 https://apihub.agnes-ai.cn/v1：国际站 apihub.agnes-ai.com 在国内网络下 SSL 握手失败/超时，导致刷新模型列表报网络错误；国内节点可直连，原有 API Key 与模型名不变。\n\n### 新增\n- AI 服务商列表更新：新增 DeepSeek、阿里云百炼、硅基流动、Agnes AI、OpenRouter、LM Studio（本地模型免 API Key），移除常见列表中的 xFlow/iFlow（旧配置仍兼容）。\n"
 }
