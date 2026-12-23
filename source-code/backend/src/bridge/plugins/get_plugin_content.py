@@ -26,7 +26,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {}
 __all__ = ['NODE_CLASS_MAPPINGS', 'NODE_DISPLAY_NAME_MAPPINGS', 'WEB_DIRECTORY']
 '''
 
-BRIDGE_PLUGIN_VERSION = "1.5.7"
+BRIDGE_PLUGIN_VERSION = "1.5.8"
 
 INIT_PY_CONTENT = INIT_PY_CONTENT.replace("__BRIDGE_PLUGIN_VERSION__", BRIDGE_PLUGIN_VERSION)
 
@@ -41,6 +41,154 @@ BRIDGE_JS_CONTENT = '''/**
  * 
  * 注意：此文件由 Comfyui-Box 自动部署，请勿手动修改
  */
+
+// ============================================
+// File System Access API Polyfill（跨域 iframe 工作台兼容）
+// ============================================
+// Chromium 禁止跨源 iframe 调用 showOpenFilePicker / showSaveFilePicker
+// （SecurityError: Cross origin sub frames aren't allowed to show a file picker）。
+// Comfyui-Box 工作台是用跨源 iframe 加载 ComfyUI 的，这里在嵌入式 iframe 中
+// 把两个 API 降级为普通 input[type=file] 选择与 Blob 下载，兼容使用它们的节点插件。
+(function() {
+    let embedded = false;
+    try {
+        embedded = !!(window.parent && window.parent !== window);
+    } catch (e) {
+        embedded = true;
+    }
+    if (!embedded) return;
+
+    function makeAbortError() {
+        try {
+            return new DOMException('The user aborted a request.', 'AbortError');
+        } catch (e) {
+            const err = new Error('The user aborted a request.');
+            err.name = 'AbortError';
+            return err;
+        }
+    }
+
+    function makeFileHandle(file) {
+        return {
+            kind: 'file',
+            name: file.name,
+            __comfyuiBoxPolyfill: true,
+            getFile: async function() { return file; },
+            queryPermission: async function() { return 'granted'; },
+            requestPermission: async function() { return 'granted'; },
+            isSameEntry: async function(other) {
+                return !!(other && other.kind === 'file' && other.name === file.name);
+            }
+        };
+    }
+
+    function buildAccept(types) {
+        const parts = [];
+        if (Array.isArray(types)) {
+            for (const type of types) {
+                if (!type || !type.accept) continue;
+                const accept = type.accept;
+                if (typeof accept === 'string') {
+                    parts.push(accept);
+                } else if (accept && typeof accept === 'object') {
+                    for (const key of Object.keys(accept)) {
+                        const value = accept[key];
+                        if (Array.isArray(value)) {
+                            for (const item of value) {
+                                if (item) parts.push(String(item));
+                            }
+                        } else if (value) {
+                            parts.push(String(value));
+                        }
+                    }
+                }
+            }
+        }
+        return Array.from(new Set(parts)).join(',');
+    }
+
+    window.showOpenFilePicker = async function(options) {
+        const opts = options || {};
+        return new Promise(function(resolve, reject) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.style.display = 'none';
+            if (opts.multiple) input.multiple = true;
+            const accept = buildAccept(opts.types);
+            if (accept) input.accept = accept;
+            let settled = false;
+            function cleanup() {
+                input.removeEventListener('change', onChange);
+                input.removeEventListener('cancel', onCancel);
+                if (input.parentNode) input.parentNode.removeChild(input);
+            }
+            function onChange() {
+                if (settled) return;
+                const files = Array.from(input.files || []);
+                if (!files.length) {
+                    settled = true;
+                    cleanup();
+                    reject(makeAbortError());
+                    return;
+                }
+                settled = true;
+                const handles = files.map(makeFileHandle);
+                cleanup();
+                resolve(handles);
+            }
+            function onCancel() {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                reject(makeAbortError());
+            }
+            input.addEventListener('change', onChange);
+            input.addEventListener('cancel', onCancel);
+            document.body.appendChild(input);
+            input.click();
+        });
+    };
+
+    window.showSaveFilePicker = async function(options) {
+        const opts = options || {};
+        const suggestedName = opts.suggestedName || 'download';
+        return {
+            kind: 'file',
+            name: suggestedName,
+            __comfyuiBoxPolyfill: true,
+            getFile: async function() { return new File([], suggestedName); },
+            queryPermission: async function() { return 'granted'; },
+            requestPermission: async function() { return 'granted'; },
+            isSameEntry: async function(other) {
+                return !!(other && other.kind === 'file' && other.name === suggestedName);
+            },
+            createWritable: async function() {
+                const writableChunks = [];
+                return {
+                    write: async function(data) {
+                        if (data instanceof Blob) writableChunks.push(data);
+                        else if (typeof data === 'string') writableChunks.push(data);
+                        else if (data && typeof data.arrayBuffer === 'function') writableChunks.push(await data.arrayBuffer());
+                        else writableChunks.push(String(data));
+                    },
+                    close: async function() {
+                        const blob = new Blob(writableChunks, { type: 'application/octet-stream' });
+                        const url = URL.createObjectURL(blob);
+                        const anchor = document.createElement('a');
+                        anchor.href = url;
+                        anchor.download = suggestedName;
+                        anchor.style.display = 'none';
+                        document.body.appendChild(anchor);
+                        anchor.click();
+                        if (anchor.parentNode) anchor.parentNode.removeChild(anchor);
+                        setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+                    },
+                    abort: async function() {}
+                };
+            }
+        };
+    };
+})();
 
 // ============================================
 // Electron API Polyfill（桌面版兼容）
