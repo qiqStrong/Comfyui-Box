@@ -27,9 +27,9 @@
 | 内容资源 | `routes/content_routes.py` | `domains/content_domain.py` / `ContentDomain` | 121 |
 | 应用设置与维护 | `routes/system_routes.py` | `domains/system_domain.py` / `SystemDomain` | 68 |
 | 环境与运行时 | `routes/environment_routes.py` | `domains/environment_domain.py` / `EnvironmentDomain` | 97 |
-| 窗口与桌面外壳 | `routes/window_routes.py` | `domains/window_domain.py` / `WindowDomain` | 59 |
+| 窗口与桌面外壳 | `routes/window_routes.py` | `domains/window_domain.py` / `WindowDomain` | 60 |
 
-合计 **423** 个公共方法（2026-12-23 实测：按各领域类非下划线方法统计，契约测试逐方法校验）。
+合计 **424** 个公共方法（2026-12-23 实测：按各领域类非下划线方法统计，契约测试逐方法校验）。
 
 边界规则：
 
@@ -37,7 +37,7 @@
 - 翻译设置与执行都在设置域；
 - 插件管理与市场同属插件域；
 - 版本/依赖/救援/ComfyUI 启停都在环境域（都是维护 ComfyUI 运行环境）；
-- 通用桌面壳能力（窗口/托盘/对话框/图片另存/iframe/监控窗/快捷方式/应用信息/`open_log_file`）归窗口与桌面外壳域；
+- 通用桌面壳能力（窗口/托盘/对话框/图片另存/iframe/监控窗/快捷方式/应用信息/`open_log_file`/`open_html_preview`（工作台空白弹窗内容写临时页并打开））归窗口与桌面外壳域；
 - 插件任务队列（安装/更新/切换/卸载/启停/依赖/远端/批量更新的异步提交 `submit_*`、队列快照 `get_plugin_tasks` / `get_install_tasks`、取消 `cancel_plugin_task`）归插件域；
 - 百度翻译用量查询 `get_baidu_usage` 与翻译设置、翻译执行同属应用设置与维护域。
 
@@ -85,4 +85,4 @@
 
 - `source-code/scripts/check_undefined_names.py`：离线 F821 等价扫描（backend/src + main.py），CI `quality.yml` 执行；
 - `source-code/backend/tests/unit/bridge/test_domains_contract.py`：除结构/签名外，使用 `MagicMock` 领域对象逐一
-  调用全部 423 个路由方法，校验仅访问领域对象、参数完整透传、返回值透传。
+  调用全部 424 个路由方法，校验仅访问领域对象、参数完整透传、返回值透传。

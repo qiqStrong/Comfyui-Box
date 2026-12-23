@@ -332,6 +332,16 @@ logger.info(f"完整配置: {config}")
 - 插件缓存写回必须用 `PluginCache.update_plugins_cache()` 原子读改写，禁止跨线程直接 `load → 改 → save`。
 - 新增插件操作类桥接方法走插件域：提交 `submit_*`、队列快照 `get_plugin_tasks` / `get_install_tasks`、取消 `cancel_plugin_task`。
 
+### 4.10 工作台跨源 iframe 能力约束（必须遵守）
+
+- 工作台以**跨源 iframe** 直连 ComfyUI（不采用反向代理）；Chromium 会把 Permissions Policy 能力默认限制在 iframe 自身来源，缺少委派时调用直接抛策略错误（表现为按钮点了没反应），不是偶发问题。
+- iframe 的 `allow` 清单唯一来源是 `frontend/src/components/workspace/WorkspaceFrame.tsx` 的 `WORKSPACE_IFRAME_ALLOW_FEATURES`，必须显式委派：`clipboard-read / clipboard-write / downloads / fullscreen / autoplay / picture-in-picture / camera / microphone / display-capture`。新增依赖受限 Web API 的插件或前端功能时，先核对该清单，并同步常量与 `frontend/src/__tests__/WorkspaceFrame.iframeCaps.test.tsx`。
+- 跨源 iframe **不能靠 `allow` 解除**、只能在 Bridge 插件（`backend/src/bridge/plugins/get_plugin_content.py`）降级或回退的能力：
+  - `showOpenFilePicker` / `showSaveFilePicker`：降级为 `input[type=file]` 与 Blob 下载（1.5.8 起）；
+  - 无参 `window.open()`：收集 `document.write` 内容转交主窗口 `open_html_preview` 打开临时页（1.5.9 起）；
+  - `showDirectoryPicker`、跨源 iframe 的 `Notification` 权限请求不可用，只能降级/回退。
+- 新增降级逻辑时同步升 `BRIDGE_PLUGIN_VERSION` 并更新 `backend/tests/unit/bridge/test_bridge_plugin_content.py`；新增桥接窗口方法时同步 `docs/architecture/api-domains.md` 的方法计数与域边界说明。
+
 ---
 
 ## 5. 安全设计

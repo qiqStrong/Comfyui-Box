@@ -31,14 +31,14 @@ Windows 绿色免安装桌面应用：**单个 Python 进程**（`main.py:378`�
 
 | 通道 | 协议 | 暴露范围 | 鉴权 |
 |:---|:---|:---|:---|
-| SPA → 桥（423 个公共方法，6 个领域） | `window.pywebview.api`，WebView2 内联 | 仅窗口内 JS | 无（依赖「页面是我自己加载的」这一前提） |
+| SPA → 桥（424 个公共方法，6 个领域） | `window.pywebview.api`，WebView2 内联 | 仅窗口内 JS | 无（依赖「页面是我自己加载的」这一前提） |
 | SPA/任意来源 → 回环服务 | HTTP，`127.0.0.1:{5000 起自动探测}` | 本机任意进程 + 任意浏览器页面 | 无 |
 
 回环服务只托管静态文件与媒体预览（`http_server.py:242-381` 的 7 组路由），**不含业务 API**。这一点决定了它的影响面是「读文件」而不是「调用能力」。
 
 ### 3. 桥是事实上的信任边界
 
-`src/bridge/api.py` 是 214 行的组合根（仅 `__init__`、`set_window` 与少量私有包装；2026-12-23 复核），按领域分层：`bridge/routes/*_routes.py` 的 6 个路由 Mixin 暴露 423 个公共方法，实现分在 `bridge/domains/` 的 6 个领域类（`AiDomain` / `PluginMarketDomain` / `ContentDomain` / `SystemDomain` / `EnvironmentDomain` / `WindowDomain`），底层聚合 11 个控制器（`src/bridge/controllers/`）。其中存在接收任意文件路径或 URL 的方法（如 `domains/environment_domain.py` 的 `write_model_paths_yaml` 写模型路径 YAML、`domains/window_domain.py::open_log_file` 按路径读日志、`domains/window_domain.py::open_folder` 打开任意目录）。这些能力**只对窗口内 JS 开放**，因此它们本身不是远程入口，而是「一旦前端被注入即等于本机文件操作」的放大面。
+`src/bridge/api.py` 是 214 行的组合根（仅 `__init__`、`set_window` 与少量私有包装；2026-12-23 复核），按领域分层：`bridge/routes/*_routes.py` 的 6 个路由 Mixin 暴露 424 个公共方法，实现分在 `bridge/domains/` 的 6 个领域类（`AiDomain` / `PluginMarketDomain` / `ContentDomain` / `SystemDomain` / `EnvironmentDomain` / `WindowDomain`），底层聚合 11 个控制器（`src/bridge/controllers/`）。其中存在接收任意文件路径或 URL 的方法（如 `domains/environment_domain.py` 的 `write_model_paths_yaml` 写模型路径 YAML、`domains/window_domain.py::open_log_file` 按路径读日志、`domains/window_domain.py::open_folder` 打开任意目录）。这些能力**只对窗口内 JS 开放**，因此它们本身不是远程入口，而是「一旦前端被注入即等于本机文件操作」的放大面。
 
 ### 4. 数据落在三类位置
 

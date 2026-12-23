@@ -17,7 +17,7 @@
 | 桌面壳进程 `shell` | `source-code/backend/main.py:378`（`main()`）、`597-598`、`805-817`、`1203` | high | 读码 + grep 锚点 |
 | 前端 SPA `spa` | `source-code/frontend/package.json`、`source-code/frontend/vite.config.ts:15,17`（`base:'./'`、`outDir:'../dist'`） | high | 读码 |
 | 回环服务 `mediaSrv` | `source-code/backend/src/utils/http_server.py:19-44`（端口自 5000 探测）、`31-33`（`ALLOWED_CORS_ORIGINS` 白名单正则）、`199-202`（`CORS(self.app, resources={r"/*": {origins: …}})`，`supports_credentials=False`）、`49`（`_resolve_within()` 路径收敛）、`381`（catch-all `/<path:path>`）、`300`（`make_server('127.0.0.1', …)`） | high | 读码 + 实测 |
-| 桥门面 `bridgeApi` | `source-code/backend/src/bridge/api.py`（214 行组合根）、`src/bridge/domains/`（6 领域、423 个公共方法）、`src/bridge/controllers/`（11 控制器）、`main.py:941`（`js_api=api`） | high | 聚合 + 读码 |
+| 桥门面 `bridgeApi` | `source-code/backend/src/bridge/api.py`（214 行组合根）、`src/bridge/domains/`（6 领域、424 个公共方法）、`src/bridge/controllers/`（11 控制器）、`main.py:941`（`js_api=api`） | high | 聚合 + 读码 |
 | 领域服务 `coreSvc` | `source-code/backend/src/core/` | high | 读码（目录职责按文件名与调用点归并） |
 | 独立更新器 `updater` | `source-code/backend/updater/updater.py:484,599-680`、`updater/updater.spec:75-99`、`src/core/updater/update_controller.py:258-286` | high | 读码 + 复核 |
 | SQLite 库 `sqliteDb` | `source-code/backend/src/core/ai/database.py:15`（`DB_PATH = get_data_dir()/"ai_assistant.db"`） | high | 读码 |

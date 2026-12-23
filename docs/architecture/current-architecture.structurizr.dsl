@@ -73,12 +73,12 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
         }
       }
 
-      bridgeApi = container "pywebview 桥门面" "Api 组合根 214 行 + 6 个路由 Mixin / 6 个领域类（423 个公共方法），聚合 11 个 bridge 控制器暴露给前端 JS" "Python" {
+      bridgeApi = container "pywebview 桥门面" "Api 组合根 214 行 + 6 个路由 Mixin / 6 个领域类（424 个公共方法），聚合 11 个 bridge 控制器暴露给前端 JS" "Python" {
         tags "TrustBoundary"
         properties {
           state "current"
           confidence "high"
-          sourceRefs "source-code/backend/src/bridge/api.py (wc -l=214, 组合根), source-code/backend/src/bridge/domains/ (6 领域, 423 公共方法), source-code/backend/src/bridge/controllers/ (11 控制器), source-code/backend/main.py:941 (js_api=api)"
+          sourceRefs "source-code/backend/src/bridge/api.py (wc -l=214, 组合根), source-code/backend/src/bridge/domains/ (6 领域, 424 公共方法), source-code/backend/src/bridge/controllers/ (11 控制器), source-code/backend/main.py:941 (js_api=api)"
         }
       }
 
@@ -151,7 +151,7 @@ workspace "Comfyui-Box" "ComfyUI 本地管理平台 · 现状架构基线（Cont
         note "SPA 兜底路由会把未命中路径回落到 index.html"
       }
     }
-    spa -> bridgeApi "调用 423 个公共方法（业务 API 主通道）" "window.pywebview.api，WebView2 内联通信（sync），非 HTTP、无鉴权、无来源校验" {
+    spa -> bridgeApi "调用 424 个公共方法（业务 API 主通道）" "window.pywebview.api，WebView2 内联通信（sync），非 HTTP、无鉴权、无来源校验" {
       properties {
         confidence "high"
         sourceRefs "source-code/frontend/src/services/bridge.ts, source-code/frontend/src/api/dependencyApi.ts (头注释: 通过 pywebview JS Bridge 通信), source-code/backend/src/bridge/api.py"
