@@ -1,8 +1,8 @@
 {
   "version": "v1.0.28",
-  "published_at": "2026-12-23T01:45:00Z",
-  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.27/Comfyui-Box-v1.0.27-win64.zip",
-  "file_size": 119093816,
-  "file_hash": "6799410a0cc197527239b4bd33a3654b3031223d7726680e06ca2b13be57dc51",
-  "release_notes": "## V1.0.27\n\n### 修复\n- Agnes AI 默认 Base URL 改用中国大陆节点 https://apihub.agnes-ai.cn/v1：国际站 apihub.agnes-ai.com 在国内网络下 SSL 握手失败/超时，导致刷新模型列表报网络错误；国内节点可直连，原有 API Key 与模型名不变。\n\n### 新增\n- AI 服务商列表更新：新增 DeepSeek、阿里云百炼、硅基流动、Agnes AI、OpenRouter、LM Studio（本地模型免 API Key），移除常见列表中的 xFlow/iFlow（旧配置仍兼容）。\n"
+  "published_at": "2026-12-23T01:48:00Z",
+  "download_url": "https://github.com/qiqStrong/Comfyui-Box/releases/download/v1.0.28/Comfyui-Box-v1.0.28-win64.zip",
+  "file_size": 119092743,
+  "file_hash": "ed739f928426387062657fb847fa881ffb17b406392b54af092f7edb55779dcc",
+  "release_notes": "## V1.0.28\n\n### 新增\n- Agnes AI 同时提供国内与国际两个选项：Agnes AI（免费模型）走国内节点 https://apihub.agnes-ai.cn/v1（默认、可直连），Agnes AI（国际）走国际站 https://apihub.agnes-ai.com/v1，两者 API Key 与模型名通用，按需选择。\n"
 }
