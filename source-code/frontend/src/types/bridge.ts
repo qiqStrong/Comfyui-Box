@@ -941,6 +941,9 @@ export interface PyWebViewAPI {
     error_message?: string
   }>;
   
+  // 把内嵌预览 HTML 写入临时文件并在系统浏览器打开（工作台 window.open() 空白弹窗内容）
+  open_html_preview: (html: string) => Promise<{ success: boolean; message?: string; error?: string }>;
+
   // 图片保存 API
   save_image_with_dialog: (image_url: string, suggested_filename?: string) => Promise<{
     success: boolean

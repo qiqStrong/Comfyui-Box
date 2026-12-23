@@ -125,6 +125,10 @@ class WindowRoutes:
         """在浏览器中打开 URL（根据用户设置的浏览器）"""
         return self._window_domain.open_url(url)
 
+    def open_html_preview(self, html: str) -> dict:
+        """把内嵌预览 HTML 写成临时文件并在系统浏览器打开"""
+        return self._window_domain.open_html_preview(html)
+
     def get_installed_browsers(self):
         """获取系统已安装的浏览器列表"""
         return self._window_domain.get_installed_browsers()

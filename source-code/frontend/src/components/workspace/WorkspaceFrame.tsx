@@ -13,6 +13,31 @@ import { useTranslation } from 'react-i18next'
 import type { WorkspaceFrameProps } from '@/types/workspace'
 import { useToast } from '@/hooks/useToast'
 
+/**
+ * 工作台 iframe 需要显式委派的浏览器能力。
+ *
+ * 工作台以跨源 iframe 加载 ComfyUI（主窗口与 ComfyUI 端口不同），Chromium 默认把
+ * Permissions Policy 的这些能力限制在 iframe 自身来源；不写进 allow 属性时：
+ * - requestFullscreen() 抛 TypeError: Disallowed by permissions policy（视频全屏按钮无反应）
+ * - 有声自动播放抛 NotAllowedError（音频/视频预览不会自动播放）
+ * - getUserMedia / getDisplayMedia 被策略直接拒绝（麦克风、摄像头、录屏节点失效）
+ * 新增依赖受限 Web API 的功能时，必须先核对（并在测试中更新）本清单。
+ */
+export const WORKSPACE_IFRAME_ALLOW_FEATURES = [
+  'clipboard-read',
+  'clipboard-write',
+  'downloads',
+  'fullscreen',
+  'autoplay',
+  'picture-in-picture',
+  'camera',
+  'microphone',
+  'display-capture',
+] as const
+
+/** iframe allow 属性串（分号分隔的 Permissions Policy 指令） */
+export const WORKSPACE_IFRAME_ALLOW = WORKSPACE_IFRAME_ALLOW_FEATURES.join('; ')
+
 // 桥接插件消息类型
 interface BridgeMessage {
   type: string
@@ -129,6 +154,38 @@ export const WorkspaceFrame = memo(({ url }: WorkspaceFrameProps) => {
         case 'comfyui-box:pong':
           console.debug('[WorkspaceFrame] 桥接插件已连接:', data)
           break
+
+        // 空白弹窗内容：Bridge 插件把 window.open() 无参后写入的 HTML 转交主窗口
+        case 'comfyui-box:open_html':
+          await handleOpenHtml(typeof data.html === 'string' ? data.html : '')
+          break
+      }
+    }
+
+    // 预览 HTML 体积上限与后端 open_html_preview 的 MAX_HTML_PREVIEW_BYTES 保持一致
+    const MAX_PREVIEW_HTML_LENGTH = 32 * 1024 * 1024
+
+    // 把内嵌预览 HTML 交给主窗口落临时文件并用系统浏览器打开
+    const handleOpenHtml = async (html: string) => {
+      if (!html || html.length > MAX_PREVIEW_HTML_LENGTH) {
+        console.warn('[WorkspaceFrame] 预览内容为空或过大，已忽略')
+        return
+      }
+      try {
+        const api = window.pywebview?.api as unknown as {
+          open_html_preview?: (content: string) => Promise<{ success?: boolean; message?: string; error?: string }>
+        } | undefined
+        if (!api || typeof api.open_html_preview !== 'function') {
+          error('当前环境不支持打开预览窗口', '系统错误')
+          return
+        }
+        const result = await api.open_html_preview(html)
+        if (!result?.success) {
+          error(result?.message || result?.error || '打开预览窗口失败', '系统错误')
+        }
+      } catch (err) {
+        console.error('[WorkspaceFrame] 打开预览窗口失败:', err)
+        error('调用后端 API 失败，请重试', '系统错误')
       }
     }
     
@@ -193,7 +250,7 @@ export const WorkspaceFrame = memo(({ url }: WorkspaceFrameProps) => {
         src={url}
         className="size-full border-none"
         title="ComfyUI Workspace"
-        allow="clipboard-read; clipboard-write; downloads"
+        allow={WORKSPACE_IFRAME_ALLOW}
       />
     </div>
   )

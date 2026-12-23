@@ -14,6 +14,7 @@ import json
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 from tkinter import filedialog
 from backend.src.core.settings_manager import SettingsManager
@@ -854,6 +855,41 @@ class WindowDomain:
                 "success": False,
                 "error": f"打开 URL 失败: {str(e)}"
             }
+
+    # 预览 HTML 体积上限（与前端 WorkspaceFrame 的 MAX_PREVIEW_HTML_LENGTH 一致）
+    MAX_HTML_PREVIEW_BYTES = 32 * 1024 * 1024
+
+    def open_html_preview(self, html: str) -> dict:
+        """
+        把内嵌预览 HTML 写成临时文件并在系统浏览器中打开。
+
+        工作台是跨源 iframe，window.open() 无参会被宿主当作新窗口交给外部浏览器
+        打开 about:blank，写入的页面内容会丢失。Bridge 插件把收集到的 HTML 转交
+        主窗口后走这里：落盘到用户数据 data/temp/html_preview，再按用户设置的浏览器打开。
+
+        Args:
+            html: 完整 HTML 文本（如节点「在新标签页打开图片」写入的 img 页面）
+
+        Returns:
+            dict: 与 open_url 一致的成功/失败结构
+        """
+        try:
+            if not isinstance(html, str) or not html.strip():
+                return {"success": False, "error": "预览内容为空"}
+            data = html.encode("utf-8")
+            if len(data) > self.MAX_HTML_PREVIEW_BYTES:
+                return {"success": False, "error": "预览内容过大"}
+
+            from backend.src.utils.paths import get_data_dir
+
+            preview_dir = get_data_dir("temp") / "html_preview"
+            preview_dir.mkdir(parents=True, exist_ok=True)
+            target = preview_dir / f"preview_{uuid.uuid4().hex}.html"
+            target.write_bytes(data)
+            return self.open_url(target.resolve().as_uri())
+        except Exception as e:
+            logger.error(f"[open_html_preview] 打开 HTML 预览失败: {e}")
+            return {"success": False, "error": f"打开 HTML 预览失败: {str(e)}"}
 
     def get_installed_browsers(self):
         """

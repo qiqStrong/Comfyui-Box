@@ -26,7 +26,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {}
 __all__ = ['NODE_CLASS_MAPPINGS', 'NODE_DISPLAY_NAME_MAPPINGS', 'WEB_DIRECTORY']
 '''
 
-BRIDGE_PLUGIN_VERSION = "1.5.8"
+BRIDGE_PLUGIN_VERSION = "1.5.9"
 
 INIT_PY_CONTENT = INIT_PY_CONTENT.replace("__BRIDGE_PLUGIN_VERSION__", BRIDGE_PLUGIN_VERSION)
 
@@ -187,6 +187,67 @@ BRIDGE_JS_CONTENT = '''/**
                 };
             }
         };
+    };
+})();
+
+// ============================================
+// Blank Popup Polyfill（跨域 iframe 工作台兼容）
+// ============================================
+// 工作台里 pywebview 会把 window.open() 交给外部浏览器打开 about:blank，
+// 依赖「window.open() + document.write(html)」的节点（如 WanDirector / LTX Director
+// 的「在新标签页打开图片」）只会得到空白页。这里拦截空白弹窗，把写入内容收集后
+// 转交主窗口，由主窗口落临时文件并用系统浏览器打开。
+(function() {
+    let embedded = false;
+    try {
+        embedded = !!(window.parent && window.parent !== window);
+    } catch (e) {
+        embedded = true;
+    }
+    if (!embedded || window.__comfyuiBoxOpenPatched) return;
+    window.__comfyuiBoxOpenPatched = true;
+
+    const nativeOpen = window.open.bind(window);
+
+    function createBlankPopup() {
+        const chunks = [];
+        let closed = false;
+        function flush() {
+            if (closed) return;
+            closed = true;
+            const html = chunks.join('');
+            if (!html) return;
+            window.parent.postMessage({
+                type: 'comfyui-box:open_html',
+                data: { html: html }
+            }, '*');
+        }
+        const doc = {
+            write: function() {
+                chunks.push(Array.prototype.join.call(arguments, ''));
+            },
+            writeln: function() {
+                chunks.push(Array.prototype.join.call(arguments, '') + '\\n');
+            },
+            close: flush,
+            open: function() {},
+            clear: function() { chunks.length = 0; }
+        };
+        return {
+            document: doc,
+            focus: function() {},
+            blur: function() {},
+            close: flush,
+            location: { href: 'about:blank' }
+        };
+    }
+
+    window.open = function(url, target, features) {
+        const isBlank = !url || url === 'about:blank';
+        if (isBlank) {
+            return createBlankPopup();
+        }
+        return nativeOpen(url, target, features);
     };
 })();
 
