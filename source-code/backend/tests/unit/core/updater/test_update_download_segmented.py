@@ -1,10 +1,14 @@
-"""更新包分片下载测试
+"""更新包下载适配器测试。
 
-背景：129MB 的更新包直连 GitHub 单连接只有两三百 KB/s，下完要七八分钟。
-参考 models_manager 的做法改成：多源候选 + 自动续传重试 + 大 chunk/进度节流，
-并补上它没有的多连接 Range 分片。
+**测什么**：更新包独有的业务规则 —— 镜像候选顺序、私有库资产 API、
+按版本判断半成品是否有效、旧缓存清理、对外返回契约。
 
-全部 monkeypatch，不发真实网络请求。
+**不测什么**：分片并发、区间续传、摘要校验、换源重试 —— 这些是技术核心，
+由 `tests/unit/core/download/` 的 88 项测试覆盖。这里再测一遍就是重复，
+而且会诱使人把技术核心塞回适配器。
+
+背景：129MB 的更新包直连 GitHub 单连接只有两三百 KB/s，下完要七八分钟，
+所以传输层要做多连接 Range 分片；这部分现在归 `core/download` 领域管。
 """
 
 import hashlib
@@ -14,230 +18,23 @@ import sys
 from pathlib import Path
 
 import pytest
-import requests
 
 _BACKEND_DIR = Path(__file__).resolve().parents[4]
 _SOURCE_ROOT = _BACKEND_DIR.parent
-for _p in (str(_BACKEND_DIR), str(_SOURCE_ROOT)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+for _path in (str(_BACKEND_DIR), str(_SOURCE_ROOT)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
-from backend.src.core.updater import segmented_download as seg  # noqa: E402
+from backend.src.core.download import DownloadRequest, DownloadResult  # noqa: E402
+from backend.src.core.download.repository import metadata as metadata_mod  # noqa: E402
 from backend.src.core.updater import update_downloader as ud_module  # noqa: E402
 from backend.src.core.updater.update_downloader import UpdateDownloader  # noqa: E402
 
 
-class _FakeResponse:
-    """最小化的 requests.Response 替身：按 Range 切片返回，可注入中途断流。"""
-
-    def __init__(self, status=206, headers=None, body=b"", cut_after=None):
-        self.status_code = status
-        self.headers = headers or {}
-        self._body = body
-        self._cut_after = cut_after
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
-    def iter_content(self, chunk_size=1024):
-        body = self._body[: self._cut_after] if self._cut_after is not None else self._body
-        for i in range(0, len(body), chunk_size):
-            yield body[i : i + chunk_size]
-
-    def close(self):
-        pass
-
-
-def _make_range_responder(payload: bytes, status=206, fail_times=0):
-    """构造一个按 Range 头返回切片的假 requests.get。"""
-    state = {"calls": 0, "ranges": []}
-
-    def fake_get(url, headers=None, **kwargs):
-        state["calls"] += 1
-        rng = (headers or {}).get("Range", "")
-        state["ranges"].append(rng)
-        if state["calls"] <= fail_times:
-            raise requests.exceptions.ConnectionError("boom")
-        if status != 206 or not rng.startswith("bytes="):
-            return _FakeResponse(
-                status=200,
-                headers={"Content-Length": str(len(payload))},
-                body=payload,
-            )
-        spec = rng.split("=", 1)[1]
-        start_s, end_s = spec.split("-")
-        start = int(start_s)
-        end = int(end_s) if end_s else len(payload) - 1
-        end = min(end, len(payload) - 1)
-        body = payload[start : end + 1]
-        return _FakeResponse(
-            status=206,
-            headers={"Content-Range": f"bytes {start}-{end}/{len(payload)}"},
-            body=body,
-        )
-
-    return fake_get, state
-
-
-# ------------------------------------------------------------- 区间计算
-
-
-def test_merge_and_missing_ranges():
-    merged = seg._merge_ranges([(10, 20), (0, 5), (5, 8), (18, 30)])
-    assert merged == [(0, 8), (10, 30)]
-
-    missing = seg._missing_ranges(merged, 40)
-    assert missing == [(8, 10), (30, 40)]
-
-
-def test_split_ranges_covers_everything_once():
-    ranges = [(0, 100), (150, 250)]
-    chunks = seg._split_ranges(ranges, 4)
-    assert sum(e - s for s, e in chunks) == 200
-    assert len(chunks) == 4
-    assert chunks[0][0] == 0
-    assert chunks[-1][1] == 250
-    for (_, prev_end), (next_start, _) in zip(chunks, chunks[1:]):
-        assert prev_end <= next_start
-
-
-# ------------------------------------------------------------- probe
-
-
-def test_probe_detects_range_support(monkeypatch):
-    payload = b"x" * 100
-    monkeypatch.setattr(
-        requests,
-        "get",
-        lambda url, headers=None, **kw: _FakeResponse(
-            status=206,
-            headers={"Content-Range": f"bytes 0-0/{len(payload)}"},
-            body=payload[:1],
-        ),
-    )
-
-    result = seg.probe("https://example.com/a.zip")
-
-    assert result.supports_range is True
-    assert result.total_size == 100
-
-
-def test_probe_reports_no_range_support_on_200(monkeypatch):
-    monkeypatch.setattr(
-        requests,
-        "get",
-        lambda url, headers=None, **kw: _FakeResponse(
-            status=200, headers={"Content-Length": "42"}, body=b"x" * 42
-        ),
-    )
-
-    result = seg.probe("https://example.com/a.zip")
-
-    assert result.supports_range is False
-    assert result.total_size == 42
-
-
-# ------------------------------------------------------------- 分片下载
-
-
-def test_segmented_download_writes_full_file(tmp_path, monkeypatch):
-    payload = bytes(range(256)) * 400  # 102400 字节
-    fake_get, state = _make_range_responder(payload)
-    monkeypatch.setattr(requests, "get", fake_get)
-    part = tmp_path / "a.zip.downloading"
-
-    total = seg.download_segmented(
-        "https://example.com/a.zip", str(part), len(payload), connections=4, chunk_size=4096
-    )
-
-    assert total == len(payload)
-    assert part.read_bytes() == payload
-    assert len(state["ranges"]) == 4, "应该按 4 个分片并发请求"
-    assert all(r.startswith("bytes=") for r in state["ranges"])
-    assert not os.path.exists(seg.state_path(str(part))), "完成后应清掉分片状态文件"
-
-
-def test_segmented_download_resumes_from_state_file(tmp_path, monkeypatch):
-    payload = b"A" * 1000 + b"B" * 1000 + b"C" * 1000 + b"D" * 1000
-    part = tmp_path / "a.zip.downloading"
-    with open(part, "wb") as f:
-        f.truncate(len(payload))
-    with open(part, "r+b") as f:
-        f.seek(0)
-        f.write(payload[:2000])
-    with open(seg.state_path(str(part)), "w", encoding="utf-8") as f:
-        json.dump({"total": len(payload), "ranges": [[0, 2000]]}, f)
-
-    fake_get, state = _make_range_responder(payload)
-    monkeypatch.setattr(requests, "get", fake_get)
-
-    total = seg.download_segmented(
-        "https://example.com/a.zip", str(part), len(payload), connections=2, chunk_size=512
-    )
-
-    assert total == len(payload)
-    assert part.read_bytes() == payload
-    assert state["ranges"][0].startswith("bytes=2000-")
-    assert all(not r.startswith("bytes=0-") for r in state["ranges"]), "已完成的 0-2000 不应重复下载"
-
-
-def test_segmented_download_falls_back_when_range_ignored(tmp_path, monkeypatch):
-    payload = b"Z" * 4096
-    part = tmp_path / "a.zip.downloading"
-    monkeypatch.setattr(
-        requests,
-        "get",
-        lambda url, headers=None, **kw: _FakeResponse(
-            status=200, headers={"Content-Length": str(len(payload))}, body=payload
-        ),
-    )
-
-    with pytest.raises(seg.RangeNotSupported):
-        seg.download_segmented("https://example.com/a.zip", str(part), len(payload), connections=2)
-
-
-def test_segmented_download_retries_transient_failure(tmp_path, monkeypatch):
-    payload = b"Q" * 8192
-    fake_get, state = _make_range_responder(payload, fail_times=1)
-    monkeypatch.setattr(requests, "get", fake_get)
-    part = tmp_path / "a.zip.downloading"
-
-    total = seg.download_segmented(
-        "https://example.com/a.zip", str(part), len(payload), connections=2, chunk_size=1024
-    )
-
-    assert total == len(payload)
-    assert part.read_bytes() == payload
-    assert state["calls"] >= 3, "失败的那一段必须重试"
-
-
-def test_segmented_download_honours_cancel(tmp_path, monkeypatch):
-    payload = b"W" * 8192
-    fake_get, _ = _make_range_responder(payload)
-    monkeypatch.setattr(requests, "get", fake_get)
-    part = tmp_path / "a.zip.downloading"
-
-    with pytest.raises(seg.SegmentedDownloadError):
-        seg.download_segmented(
-            "https://example.com/a.zip",
-            str(part),
-            len(payload),
-            connections=2,
-            chunk_size=512,
-            should_cancel=lambda: True,
-        )
-
-
-# ------------------------------------------------------------- 下载器
-
-
 def _make_downloader(tmp_path, monkeypatch):
-    dl = UpdateDownloader(temp_dir=str(tmp_path))
-    monkeypatch.setattr(dl, "_get_proxy_config", lambda: None)
-    return dl
+    downloader = UpdateDownloader(temp_dir=str(tmp_path))
+    monkeypatch.setattr(downloader, "_get_proxy_config", lambda: None)
+    return downloader
 
 
 class _FakeMirrorManager:
@@ -257,169 +54,293 @@ class _FakeMirrorManager:
         return {}
 
 
+def _patch_domain_download(monkeypatch, payload=b"", *, error=None, record=None):
+    """把领域层 download 换成假实现，只观察适配器传了什么请求。"""
+    def fake_download(request: DownloadRequest):
+        if record is not None:
+            record["request"] = request
+        if error is not None:
+            raise error
+        Path(request.destination).write_bytes(payload)
+        return DownloadResult(
+            path=request.destination,
+            size=len(payload),
+            digest=hashlib.sha256(payload).hexdigest() if payload else "",
+        )
+
+    monkeypatch.setattr(ud_module, "download_file", fake_download)
+
+
+# ------------------------------------------------------------- 候选源
+
+
 def test_candidates_prefer_mirrors_then_direct(tmp_path, monkeypatch):
-    dl = _make_downloader(tmp_path, monkeypatch)
+    downloader = _make_downloader(tmp_path, monkeypatch)
     monkeypatch.setattr(
         "backend.src.utils.github_mirror.github_mirror_manager", _FakeMirrorManager(True)
     )
     url = "https://github.com/o/r/releases/download/v1/a.zip"
 
-    cands = dl._build_candidates(url, None, None, None, None)
+    candidates = downloader._build_candidates(url, None, None, None, None)
 
-    urls = [c[0] for c in cands]
-    assert urls[0].startswith("https://ghproxy.net/")
-    assert urls[1].startswith("https://fastgit.cc/")
-    assert urls[-1] == url, "直连必须兜底"
+    assert candidates[0].url.startswith("https://ghproxy.net/")
+    assert candidates[1].url.startswith("https://fastgit.cc/")
+    assert candidates[-1].url == url, "直连必须兜底"
+    assert candidates[-1].label == "GitHub 直连"
 
 
 def test_build_candidates_without_mirror_only_direct(tmp_path, monkeypatch):
-    dl = _make_downloader(tmp_path, monkeypatch)
+    downloader = _make_downloader(tmp_path, monkeypatch)
     monkeypatch.setattr(
         "backend.src.utils.github_mirror.github_mirror_manager", _FakeMirrorManager(False)
     )
     url = "https://github.com/o/r/releases/download/v1/a.zip"
 
-    cands = dl._build_candidates(url, None, None, None, None)
+    candidates = downloader._build_candidates(url, None, None, None, None)
 
-    assert [c[0] for c in cands] == [url]
+    assert [item.url for item in candidates] == [url]
 
 
-def test_download_uses_segmented_and_verifies_hash(tmp_path, monkeypatch):
-    payload = b"M" * 8192
-    expected_hash = hashlib.sha256(payload).hexdigest()
-    dl = _make_downloader(tmp_path, monkeypatch)
-    monkeypatch.setattr(UpdateDownloader, "SEGMENT_MIN_SIZE", 1)
-    monkeypatch.setattr(dl, "_build_candidates", lambda *a, **k: [("https://x/a.zip", {}, "直连")])
-    monkeypatch.setattr(
-        requests,
-        "get",
-        lambda url, headers=None, **kw: _FakeResponse(
-            status=206, headers={"Content-Range": f"bytes 0-0/{len(payload)}"}, body=payload[:1]
-        ),
-    )
-    used = {}
+def test_private_repo_uses_api_asset(tmp_path, monkeypatch):
+    """私有仓库走 GitHub API 资产端点，并标记需要凭据。"""
+    downloader = _make_downloader(tmp_path, monkeypatch)
 
-    def fake_segmented(url, part_path, total, **kwargs):
-        used["called"] = True
-        used["total"] = total
-        Path(part_path).write_bytes(payload)
-        return len(payload)
-
-    monkeypatch.setattr(seg, "download_segmented", fake_segmented)
-
-    result = dl.download(
-        "https://github.com/o/r/releases/download/v1/Comfyui-Box-v1.0.15-win64.zip",
-        file_size=len(payload),
-        file_hash=expected_hash,
+    candidates = downloader._build_candidates(
+        "https://github.com/o/r/releases/download/v1/a.zip",
+        "tok", asset_id=42, repo_owner="o", repo_name="r",
     )
 
-    assert used.get("called") is True, "支持 Range 且超过阈值时必须走分片"
-    assert result["success"] is True
-    assert Path(result["zip_path"]).read_bytes() == payload
+    assert len(candidates) == 1
+    assert candidates[0].url == "https://api.github.com/repos/o/r/releases/assets/42"
+    assert candidates[0].requires_auth is True, "私有资产必须标记需要凭据"
 
 
-def test_download_falls_back_to_single_stream_without_range(tmp_path, monkeypatch):
-    payload = b"S" * 5000
-    expected_hash = hashlib.sha256(payload).hexdigest()
-    dl = _make_downloader(tmp_path, monkeypatch)
-    monkeypatch.setattr(dl, "_build_candidates", lambda *a, **k: [("https://x/a.zip", {}, "直连")])
-    monkeypatch.setattr(
-        requests,
-        "get",
-        lambda url, headers=None, **kw: _FakeResponse(
-            status=200, headers={"Content-Length": str(len(payload))}, body=payload
-        ),
+def test_request_carries_update_specific_policy(tmp_path, monkeypatch):
+    """更新包的差异必须落在请求字段上：分片数、官方域白名单、版本指纹。"""
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    record = {}
+    _patch_domain_download(monkeypatch, payload=b"payload", record=record)
+
+    downloader.download(
+        "https://github.com/o/r/releases/download/v1/Comfyui-Box.zip",
+        file_size=7, file_hash="", version="v1.0.29",
     )
 
-    result = dl.download(
-        "https://x/Comfyui-Box-v1.0.15-win64.zip", file_size=len(payload), file_hash=expected_hash
-    )
+    request = record["request"]
+    assert request.connections == downloader.SEGMENT_CONNECTIONS
+    assert "api.github.com" in request.allowed_hosts
+    assert request.fingerprint == {"version": "v1.0.29"}
+    assert request.expected_size == 7
+    assert request.part_suffix == ".downloading"
+    assert request.meta_suffix == ".meta"
+
+
+# ------------------------------------------------------------- 返回契约
+
+
+def test_download_returns_expected_shape(tmp_path, monkeypatch):
+    """`UpdateController` 依赖的字段一个都不能少。"""
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    payload = b"M" * 100
+    _patch_domain_download(monkeypatch, payload=payload)
+
+    result = downloader.download("https://x/Comfyui-Box-v1.zip")
 
     assert result["success"] is True
     assert Path(result["zip_path"]).read_bytes() == payload
+    assert result["from_local"] is False
+    assert result["resumed"] is False
+    assert downloader.downloaded_path == result["zip_path"]
 
 
-def test_download_retries_next_source_on_failure(tmp_path, monkeypatch):
-    payload = b"R" * 3000
-    expected_hash = hashlib.sha256(payload).hexdigest()
-    dl = _make_downloader(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        dl,
-        "_build_candidates",
-        lambda *a, **k: [("https://mirror/a.zip", {}, "镜像"), ("https://x/a.zip", {}, "直连")],
-    )
-    monkeypatch.setattr(ud_module.time, "sleep", lambda *_: None)
+def test_download_reports_from_local(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    _patch_domain_download(monkeypatch, payload=b"cached")
+    record = {}
 
-    def fake_get(url, headers=None, **kwargs):
-        if "mirror" in url:
-            raise requests.exceptions.ConnectionError("mirror down")
-        return _FakeResponse(
-            status=200, headers={"Content-Length": str(len(payload))}, body=payload
-        )
+    def fake_download(request):
+        record["request"] = request
+        return DownloadResult(path=request.destination, size=6, from_existing=True)
 
-    monkeypatch.setattr(requests, "get", fake_get)
+    monkeypatch.setattr(ud_module, "download_file", fake_download)
 
-    result = dl.download(
-        "https://x/Comfyui-Box-v1.0.15-win64.zip", file_size=len(payload), file_hash=expected_hash
-    )
+    result = downloader.download("https://x/Comfyui-Box-v1.zip")
 
-    assert result["success"] is True, result
-    assert Path(result["zip_path"]).read_bytes() == payload
+    assert result["from_local"] is True
 
 
-def test_partial_info_uses_recorded_progress_for_preallocated_file(tmp_path, monkeypatch):
-    """分片下载预分配整文件后，续传界面不能显示 100%。"""
-    dl = _make_downloader(tmp_path, monkeypatch)
+def test_download_rejects_concurrent_task(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    downloader._is_downloading = True
+
+    result = downloader.download("https://x/a.zip")
+
+    assert result["success"] is False
+    assert "已有下载任务" in result["error"]
+
+
+def test_download_translates_domain_error_to_human_message(tmp_path, monkeypatch):
+    """领域异常要翻译成人话回传前端，不能把 HTTP 状态码甩给用户。"""
+    from backend.src.core.download import RateLimited
+
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    _patch_domain_download(monkeypatch, error=RateLimited("429"))
+
+    result = downloader.download("https://x/a.zip")
+
+    assert result["success"] is False
+    assert "限流" in result["error"]
+    assert "429" not in result["error"]
+
+
+def test_download_reports_cancel(tmp_path, monkeypatch):
+    from backend.src.core.download import DownloadCancelled
+
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    _patch_domain_download(monkeypatch, error=DownloadCancelled("取消"))
+
+    result = downloader.download("https://x/a.zip")
+
+    assert result["success"] is False
+    assert result["error"] == "下载已取消"
+
+
+def test_download_fallback_filename_for_non_zip(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    record = {}
+    _patch_domain_download(monkeypatch, payload=b"x", record=record)
+
+    downloader.download("https://x/download")
+
+    assert record["request"].destination.endswith(".zip")
+
+
+# ------------------------------------------------------------- 半成品信息
+
+
+def test_partial_info_uses_recorded_progress(tmp_path, monkeypatch):
+    """分片预分配整文件后，续传界面不能显示 100%。"""
+    downloader = _make_downloader(tmp_path, monkeypatch)
     filename = "a.zip"
     (tmp_path / "a.zip.downloading").write_bytes(b"\x00" * 1000)
-    meta = {
-        "filename": filename,
+    metadata_mod.save_metadata(str(tmp_path / "a.zip.meta"), {
         "expected_size": 1000,
-        "expected_hash": "h",
-        "version": "v1",
+        "expected_digest": "h",
         "downloaded_size": 300,
-    }
-    (tmp_path / f"{filename}.meta").write_text(json.dumps(meta), encoding="utf-8")
+        "version": "v1",
+    })
 
-    info = dl.get_partial_download_info(filename, "v1", "h")
+    info = downloader.get_partial_download_info(filename, "v1", "h")
 
     assert info["has_partial"] is True
     assert info["downloaded_size"] == 300
     assert info["percentage"] == 30
+    assert info["version_match"] is True
+    assert info["hash_match"] is True
 
 
-def test_stream_fallback_discards_preallocated_segmented_file(tmp_path, monkeypatch):
-    """分片失败后换到不支持 Range 的源时，不能把带空洞的预分配文件当已下完。"""
-    payload = b"N" * 4000
-    expected_hash = hashlib.sha256(payload).hexdigest()
-    dl = _make_downloader(tmp_path, monkeypatch)
-    partial = tmp_path / "Comfyui-Box-v1.0.15-win64.zip.downloading"
-    # 模拟分片留下的现场：文件已被预分配成总大小，且带状态文件
-    partial.write_bytes(b"\x00" * len(payload))
-    (tmp_path / (partial.name + ".seg.json")).write_text(
-        json.dumps({"total": len(payload), "ranges": [[0, 1000]]}), encoding="utf-8"
-    )
+def test_partial_info_flags_version_mismatch(tmp_path, monkeypatch):
+    """版本对不上时必须标记为不可续传，界面要提示重新下载。"""
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    (tmp_path / "a.zip.downloading").write_bytes(b"\x00" * 1000)
+    metadata_mod.save_metadata(str(tmp_path / "a.zip.meta"), {
+        "expected_size": 1000, "downloaded_size": 300, "version": "v1",
+    })
 
-    seen_ranges = []
+    info = downloader.get_partial_download_info("a.zip", "v2", "h")
 
-    def fake_get(url, headers=None, **kwargs):
-        seen_ranges.append((headers or {}).get("Range"))
-        return _FakeResponse(
-            status=200, headers={"Content-Length": str(len(payload))}, body=payload
-        )
+    assert info["has_partial"] is True
+    assert info["version_match"] is False
 
-    monkeypatch.setattr(requests, "get", fake_get)
 
-    result = dl._stream_download(
-        "https://x/a.zip",
-        {},
-        str(partial),
-        len(payload),
-        None,
-        {"filename": partial.name},
-        None,
-    )
+def test_partial_info_empty_when_no_part(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
 
-    assert result["success"] is True
-    assert seen_ranges and seen_ranges[0] is None, "带空洞的文件必须不带 Range 从头下"
-    assert partial.read_bytes() == payload
+    info = downloader.get_partial_download_info("nope.zip", "v1", "h")
+
+    assert info["has_partial"] is False
+
+
+# ------------------------------------------------------------- 本地文件与校验
+
+
+def test_check_local_file_matches_hash(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    payload = b"local-package"
+    (tmp_path / "a.zip").write_bytes(payload)
+
+    result = downloader.check_local_file(hashlib.sha256(payload).hexdigest(), "a.zip")
+
+    assert result["exists"] is True
+    assert result["hash_match"] is True
+    assert result["file_size"] == len(payload)
+
+
+def test_check_local_file_detects_mismatch(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    (tmp_path / "a.zip").write_bytes(b"local-package")
+
+    result = downloader.check_local_file("0" * 64, "a.zip")
+
+    assert result["exists"] is True
+    assert result["hash_match"] is False
+
+
+def test_check_local_file_missing(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+
+    result = downloader.check_local_file("x", "nope.zip")
+
+    assert result["exists"] is False
+
+
+def test_verify_download_checks_size(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    path = tmp_path / "a.zip"
+    path.write_bytes(b"x" * 100)
+
+    assert downloader.verify_download(str(path), 100) is True
+    assert downloader.verify_download(str(path), 200) is False
+    assert downloader.verify_download(str(tmp_path / "missing.zip"), 0) is False
+
+
+# ------------------------------------------------------------- 取消与清理
+
+
+def test_cancel_flag_reaches_request(tmp_path, monkeypatch):
+    """取消标记必须接到领域层，否则界面点取消没反应。"""
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    record = {}
+    _patch_domain_download(monkeypatch, payload=b"x", record=record)
+
+    downloader.download("https://x/a.zip")
+
+    assert record["request"].should_cancel() is False
+    downloader.cancel_download()
+    assert record["request"].should_cancel() is True
+
+
+def test_cleanup_old_cache_removes_stale_files(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    (tmp_path / "old-v1.zip").write_bytes(b"old")
+    (tmp_path / "old-v1.zip.downloading").write_bytes(b"partial")
+    (tmp_path / "old-v1.zip.meta").write_text("{}", encoding="utf-8")
+    (tmp_path / "new-v2.zip").write_bytes(b"new")
+
+    downloader.cleanup_old_cache("v2")
+
+    assert not (tmp_path / "old-v1.zip").exists()
+    assert not (tmp_path / "old-v1.zip.downloading").exists()
+    assert not (tmp_path / "old-v1.zip.meta").exists()
+    assert (tmp_path / "new-v2.zip").exists(), "当前版本必须保留"
+
+
+def test_cleanup_removes_downloaded_file(tmp_path, monkeypatch):
+    downloader = _make_downloader(tmp_path, monkeypatch)
+    _patch_domain_download(monkeypatch, payload=b"x")
+
+    result = downloader.download("https://x/a.zip")
+    downloader.cleanup()
+
+    assert not Path(result["zip_path"]).exists()
+    assert downloader.downloaded_path is None
