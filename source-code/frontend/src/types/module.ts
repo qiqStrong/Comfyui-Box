@@ -274,5 +274,17 @@ export const MODULE_REGISTRY: Record<string, ModuleMetadata> = {
     category: 'core',
     isCore: true,
     order: 16
+  },
+  'tela-config': {
+    id: 'tela-config',
+    name: 'Tela 配置',
+    description: 'tela 推理引擎安装、参数与模型目录配置',
+    icon: 'Zap',
+    path: '/tela',
+    component: 'TelaConfigPage',
+    category: 'tool',
+    isCore: false,
+    order: 18,
+    menuGroup: 'creation'
   }
 }

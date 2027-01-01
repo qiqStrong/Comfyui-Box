@@ -6,6 +6,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import type { ModuleConfigData } from './module'
+import type {
+  TelaConfigResponse,
+  TelaEnginePresetsResponse,
+  TelaDiscoverResponse,
+  TelaDoctorResult,
+  TelaInstallStatus,
+  TelaLaunchPreview,
+  TelaPresetMutationResponse,
+  TelaModelRootsMutationResponse,
+  TelaModelRootsResponse,
+  TelaOverview,
+  TelaRefreshViewResponse,
+  TelaReleaseInfo,
+} from './tela'
 import type { 
   EnvironmentConfig,
   EnvironmentListResponse,
@@ -301,6 +315,28 @@ export interface PyWebViewAPI {
   open_url: (url: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   get_installed_browsers: () => Promise<{ success: boolean; browsers?: Array<{ name: string; displayName: string; path: string }>; error?: string }>;
   
+  // Tela 引擎配置 API
+  tela_get_overview: () => Promise<TelaOverview>;
+  tela_check_update: (force?: boolean) => Promise<TelaReleaseInfo>;
+  tela_start_install: (version: string, download_url: string, asset_name: string, sha256?: string) => Promise<{ success: boolean; message?: string; error?: string }>;
+  tela_get_install_status: () => Promise<TelaInstallStatus>;
+  tela_cancel_install: () => Promise<{ success: boolean; message?: string }>;
+  tela_run_doctor: () => Promise<TelaDoctorResult>;
+  tela_get_config: () => Promise<TelaConfigResponse>;
+  tela_update_config: (updates: Record<string, unknown>) => Promise<TelaConfigResponse>;
+  tela_reset_config: () => Promise<TelaConfigResponse>;
+  tela_get_launch_preview: () => Promise<TelaLaunchPreview>;
+  tela_get_engine_presets: () => Promise<TelaEnginePresetsResponse>;
+  tela_save_engine_preset: (name: string, description: string, values: Record<string, unknown>) => Promise<TelaPresetMutationResponse>;
+  tela_delete_engine_preset: (preset_id: string) => Promise<TelaPresetMutationResponse>;
+  tela_get_model_roots: () => Promise<TelaModelRootsResponse>;
+  tela_add_model_root: (path: string, label?: string, writable?: boolean) => Promise<TelaModelRootsMutationResponse>;
+  tela_update_model_root: (root_id: string, updates: Record<string, unknown>) => Promise<TelaModelRootsMutationResponse>;
+  tela_remove_model_root: (root_id: string) => Promise<TelaModelRootsMutationResponse>;
+  tela_reorder_model_roots: (root_ids: string[]) => Promise<TelaModelRootsMutationResponse>;
+  tela_discover_model_roots: () => Promise<TelaDiscoverResponse>;
+  tela_refresh_model_view: () => Promise<TelaRefreshViewResponse>;
+
   // 模块配置 API
   get_module_config: () => Promise<ModuleConfigData>;
   save_module_config: (config: ModuleConfigData) => Promise<boolean>;

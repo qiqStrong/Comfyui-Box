@@ -25,6 +25,7 @@ const LogCenterPage = lazy(() => import('@/pages/LogCenterPage'))
 const EnvManagePage = lazy(() => import('@/pages/EnvManagePage'))
 const SystemSettingsPage = lazy(() => import('@/pages/SystemSettingsPage'))
 const AboutPage = lazy(() => import('@/pages/AboutPage'))
+const TelaConfigPage = lazy(() => import('@/pages/TelaConfigPage'))
 
 /**
  * 路由配置
@@ -101,6 +102,10 @@ export const router = createBrowserRouter([
       {
         path: 'about',
         element: <AboutPage />,
+      },
+      {
+        path: 'tela',
+        element: <TelaConfigPage />,
       },
       {
         path: '*',

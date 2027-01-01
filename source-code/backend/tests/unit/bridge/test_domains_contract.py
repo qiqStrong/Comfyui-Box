@@ -4,7 +4,7 @@
 1. 每个领域公共方法都在前端入口 `Api` 上暴露，且签名与领域类一致；
 2. `Api` 只承担组合根职责：前端入口方法全部来自 routes Mixin 的单行转发
    （仅 `set_window` 为生命周期接线，属显式例外）；
-3. 领域方法名在六个领域间不重复（MECE），领域实例均为 `Api` 的私有属性。
+3. 领域方法名在七个领域间不重复（MECE），领域实例均为 `Api` 的私有属性。
 """
 
 import ast
@@ -17,12 +17,14 @@ from backend.src.bridge.domains.content_domain import ContentDomain
 from backend.src.bridge.domains.environment_domain import EnvironmentDomain
 from backend.src.bridge.domains.plugin_domain import PluginMarketDomain
 from backend.src.bridge.domains.system_domain import SystemDomain
+from backend.src.bridge.domains.tela_domain import TelaDomain
 from backend.src.bridge.domains.window_domain import WindowDomain
 from backend.src.bridge.routes.ai_routes import AIRoutes
 from backend.src.bridge.routes.content_routes import ContentRoutes
 from backend.src.bridge.routes.environment_routes import EnvironmentRoutes
 from backend.src.bridge.routes.plugin_routes import PluginRoutes
 from backend.src.bridge.routes.system_routes import SystemRoutes
+from backend.src.bridge.routes.tela_routes import TelaRoutes
 from backend.src.bridge.routes.window_routes import WindowRoutes
 
 SRC_DIR = Path(__file__).resolve().parents[3] / "src" / "bridge"
@@ -34,6 +36,7 @@ DOMAIN_ATTRS = {
     PluginMarketDomain: "_plugin_domain",
     ContentDomain: "_content_domain",
     SystemDomain: "_system_domain",
+    TelaDomain: "_tela_domain",
     EnvironmentDomain: "_environment_domain",
     WindowDomain: "_window_domain",
 }
@@ -42,6 +45,7 @@ ROUTE_CLASSES = {
     PluginRoutes: "_plugin_domain",
     ContentRoutes: "_content_domain",
     SystemRoutes: "_system_domain",
+    TelaRoutes: "_tela_domain",
     EnvironmentRoutes: "_environment_domain",
     WindowRoutes: "_window_domain",
 }

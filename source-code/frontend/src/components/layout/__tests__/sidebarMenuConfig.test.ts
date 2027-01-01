@@ -49,6 +49,7 @@ describe('sidebarMenuConfig - 两级菜单分组', () => {
       'workflow-manage',
       'prompt-manage',
       'output-gallery',
+      'tela-config',
     ])
     expect(groups.find((group) => group.id === 'monitoring')?.modules.map((m) => m.id)).toEqual([
       'monitor-center',
