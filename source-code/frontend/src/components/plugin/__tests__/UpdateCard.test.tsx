@@ -17,18 +17,36 @@ import type { PluginInfo, CommitInfo, UpdateResult } from '@/types/plugin';
 vi.mock('@/hooks/usePluginUpdate');
 
 // Mock Modal 组件
-vi.mock('@/components/ui/Modal', () => ({
-  Modal: ({ children, open, onClose, title, description }: any) => {
+// 组件使用 Dialog 系列（已从 Modal 迁移），用轻量实现替换并保留 data-testid 断言风格。
+vi.mock('@/components/ui/dialog', () => ({
+  Dialog: ({ children, open, onOpenChange }: any) => {
     if (!open) return null;
     return (
       <div data-testid="modal">
-        <div data-testid="modal-title">{title}</div>
-        <div data-testid="modal-description">{description}</div>
-        <button onClick={onClose} data-testid="modal-close">关闭</button>
+        <button onClick={() => onOpenChange?.(false)} data-testid="modal-close">关闭</button>
         {children}
       </div>
     );
   },
+  DialogContent: ({ children }: any) => <div>{children}</div>,
+  DialogHeader: ({ children }: any) => <div>{children}</div>,
+  DialogTitle: ({ children }: any) => <div data-testid="modal-title">{children}</div>,
+  DialogDescription: ({ children }: any) => <div data-testid="modal-description">{children}</div>,
+}));
+
+vi.mock('@/components/ui/alert-dialog', () => ({
+  AlertDialog: ({ children, open }: any) => (open ? <div>{children}</div> : null),
+  AlertDialogContent: ({ children }: any) => <div>{children}</div>,
+  AlertDialogHeader: ({ children }: any) => <div>{children}</div>,
+  AlertDialogFooter: ({ children }: any) => <div>{children}</div>,
+  AlertDialogTitle: ({ children }: any) => <div>{children}</div>,
+  AlertDialogDescription: ({ children }: any) => <div>{children}</div>,
+  AlertDialogAction: ({ children, onClick, disabled }: any) => (
+    <button onClick={onClick} disabled={disabled}>{children}</button>
+  ),
+  AlertDialogCancel: ({ children, onClick, disabled }: any) => (
+    <button onClick={onClick} disabled={disabled}>{children}</button>
+  ),
 }));
 
 // Mock Loading 组件
@@ -37,7 +55,7 @@ vi.mock('@/components/ui/Loading', () => ({
 }));
 
 // Mock Badge 组件
-vi.mock('@/components/ui/badge', () => ({
+vi.mock('@/components/ui/Badge', () => ({
   Badge: ({ children, className }: any) => (
     <span data-testid="badge" className={className}>{children}</span>
   ),
@@ -132,8 +150,8 @@ describe('UpdateCard', () => {
     it('应该正确渲染模态窗口标题和描述', () => {
       render(<UpdateCard {...defaultProps} />);
 
-      expect(screen.getByTestId('modal-title')).toHaveTextContent('test-plugin - 更新信息');
-      expect(screen.getByTestId('modal-description')).toHaveTextContent('查看提交日志并确认更新');
+      expect(screen.getByTestId('modal-title')).toHaveTextContent('test-plugin - 更新内容');
+      expect(screen.getByTestId('modal-description')).toHaveTextContent('以下是待更新的提交记录');
     });
 
     it('应该在组件挂载时加载更新信息', () => {
@@ -215,7 +233,7 @@ describe('UpdateCard', () => {
       render(<UpdateCard {...defaultProps} />);
 
       expect(screen.getByTestId('git-icon')).toBeInTheDocument();
-      expect(screen.getByText('没有可用的更新')).toBeInTheDocument();
+      expect(screen.getByText('暂无待更新内容')).toBeInTheDocument();
     });
 
     it('应该正确渲染提交日志列表', () => {
@@ -227,7 +245,7 @@ describe('UpdateCard', () => {
       render(<UpdateCard {...defaultProps} />);
 
       // 验证标题
-      expect(screen.getByText('更新内容 (3 个提交)')).toBeInTheDocument();
+      expect(screen.getByText('待更新内容（共 3 个提交）')).toBeInTheDocument();
 
       // 验证所有提交信息（hash 会出现多次）
       const def5678Texts = screen.getAllByText('def5678');

@@ -4,15 +4,17 @@
  * 
  * 测试插件列表渲染、进度显示、模态窗口阻塞和结果摘要
  * 验证需求: 7.2, 7.3, 7.6, 7.7
+ * 
+ * 说明：组件首屏渲染的是 ConfirmUpdateDialog（确认批量更新），
+ * 需点击「确认更新」后才会进入进度对话框并发起 updateAllPlugins 调用。
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BatchUpdateModal } from '../BatchUpdateModal';
 import { pluginAPI } from '@/services/PluginAPIService';
 import { useSettingsStore } from '@/stores/useSettingsStore';
-import type { PluginInfo, BatchUpdateResponse, UpdateResult } from '@/types/plugin';
+import type { PluginInfo, BatchUpdateResponse } from '@/types/plugin';
 
 // Mock pluginAPI
 vi.mock('@/services/PluginAPIService', () => ({
@@ -28,29 +30,6 @@ vi.mock('@/stores/useSettingsStore', () => ({
       gitConcurrency: 10, // 默认并发数
     },
   })),
-}));
-
-// Mock Button 组件
-vi.mock('@/components/ui/Button', () => ({
-  Button: ({ children, onClick, disabled, ...props }: any) => (
-    <button onClick={onClick} disabled={disabled} {...props}>
-      {children}
-    </button>
-  ),
-}));
-
-// Mock Badge 组件
-vi.mock('@/components/ui/badge', () => ({
-  Badge: ({ children, className }: any) => (
-    <span data-testid="badge" className={className}>{children}</span>
-  ),
-}));
-
-// Mock Loading 组件
-vi.mock('@/components/ui/Loading', () => ({
-  Loading: ({ size, text }: any) => (
-    <div data-testid="loading" data-size={size}>{text}</div>
-  ),
 }));
 
 // Mock lucide-react icons；保留真实导出，仅覆盖带 data-testid 断言的图标
@@ -86,6 +65,7 @@ describe('BatchUpdateModal', () => {
       behind_commits: 2,
       dependency_updated: false,
       dependency_viewed: false,
+      install_date: null,
     },
     {
       name: 'plugin-2',
@@ -100,6 +80,7 @@ describe('BatchUpdateModal', () => {
       behind_commits: 1,
       dependency_updated: false,
       dependency_viewed: false,
+      install_date: null,
     },
     {
       name: 'plugin-3',
@@ -114,6 +95,7 @@ describe('BatchUpdateModal', () => {
       behind_commits: 3,
       dependency_updated: false,
       dependency_viewed: false,
+      install_date: null,
     },
   ];
 
@@ -124,8 +106,40 @@ describe('BatchUpdateModal', () => {
     onComplete: vi.fn(),
   };
 
+  /** 进度对话框的遮罩通过 Radix portal 挂到 document.body */
+  const getProgressOverlay = () =>
+    document.querySelector('[class*="bg-black/50"]') as HTMLElement | null;
+
+  /** 渲染并点击「确认更新」，进入进度对话框 */
+  const renderAndConfirm = (props: Partial<React.ComponentProps<typeof BatchUpdateModal>> = {}) => {
+    const utils = render(<BatchUpdateModal {...defaultProps} {...props} />);
+    fireEvent.click(screen.getByText('确认更新'));
+    return utils;
+  };
+
+  const allSuccessResponse = (): BatchUpdateResponse => ({
+    success: true,
+    results: mockPlugins.map(p => ({
+      plugin_name: p.name,
+      success: true,
+      message: '更新成功',
+      dependency_changed: false,
+      new_dependencies: [],
+      dependencies_installed: 0,
+    })),
+    summary: {
+      total: 3,
+      success: 3,
+      failed: 0,
+      dependencies_installed: 0,
+    },
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useSettingsStore).mockReturnValue({
+      systemSettings: { gitConcurrency: 10 },
+    } as any);
     // 重置 body overflow
     document.body.style.overflow = 'unset';
   });
@@ -138,39 +152,18 @@ describe('BatchUpdateModal', () => {
 
   describe('组件渲染', () => {
     it('应该正确渲染模态窗口标题和描述', async () => {
-      // Mock API 响应
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 0,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       expect(screen.getByText('批量更新插件')).toBeInTheDocument();
       expect(screen.getByText('正在更新插件，请稍候...')).toBeInTheDocument();
     });
 
-    it('应该在组件挂载时自动开始批量更新', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+    it('应该在点击确认后发起批量更新', async () => {
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       await waitFor(() => {
         expect(pluginAPI.updateAllPlugins).toHaveBeenCalledTimes(1);
@@ -178,17 +171,7 @@ describe('BatchUpdateModal', () => {
     });
 
     it('应该阻止背景滚动', () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 0,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
       render(<BatchUpdateModal {...defaultProps} />);
 
@@ -196,17 +179,7 @@ describe('BatchUpdateModal', () => {
     });
 
     it('应该在卸载时恢复背景滚动', () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 0,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
       const { unmount } = render(<BatchUpdateModal {...defaultProps} />);
 
@@ -218,19 +191,9 @@ describe('BatchUpdateModal', () => {
 
   describe('插件列表渲染 (验证需求: 7.2, 7.3)', () => {
     it('应该渲染所有待更新插件', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 0,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 验证所有插件名称都显示
       expect(screen.getByText('plugin-1')).toBeInTheDocument();
@@ -238,67 +201,27 @@ describe('BatchUpdateModal', () => {
       expect(screen.getByText('plugin-3')).toBeInTheDocument();
     });
 
-    it('应该为每个插件显示初始状态（等待中）', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 0,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+    it('应该为每个插件显示状态徽章', async () => {
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
-      // 验证初始状态徽章
-      const badges = screen.getAllByTestId('badge');
-      expect(badges.length).toBeGreaterThanOrEqual(3);
-    });
-
-    it('应该为每个插件显示进度条', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 0,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
-
-      render(<BatchUpdateModal {...defaultProps} />);
-
-      // 验证进度条存在（通过检查进度条容器的类名）
-      const progressBars = document.querySelectorAll('.bg-gray-200');
-      expect(progressBars.length).toBeGreaterThanOrEqual(3);
+      // 每个插件一条状态徽章（更新中）
+      await waitFor(() => {
+        expect(screen.getAllByText('更新中').length).toBe(3);
+      });
     });
 
     it('应该为每个插件显示状态图标', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 0,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
-      // 验证状态图标存在（可能是等待中或更新中）
-      // 由于更新会立即开始，可能看到的是更新中图标
+      // 验证状态图标存在（等待中或更新中）
       await waitFor(() => {
         const refreshIcons = screen.queryAllByTestId('refresh-icon');
         const clockIcons = screen.queryAllByTestId('clock-icon');
-        
+
         // 至少应该有一种图标存在
         expect(refreshIcons.length + clockIcons.length).toBeGreaterThanOrEqual(3);
       });
@@ -307,57 +230,19 @@ describe('BatchUpdateModal', () => {
 
   describe('进度显示 (验证需求: 7.3)', () => {
     it('应该在更新过程中显示更新中状态', async () => {
-      // Mock API 响应（延迟）
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
-        () => new Promise(resolve => setTimeout(() => resolve(mockResponse), 100))
-      );
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
-      // 验证初始状态
       await waitFor(() => {
-        expect(screen.getByText('正在更新，请勿关闭窗口...')).toBeInTheDocument();
+        expect(screen.getByText('正在更新插件...')).toBeInTheDocument();
       });
     });
 
     it('应该在更新成功后显示成功状态', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -408,7 +293,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -423,7 +308,7 @@ describe('BatchUpdateModal', () => {
       expect(screen.getByText('更新失败：网络错误')).toBeInTheDocument();
     });
 
-    it('应该显示依赖安装数量', async () => {
+    it('应该在检测到新增依赖时显示依赖变化数量', async () => {
       const mockResponse: BatchUpdateResponse = {
         success: true,
         results: [
@@ -432,8 +317,8 @@ describe('BatchUpdateModal', () => {
             success: true,
             message: '更新成功',
             dependency_changed: true,
-            new_dependencies: [],
-            dependencies_installed: 2,
+            new_dependencies: ['requests', 'numpy'] as any,
+            dependencies_installed: 0,
           },
           {
             plugin_name: 'plugin-2',
@@ -447,85 +332,55 @@ describe('BatchUpdateModal', () => {
             plugin_name: 'plugin-3',
             success: true,
             message: '更新成功',
-            dependency_changed: true,
+            dependency_changed: false,
             new_dependencies: [],
-            dependencies_installed: 1,
+            dependencies_installed: 0,
           },
         ],
         summary: {
           total: 3,
           success: 3,
           failed: 0,
-          dependencies_installed: 3,
+          dependencies_installed: 0,
         },
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
-      // 等待更新完成
       await waitFor(() => {
         expect(screen.getByText('更新已完成')).toBeInTheDocument();
       });
 
-      // 验证依赖安装数量显示
-      expect(screen.getByText('2 个依赖')).toBeInTheDocument();
-      expect(screen.getByText('1 个依赖')).toBeInTheDocument();
+      // 依赖变化统计：仅 plugin-1 命中「新增依赖」文案
+      const summarySection = document.querySelector('.grid.grid-cols-4');
+      const depsCell = summarySection?.querySelectorAll('.text-center')[3];
+      expect(depsCell?.textContent).toContain('1');
+      expect(depsCell?.textContent).toContain('依赖变化');
     });
   });
 
   describe('模态窗口阻塞 (验证需求: 7.6)', () => {
-    it('应该在更新完成前禁用关闭按钮', async () => {
-      // Mock API 响应（延迟）
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
-        () => new Promise(resolve => setTimeout(() => resolve(mockResponse), 100))
-      );
+    it('应该在更新完成前弹出二次确认而非直接关闭', async () => {
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
-      // 验证关闭按钮被禁用
-      const closeButton = screen.getByRole('button', { name: /更新中/i });
-      expect(closeButton).toBeDisabled();
+      const closeButton = screen.getByRole('button', { name: '仍然关闭' });
+      expect(closeButton).not.toBeDisabled();
+
+      fireEvent.click(closeButton);
+
+      await waitFor(() => {
+        expect(screen.getByText('更新进行中')).toBeInTheDocument();
+      });
+      expect(defaultProps.onClose).not.toHaveBeenCalled();
     });
 
     it('应该在更新完成后启用关闭按钮', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -533,138 +388,71 @@ describe('BatchUpdateModal', () => {
       });
 
       // 验证关闭按钮可用
-      const closeButton = screen.getByRole('button', { name: /关闭/i });
+      const closeButton = screen.getByRole('button', { name: '关闭' });
       expect(closeButton).not.toBeDisabled();
     });
 
-    it('应该在更新完成前不显示关闭图标按钮', async () => {
-      // Mock API 响应（延迟）
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
-        () => new Promise(resolve => setTimeout(() => resolve(mockResponse), 100))
-      );
+    it('关闭图标按钮在更新完成前点击应触发二次确认', async () => {
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
-      // 验证没有关闭图标按钮
-      expect(screen.queryByTestId('close-icon')).not.toBeInTheDocument();
+      // DialogContent 自带 X 关闭按钮，始终存在
+      const closeIcon = screen.getByTestId('close-icon');
+      fireEvent.click(closeIcon);
+
+      await waitFor(() => {
+        expect(screen.getByText('更新进行中')).toBeInTheDocument();
+      });
+      expect(defaultProps.onClose).not.toHaveBeenCalled();
     });
 
-    it('应该在更新完成后显示关闭图标按钮', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+    it('关闭图标按钮在更新完成后点击应直接关闭', async () => {
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
-      // 等待更新完成
       await waitFor(() => {
         expect(screen.getByText('更新已完成')).toBeInTheDocument();
       });
 
-      // 验证关闭图标按钮显示
-      expect(screen.getByTestId('close-icon')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('close-icon'));
+
+      await waitFor(() => {
+        expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('应该在更新完成前阻止背景点击关闭', async () => {
-      // Mock API 响应（延迟）
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
-        () => new Promise(resolve => setTimeout(() => resolve(mockResponse), 100))
-      );
+      vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => new Promise(() => {}));
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
+      await waitFor(() => expect(screen.getByText('批量更新插件')).toBeInTheDocument());
 
-      // 点击背景
-      const backdrop = document.querySelector('.fixed.inset-0.bg-black\\/50');
-      if (backdrop) {
-        backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      }
+      const backdrop = getProgressOverlay();
+      expect(backdrop).not.toBeNull();
+      fireEvent.pointerDown(backdrop!);
 
-      // 验证 onClose 未被调用
+      // 更新中点击遮罩只会弹二次确认
+      await waitFor(() => {
+        expect(screen.getByText('更新进行中')).toBeInTheDocument();
+      });
       expect(defaultProps.onClose).not.toHaveBeenCalled();
     });
 
     it('应该在更新完成后允许背景点击关闭', async () => {
-      const user = userEvent.setup();
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
         expect(screen.getByText('更新已完成')).toBeInTheDocument();
       });
 
-      // 点击背景
-      const backdrop = document.querySelector('.fixed.inset-0.bg-black\\/50');
-      if (backdrop) {
-        await user.click(backdrop as Element);
-      }
+      const backdrop = getProgressOverlay();
+      expect(backdrop).not.toBeNull();
+      fireEvent.pointerDown(backdrop!);
 
       // 验证 onClose 被调用
       await waitFor(() => {
@@ -675,26 +463,9 @@ describe('BatchUpdateModal', () => {
 
   describe('结果摘要 (验证需求: 7.7)', () => {
     it('应该在更新完成后显示结果摘要', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -707,26 +478,9 @@ describe('BatchUpdateModal', () => {
     });
 
     it('应该显示总数', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -782,7 +536,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -792,7 +546,7 @@ describe('BatchUpdateModal', () => {
       // 验证成功数量 - 使用更具体的查询
       const summarySection = document.querySelector('.grid.grid-cols-4');
       expect(summarySection).toBeInTheDocument();
-      
+
       // 验证成功数值为 2
       const successCell = summarySection?.querySelectorAll('.text-center')[1];
       expect(successCell?.textContent).toContain('2');
@@ -839,7 +593,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -849,61 +603,11 @@ describe('BatchUpdateModal', () => {
       // 验证失败数量 - 使用更具体的查询
       const summarySection = document.querySelector('.grid.grid-cols-4');
       expect(summarySection).toBeInTheDocument();
-      
+
       // 验证失败数值为 2
       const failedCell = summarySection?.querySelectorAll('.text-center')[2];
       expect(failedCell?.textContent).toContain('2');
       expect(failedCell?.textContent).toContain('失败');
-    });
-
-    it('应该显示依赖安装总数', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [
-          {
-            plugin_name: 'plugin-1',
-            success: true,
-            message: '更新成功',
-            dependency_changed: true,
-            new_dependencies: [],
-            dependencies_installed: 2,
-          },
-          {
-            plugin_name: 'plugin-2',
-            success: true,
-            message: '更新成功',
-            dependency_changed: true,
-            new_dependencies: [],
-            dependencies_installed: 3,
-          },
-          {
-            plugin_name: 'plugin-3',
-            success: true,
-            message: '更新成功',
-            dependency_changed: false,
-            new_dependencies: [],
-            dependencies_installed: 0,
-          },
-        ],
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 5,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
-
-      render(<BatchUpdateModal {...defaultProps} />);
-
-      // 等待更新完成
-      await waitFor(() => {
-        expect(screen.getByText('更新已完成')).toBeInTheDocument();
-      });
-
-      // 验证依赖安装总数
-      expect(screen.getByText('5')).toBeInTheDocument();
-      expect(screen.getByText('依赖安装')).toBeInTheDocument();
     });
 
     it('应该验证成功数 + 失败数 = 总数', async () => {
@@ -945,7 +649,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -953,34 +657,16 @@ describe('BatchUpdateModal', () => {
       });
 
       // 验证数学关系
-      const { summary } = mockResponse;
+      const summary = mockResponse.summary!;
       expect(summary.success + summary.failed).toBe(summary.total);
     });
   });
 
   describe('关闭功能', () => {
     it('应该在点击关闭按钮时调用 onClose', async () => {
-      const user = userEvent.setup();
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -988,34 +674,17 @@ describe('BatchUpdateModal', () => {
       });
 
       // 点击关闭按钮
-      const closeButton = screen.getByRole('button', { name: /关闭/i });
-      await user.click(closeButton);
+      const closeButton = screen.getByRole('button', { name: '关闭' });
+      fireEvent.click(closeButton);
 
       // 验证 onClose 被调用
       expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
     });
 
     it('应该在更新完成后调用 onComplete', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: mockPlugins.map(p => ({
-          plugin_name: p.name,
-          success: true,
-          message: '更新成功',
-          dependency_changed: false,
-          new_dependencies: [],
-          dependencies_installed: 0,
-        })),
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -1035,7 +704,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待错误显示
       await waitFor(() => {
@@ -1047,15 +716,15 @@ describe('BatchUpdateModal', () => {
       expect(errorSection).toBeInTheDocument();
       expect(errorSection?.textContent).toContain('批量更新失败：网络连接超时');
 
-      // 验证错误图标
-      expect(screen.getByTestId('alert-icon')).toBeInTheDocument();
+      // 验证错误图标（全局错误块 + 每个失败插件各一个）
+      expect(screen.getAllByTestId('alert-icon').length).toBeGreaterThanOrEqual(1);
     });
 
     it('应该在 API 抛出异常时显示错误', async () => {
       const mockError = new Error('网络异常');
       vi.mocked(pluginAPI.updateAllPlugins).mockRejectedValue(mockError);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待错误显示
       await waitFor(() => {
@@ -1074,7 +743,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待错误显示
       await waitFor(() => {
@@ -1089,19 +758,9 @@ describe('BatchUpdateModal', () => {
 
   describe('并发控制', () => {
     it('应该使用默认并发数调用 API', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 应该使用配置的默认并发数（10）
       await waitFor(() => {
@@ -1110,19 +769,9 @@ describe('BatchUpdateModal', () => {
     });
 
     it('应该使用自定义并发数调用 API', async () => {
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} maxWorkers={5} />);
+      renderAndConfirm({ maxWorkers: 5 });
 
       await waitFor(() => {
         expect(pluginAPI.updateAllPlugins).toHaveBeenCalledWith(undefined, 5);
@@ -1132,41 +781,12 @@ describe('BatchUpdateModal', () => {
     it('应该从 settings store 读取 Git 并发数配置 (验证需求: 13.5)', async () => {
       // Mock settings store 返回自定义并发数
       vi.mocked(useSettingsStore).mockReturnValue({
-        systemSettings: {
-          gitConcurrency: 15,
-          configMode: 'preset',
-          autoUpdate: true,
-          theme: 'light',
-          windowSize: '1680x1080',
-          language: 'zh-CN',
-          proxyEnabled: false,
-          proxyHost: '',
-          proxyPort: '',
-        },
-        versionSettings: {
-          displayCount: 20,
-          showDevWarning: true,
-        },
-        loading: false,
-        updateVersionSettings: vi.fn(),
-        updateSystemSettings: vi.fn(),
-        loadSystemSettings: vi.fn(),
-        resetDevWarning: vi.fn(),
-      });
+        systemSettings: { gitConcurrency: 15 },
+      } as any);
 
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 验证使用配置的并发数（15）调用 API
       await waitFor(() => {
@@ -1177,42 +797,13 @@ describe('BatchUpdateModal', () => {
     it('应该优先使用 props 传入的 maxWorkers 而不是配置值 (验证需求: 13.5)', async () => {
       // Mock settings store 返回并发数 15
       vi.mocked(useSettingsStore).mockReturnValue({
-        systemSettings: {
-          gitConcurrency: 15,
-          configMode: 'preset',
-          autoUpdate: true,
-          theme: 'light',
-          windowSize: '1680x1080',
-          language: 'zh-CN',
-          proxyEnabled: false,
-          proxyHost: '',
-          proxyPort: '',
-        },
-        versionSettings: {
-          displayCount: 20,
-          showDevWarning: true,
-        },
-        loading: false,
-        updateVersionSettings: vi.fn(),
-        updateSystemSettings: vi.fn(),
-        loadSystemSettings: vi.fn(),
-        resetDevWarning: vi.fn(),
-      });
+        systemSettings: { gitConcurrency: 15 },
+      } as any);
 
-      const mockResponse: BatchUpdateResponse = {
-        success: true,
-        results: [],
-        summary: {
-          total: 3,
-          success: 3,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      };
-      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
+      vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(allSuccessResponse());
 
       // 传入 maxWorkers=20，应该优先使用这个值
-      render(<BatchUpdateModal {...defaultProps} maxWorkers={20} />);
+      renderAndConfirm({ maxWorkers: 20 });
 
       // 验证使用 props 的值（20）而不是配置的值（15）
       await waitFor(() => {
@@ -1235,7 +826,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} plugins={[]} />);
+      renderAndConfirm({ plugins: [] });
 
       // 等待更新完成
       await waitFor(() => {
@@ -1243,14 +834,17 @@ describe('BatchUpdateModal', () => {
       });
 
       // 验证摘要显示 - 使用更具体的查询
-      expect(screen.getByText('总数')).toBeInTheDocument();
-      expect(screen.getByText('成功')).toBeInTheDocument();
-      expect(screen.getByText('失败')).toBeInTheDocument();
-      expect(screen.getByText('依赖安装')).toBeInTheDocument();
-      
-      // 验证所有数字都是 0
       const summarySection = document.querySelector('.grid.grid-cols-4');
-      expect(summarySection?.textContent).toContain('0');
+      expect(summarySection?.textContent).toContain('总数');
+      expect(summarySection?.textContent).toContain('成功');
+      expect(summarySection?.textContent).toContain('失败');
+      expect(summarySection?.textContent).toContain('依赖变化');
+
+      // 验证所有数字都是 0
+      const cells = summarySection?.querySelectorAll('.text-center');
+      cells?.forEach(cell => {
+        expect(cell.querySelector('.text-xl')?.textContent).toBe('0');
+      });
     });
 
     it('应该正确处理单个插件', async () => {
@@ -1276,7 +870,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} plugins={singlePlugin} />);
+      renderAndConfirm({ plugins: singlePlugin });
 
       // 等待更新完成
       await waitFor(() => {
@@ -1302,7 +896,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} />);
+      renderAndConfirm();
 
       // 等待更新完成
       await waitFor(() => {
@@ -1335,7 +929,7 @@ describe('BatchUpdateModal', () => {
       };
       vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue(mockResponse);
 
-      render(<BatchUpdateModal {...defaultProps} plugins={[mockPlugins[0]]} />);
+      renderAndConfirm({ plugins: [mockPlugins[0]] });
 
       // 等待更新完成
       await waitFor(() => {

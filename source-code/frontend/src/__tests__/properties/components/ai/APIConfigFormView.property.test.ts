@@ -271,38 +271,46 @@ const sparkConfigWithoutAppIdArbitrary = (): fc.Arbitrary<APIConfigInput> => {
 
 /**
  * 生成完整有效的配置
+ *
+ * 注意：validateConfig 对 apiKey / model / sparkAppId / sparkApiSecret 都是
+ * `trim() === ''` 判空，而裸 fc.string() 会生成全空白字符串（10 个空格也是
+ * minLength:10 的合法产出），那其实不是"有效配置"，会让属性 22.6 间歇失败。
+ * 因此与 validAliasArbitrary 一致，统一过滤掉 trim 后为空的取值。
  */
 const validCompleteConfigArbitrary = (): fc.Arbitrary<APIConfigInput> => {
+  const nonBlank = (minLength: number, maxLength: number) =>
+    fc.string({ minLength, maxLength }).filter(s => s.trim().length > 0)
+
   return fc.oneof(
     // OpenAI 配置
     fc.record({
       alias: validAliasArbitrary(),
       provider: fc.constant('openai'),
-      apiKey: fc.string({ minLength: 10, maxLength: 50 }),
-      model: fc.string({ minLength: 1, maxLength: 30 })
+      apiKey: nonBlank(10, 50),
+      model: nonBlank(1, 30)
     }),
     // XFlow 配置
     fc.record({
       alias: validAliasArbitrary(),
       provider: fc.constant('xflow'),
-      apiKey: fc.string({ minLength: 10, maxLength: 50 }),
-      model: fc.string({ minLength: 1, maxLength: 30 })
+      apiKey: nonBlank(10, 50),
+      model: nonBlank(1, 30)
     }),
     // Ollama 配置（不需要 API Key）
     fc.record({
       alias: validAliasArbitrary(),
       provider: fc.constant('ollama'),
       apiKey: fc.constant(''),
-      model: fc.string({ minLength: 1, maxLength: 30 })
+      model: nonBlank(1, 30)
     }),
     // 讯飞星火配置（需要 App ID）
     fc.record({
       alias: validAliasArbitrary(),
       provider: fc.constant('spark'),
-      apiKey: fc.string({ minLength: 10, maxLength: 50 }),
-      model: fc.string({ minLength: 1, maxLength: 30 }),
-      sparkAppId: fc.string({ minLength: 10, maxLength: 50 }),
-      sparkApiSecret: fc.string({ minLength: 10, maxLength: 50 })
+      apiKey: nonBlank(10, 50),
+      model: nonBlank(1, 30),
+      sparkAppId: nonBlank(10, 50),
+      sparkApiSecret: nonBlank(10, 50)
     })
   )
 }

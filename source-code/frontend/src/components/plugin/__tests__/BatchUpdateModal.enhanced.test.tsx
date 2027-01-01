@@ -48,6 +48,21 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
   const mockOnClose = vi.fn();
   const mockOnComplete = vi.fn();
 
+  const successResponse = {
+    success: true,
+    results: [],
+    summary: {
+      total: 2,
+      success: 2,
+      failed: 0,
+      dependencies_installed: 0,
+    },
+  };
+
+  /** Dialog 通过 Radix portal 渲染到 document.body，遮罩必须从 body 上查 */
+  const getProgressOverlay = () =>
+    document.querySelector('[class*="bg-black/50"]') as HTMLElement | null;
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -94,16 +109,7 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
       const { pluginAPI } = await import('@/services/PluginAPIService');
       
       // Mock API 返回成功
-      (pluginAPI.updateAllPlugins as any).mockResolvedValue({
-        success: true,
-        results: [],
-        summary: {
-          total: 2,
-          success: 2,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      });
+      (pluginAPI.updateAllPlugins as any).mockResolvedValue(successResponse);
 
       render(
         <BatchUpdateModal
@@ -130,17 +136,11 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
   });
 
   describe('关闭控制逻辑测试 - 属性 1', () => {
-    it('应该在更新进行中时禁用关闭按钮', async () => {
+    it('更新进行中点击关闭应该弹出二次确认而不是直接关闭', async () => {
       const { pluginAPI } = await import('@/services/PluginAPIService');
       
-      // Mock API 返回延迟响应
-      (pluginAPI.updateAllPlugins as any).mockImplementation(() => 
-        new Promise(resolve => setTimeout(() => resolve({
-          success: true,
-          results: [],
-          summary: { total: 2, success: 2, failed: 0, dependencies_installed: 0 },
-        }), 100))
-      );
+      // Mock API 永不返回，模拟更新进行中
+      (pluginAPI.updateAllPlugins as any).mockImplementation(() => new Promise(() => {}));
 
       render(
         <BatchUpdateModal
@@ -150,37 +150,38 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
         />
       );
 
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
+      fireEvent.click(screen.getByText('确认更新'));
 
-      // 等待进度对话框显示
       await waitFor(() => {
         expect(screen.getByText('批量更新插件')).toBeInTheDocument();
       });
 
-      // 验证关闭按钮被禁用
-      const closeButton = screen.getByText('更新中...');
-      expect(closeButton).toBeDisabled();
-      
-      // 验证提示信息显示
-      expect(screen.getByText('正在更新，请勿关闭窗口...')).toBeInTheDocument();
+      // 更新中按钮文案为「仍然关闭」，且未禁用（改为二次确认）
+      const closeButton = screen.getByText('仍然关闭');
+      expect(closeButton).not.toBeDisabled();
+
+      // 显示「正在更新插件...」提示
+      expect(screen.getByText('正在更新插件...')).toBeInTheDocument();
+
+      fireEvent.click(closeButton);
+
+      // 弹出二次确认对话框，onClose 不应被调用
+      await waitFor(() => {
+        expect(screen.getByText('更新进行中')).toBeInTheDocument();
+      });
+      expect(mockOnClose).not.toHaveBeenCalled();
+
+      // 选择「继续等待」后仍不关闭
+      fireEvent.click(screen.getByText('继续等待'));
+      await waitFor(() => {
+        expect(screen.queryByText('更新进行中')).not.toBeInTheDocument();
+      });
+      expect(mockOnClose).not.toHaveBeenCalled();
     });
 
-    it('应该在更新完成后启用关闭按钮', async () => {
+    it('更新进行中二次确认后点击强制关闭应该调用 onClose', async () => {
       const { pluginAPI } = await import('@/services/PluginAPIService');
-      
-      // Mock API 返回成功
-      (pluginAPI.updateAllPlugins as any).mockResolvedValue({
-        success: true,
-        results: [],
-        summary: {
-          total: 2,
-          success: 2,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      });
+      (pluginAPI.updateAllPlugins as any).mockImplementation(() => new Promise(() => {}));
 
       render(
         <BatchUpdateModal
@@ -190,9 +191,33 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
         />
       );
 
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
+      fireEvent.click(screen.getByText('确认更新'));
+      await waitFor(() => {
+        expect(screen.getByText('仍然关闭')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByText('仍然关闭'));
+      await waitFor(() => {
+        expect(screen.getByText('强制关闭')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByText('强制关闭'));
+      expect(mockOnClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('应该在更新完成后启用关闭按钮', async () => {
+      const { pluginAPI } = await import('@/services/PluginAPIService');
+      (pluginAPI.updateAllPlugins as any).mockResolvedValue(successResponse);
+
+      render(
+        <BatchUpdateModal
+          plugins={mockPlugins}
+          onClose={mockOnClose}
+          onComplete={mockOnComplete}
+        />
+      );
+
+      fireEvent.click(screen.getByText('确认更新'));
 
       // 等待更新完成
       await waitFor(() => {
@@ -206,54 +231,7 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
 
     it('应该在更新进行中时不响应背景点击', async () => {
       const { pluginAPI } = await import('@/services/PluginAPIService');
-      
-      // Mock API 返回延迟响应
-      (pluginAPI.updateAllPlugins as any).mockImplementation(() => 
-        new Promise(resolve => setTimeout(() => resolve({
-          success: true,
-          results: [],
-          summary: { total: 2, success: 2, failed: 0, dependencies_installed: 0 },
-        }), 100))
-      );
-
-      const { container } = render(
-        <BatchUpdateModal
-          plugins={mockPlugins}
-          onClose={mockOnClose}
-          onComplete={mockOnComplete}
-        />
-      );
-
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
-
-      // 等待进度对话框显示
-      await waitFor(() => {
-        expect(screen.getByText('批量更新插件')).toBeInTheDocument();
-      });
-
-      // 点击背景遮罩
-      const backdrop = container.querySelector('.fixed.inset-0.bg-black\\/50');
-      if (backdrop) {
-        fireEvent.click(backdrop);
-      }
-
-      // 验证 onClose 未被调用
-      expect(mockOnClose).not.toHaveBeenCalled();
-    });
-
-    it('应该在更新进行中时不响应 ESC 键', async () => {
-      const { pluginAPI } = await import('@/services/PluginAPIService');
-      
-      // Mock API 返回延迟响应
-      (pluginAPI.updateAllPlugins as any).mockImplementation(() => 
-        new Promise(resolve => setTimeout(() => resolve({
-          success: true,
-          results: [],
-          summary: { total: 2, success: 2, failed: 0, dependencies_installed: 0 },
-        }), 100))
-      );
+      (pluginAPI.updateAllPlugins as any).mockImplementation(() => new Promise(() => {}));
 
       render(
         <BatchUpdateModal
@@ -263,38 +241,26 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
         />
       );
 
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
+      fireEvent.click(screen.getByText('确认更新'));
 
-      // 等待进度对话框显示
       await waitFor(() => {
         expect(screen.getByText('批量更新插件')).toBeInTheDocument();
       });
 
-      // 按下 ESC 键
-      fireEvent.keyDown(window, { key: 'Escape' });
+      // 点击背景遮罩：走 handleClose，更新中只会弹二次确认
+      const backdrop = getProgressOverlay();
+      expect(backdrop).not.toBeNull();
+      fireEvent.pointerDown(backdrop!);
 
       // 验证 onClose 未被调用
       expect(mockOnClose).not.toHaveBeenCalled();
     });
 
-    it('应该在更新完成后响应背景点击', async () => {
+    it('应该在更新进行中时不响应 ESC 键', async () => {
       const { pluginAPI } = await import('@/services/PluginAPIService');
-      
-      // Mock API 返回成功
-      (pluginAPI.updateAllPlugins as any).mockResolvedValue({
-        success: true,
-        results: [],
-        summary: {
-          total: 2,
-          success: 2,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      });
+      (pluginAPI.updateAllPlugins as any).mockImplementation(() => new Promise(() => {}));
 
-      const { container } = render(
+      render(
         <BatchUpdateModal
           plugins={mockPlugins}
           onClose={mockOnClose}
@@ -302,20 +268,40 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
         />
       );
 
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
+      fireEvent.click(screen.getByText('确认更新'));
 
-      // 等待更新完成
+      await waitFor(() => {
+        expect(screen.getByText('批量更新插件')).toBeInTheDocument();
+      });
+
+      // 按下 ESC 键（Radix 监听 document）
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      // 验证 onClose 未被调用
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('应该在更新完成后响应背景点击', async () => {
+      const { pluginAPI } = await import('@/services/PluginAPIService');
+      (pluginAPI.updateAllPlugins as any).mockResolvedValue(successResponse);
+
+      render(
+        <BatchUpdateModal
+          plugins={mockPlugins}
+          onClose={mockOnClose}
+          onComplete={mockOnComplete}
+        />
+      );
+
+      fireEvent.click(screen.getByText('确认更新'));
+
       await waitFor(() => {
         expect(screen.getByText('关闭')).toBeInTheDocument();
       }, { timeout: 2000 });
 
-      // 点击背景遮罩
-      const backdrop = container.querySelector('.fixed.inset-0.bg-black\\/50');
-      if (backdrop) {
-        fireEvent.click(backdrop);
-      }
+      const backdrop = getProgressOverlay();
+      expect(backdrop).not.toBeNull();
+      fireEvent.pointerDown(backdrop!);
 
       // 验证 onClose 被调用
       await waitFor(() => {
@@ -325,18 +311,7 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
 
     it('应该在更新完成后响应 ESC 键', async () => {
       const { pluginAPI } = await import('@/services/PluginAPIService');
-      
-      // Mock API 返回成功
-      (pluginAPI.updateAllPlugins as any).mockResolvedValue({
-        success: true,
-        results: [],
-        summary: {
-          total: 2,
-          success: 2,
-          failed: 0,
-          dependencies_installed: 0,
-        },
-      });
+      (pluginAPI.updateAllPlugins as any).mockResolvedValue(successResponse);
 
       render(
         <BatchUpdateModal
@@ -346,17 +321,13 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
         />
       );
 
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
+      fireEvent.click(screen.getByText('确认更新'));
 
-      // 等待更新完成
       await waitFor(() => {
         expect(screen.getByText('关闭')).toBeInTheDocument();
       }, { timeout: 2000 });
 
-      // 按下 ESC 键
-      fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.keyDown(document, { key: 'Escape' });
 
       // 验证 onClose 被调用
       await waitFor(() => {
@@ -381,9 +352,7 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
         />
       );
 
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
+      fireEvent.click(screen.getByText('确认更新'));
 
       // 等待错误显示
       await waitFor(() => {
@@ -420,9 +389,7 @@ describe('BatchUpdateModal - 确认对话框和关闭控制', () => {
         />
       );
 
-      // 点击确认开始更新
-      const confirmButton = screen.getByText('确认更新');
-      fireEvent.click(confirmButton);
+      fireEvent.click(screen.getByText('确认更新'));
 
       // 等待错误显示
       await waitFor(() => {

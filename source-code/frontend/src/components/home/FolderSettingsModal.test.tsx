@@ -55,7 +55,8 @@ describe('FolderSettingsModal', () => {
       )
 
       expect(screen.getByText('文件夹快捷方式设置')).toBeInTheDocument()
-      expect(screen.getByText('管理您的文件夹快捷方式，最多可添加6个')).toBeInTheDocument()
+      // 描述使用 home.folder.maxLimitReached 译文
+      expect(screen.getByText('最多只能添加6个文件夹快捷方式')).toBeInTheDocument()
     })
 
     it('应该在 open=false 时不显示弹窗', () => {
@@ -129,8 +130,8 @@ describe('FolderSettingsModal', () => {
       fireEvent.click(addButton)
 
       await waitFor(() => {
-        expect(screen.getByPlaceholderText('例如：工作流')).toBeInTheDocument()
-        expect(screen.getByPlaceholderText('选择或输入文件夹路径')).toBeInTheDocument()
+        expect(screen.getByPlaceholderText('请输入文件夹名称')).toBeInTheDocument()
+        expect(screen.getByPlaceholderText('请选择文件夹路径')).toBeInTheDocument()
       })
     })
 
@@ -166,8 +167,8 @@ describe('FolderSettingsModal', () => {
         />
       )
 
-      // 应该只有1个删除按钮（自定义文件夹）
-      const deleteButtons = screen.getAllByLabelText('删除文件夹')
+      // 应该只有1个删除按钮（自定义文件夹），aria-label 取 home.folder.delete 译文
+      const deleteButtons = screen.getAllByLabelText('删除')
       expect(deleteButtons).toHaveLength(1)
     })
 
@@ -181,7 +182,7 @@ describe('FolderSettingsModal', () => {
         />
       )
 
-      const deleteButton = screen.getByLabelText('删除文件夹')
+      const deleteButton = screen.getByLabelText('删除')
       fireEvent.click(deleteButton)
 
       await waitFor(() => {
@@ -259,7 +260,8 @@ describe('FolderSettingsModal', () => {
         />
       )
 
-      expect(screen.getByText('暂无文件夹快捷方式')).toBeInTheDocument()
+      // 空状态使用 home.folder.pathNotSet 译文
+      expect(screen.getByText('文件夹路径未设置')).toBeInTheDocument()
     })
   })
 })

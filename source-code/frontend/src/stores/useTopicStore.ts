@@ -184,7 +184,11 @@ export const useTopicStore = create<TopicStore>((set, get) => ({
         if (newTopics.length === 0) {
           console.log('[useTopicStore] 删除后没有话题，自动创建空白话题')
           const createTopicFn = get().createTopic
-          await createTopicFn()
+          const created = await createTopicFn()
+          // 创建失败时清空 currentTopicId，避免悬空引用已删除的话题
+          if (!created) {
+            set({ currentTopicId: null })
+          }
         } else if (state.currentTopicId === topicId) {
           // 如果删除的是当前话题，切换到第一个话题
           set({ currentTopicId: newTopics[0].id })
@@ -216,7 +220,12 @@ export const useTopicStore = create<TopicStore>((set, get) => ({
       if (newTopics.length === 0) {
         console.log('[useTopicStore] 删除后没有话题，自动创建空白话题')
         const createTopicFn = get().createTopic
-        await createTopicFn()
+        const created = await createTopicFn()
+        // 创建失败时必须清空 currentTopicId，否则它会悬空指向已删除的话题，
+        // 后续 getCurrentTopic() 与依赖该 ID 的组件都会读到不存在的对象。
+        if (!created) {
+          set({ currentTopicId: null })
+        }
       } else if (state.currentTopicId === topicId) {
         // 如果删除的是当前话题，切换到第一个话题
         set({ currentTopicId: newTopics[0].id })

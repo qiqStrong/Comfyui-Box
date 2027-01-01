@@ -54,7 +54,7 @@ describe('GitPermissionFixButton', () => {
       render(<GitPermissionFixButton />)
 
       // 验证按钮存在
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       expect(fixButton).toBeDefined()
     })
 
@@ -68,7 +68,7 @@ describe('GitPermissionFixButton', () => {
     it('应该使用 outline 变体样式', () => {
       render(<GitPermissionFixButton />)
 
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       // 验证按钮存在（样式由 Button 组件处理）
       expect(fixButton).toBeDefined()
     })
@@ -79,14 +79,14 @@ describe('GitPermissionFixButton', () => {
       render(<GitPermissionFixButton />)
 
       // 查找帮助按钮（通过 title 属性）
-      const helpButton = screen.getByTitle('查看帮助')
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
       expect(helpButton).toBeDefined()
     })
 
     it('帮助按钮应该是图标按钮样式', () => {
       render(<GitPermissionFixButton />)
 
-      const helpButton = screen.getByTitle('查看帮助')
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
       expect(helpButton.tagName).toBe('BUTTON')
     })
   })
@@ -99,7 +99,7 @@ describe('GitPermissionFixButton', () => {
       expect(screen.queryByText('Fix Dialog Open')).toBeNull()
 
       // 点击修复按钮
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       fireEvent.click(fixButton)
 
       // 验证对话框打开
@@ -110,7 +110,7 @@ describe('GitPermissionFixButton', () => {
       render(<GitPermissionFixButton />)
 
       // 打开对话框
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       fireEvent.click(fixButton)
       expect(screen.getByText('Fix Dialog Open')).toBeDefined()
 
@@ -122,28 +122,30 @@ describe('GitPermissionFixButton', () => {
       expect(screen.queryByText('Fix Dialog Open')).toBeNull()
     })
 
-    it('修复完成后应该调用 onRefresh 回调', () => {
+    // 权限修复只改文件权限，不改变插件列表数据，组件刻意不刷新列表
+    // （handleFixComplete 注释：Git权限修复完成,无需刷新列表）。
+    it('修复完成后不应该调用 onRefresh 回调', () => {
       const onRefresh = vi.fn()
 
       render(<GitPermissionFixButton onRefresh={onRefresh} />)
 
       // 打开对话框
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       fireEvent.click(fixButton)
 
       // 触发修复完成
       const completeButton = screen.getByText('Complete Fix')
       fireEvent.click(completeButton)
 
-      // 验证 onRefresh 被调用
-      expect(onRefresh).toHaveBeenCalledTimes(1)
+      // 修复完成后不刷新插件列表
+      expect(onRefresh).not.toHaveBeenCalled()
     })
 
     it('没有提供 onRefresh 回调时不应该报错', () => {
       render(<GitPermissionFixButton />)
 
       // 打开对话框
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       fireEvent.click(fixButton)
 
       // 触发修复完成（不应该报错）
@@ -162,7 +164,7 @@ describe('GitPermissionFixButton', () => {
       expect(screen.queryByText('Help Dialog Open')).toBeNull()
 
       // 点击帮助图标
-      const helpButton = screen.getByTitle('查看帮助')
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
       fireEvent.click(helpButton)
 
       // 验证帮助对话框打开
@@ -173,7 +175,7 @@ describe('GitPermissionFixButton', () => {
       render(<GitPermissionFixButton />)
 
       // 打开帮助对话框
-      const helpButton = screen.getByTitle('查看帮助')
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
       fireEvent.click(helpButton)
       expect(screen.getByText('Help Dialog Open')).toBeDefined()
 
@@ -189,7 +191,7 @@ describe('GitPermissionFixButton', () => {
       render(<GitPermissionFixButton />)
 
       // 打开修复对话框
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       fireEvent.click(fixButton)
       expect(screen.getByText('Fix Dialog Open')).toBeDefined()
 
@@ -198,7 +200,7 @@ describe('GitPermissionFixButton', () => {
       fireEvent.click(closeFixButton)
 
       // 打开帮助对话框
-      const helpButton = screen.getByTitle('查看帮助')
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
       fireEvent.click(helpButton)
       expect(screen.getByText('Help Dialog Open')).toBeDefined()
 
@@ -214,7 +216,7 @@ describe('GitPermissionFixButton', () => {
       render(<GitPermissionFixButton onRefresh={onRefresh} />)
 
       // 打开修复对话框
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       fireEvent.click(fixButton)
 
       // 验证对话框渲染
@@ -235,7 +237,7 @@ describe('GitPermissionFixButton', () => {
     it('修复按钮应该有正确的角色', () => {
       render(<GitPermissionFixButton />)
 
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
       // 按钮元素本身就是 button 类型，验证其存在即可
       expect(fixButton.tagName).toBe('BUTTON')
     })
@@ -243,15 +245,15 @@ describe('GitPermissionFixButton', () => {
     it('帮助按钮应该有 title 属性', () => {
       render(<GitPermissionFixButton />)
 
-      const helpButton = screen.getByTitle('查看帮助')
-      expect(helpButton.getAttribute('title')).toBe('查看帮助')
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
+      expect(helpButton.getAttribute('title')).toBe('关于修复 Git 权限的说明与风险')
     })
 
     it('按钮应该可以通过键盘访问', () => {
       render(<GitPermissionFixButton />)
 
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
-      const helpButton = screen.getByTitle('查看帮助')
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
 
       // 验证按钮可以获得焦点（通过 tabIndex）
       expect(fixButton.tabIndex).toBeGreaterThanOrEqual(0)
@@ -263,7 +265,7 @@ describe('GitPermissionFixButton', () => {
     it('多次点击修复按钮不应该打开多个对话框', () => {
       render(<GitPermissionFixButton />)
 
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
 
       // 多次点击
       fireEvent.click(fixButton)
@@ -278,7 +280,7 @@ describe('GitPermissionFixButton', () => {
     it('多次点击帮助按钮不应该打开多个对话框', () => {
       render(<GitPermissionFixButton />)
 
-      const helpButton = screen.getByTitle('查看帮助')
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
 
       // 多次点击
       fireEvent.click(helpButton)
@@ -293,8 +295,8 @@ describe('GitPermissionFixButton', () => {
     it('快速切换对话框不应该导致状态错误', () => {
       render(<GitPermissionFixButton />)
 
-      const fixButton = screen.getByRole('button', { name: /修复 Git 权限/i })
-      const helpButton = screen.getByTitle('查看帮助')
+      const fixButton = screen.getByRole('button', { name: '修复 Git 权限' })
+      const helpButton = screen.getByTitle('关于修复 Git 权限的说明与风险')
 
       // 快速切换
       fireEvent.click(fixButton)

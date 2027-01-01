@@ -410,11 +410,13 @@ describe('DependencyCard 属性测试', () => {
               // 验证：安装应该成功
               expect(installSuccess).toBe(true);
 
-              // 验证：API 被正确调用
+              // 验证：API 被正确调用。
+              // hook 会从依赖列表里取 pip_options 作为第 4 个参数透传。
               expect(pluginAPI.installDependency).toHaveBeenCalledWith(
                 pluginName,
                 firstDep.package,
-                firstDep.version
+                firstDep.version,
+                firstDep.pip_options
               );
 
               // 验证：依赖状态应该更新

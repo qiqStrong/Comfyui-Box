@@ -6,48 +6,45 @@
  * 验证批量更新模态窗口在各种输入下的正确性
  * 
  * 验证需求: 7.6
+ * 
+ * 说明：
+ * 1. 组件首屏渲染的是 ConfirmUpdateDialog（确认批量更新），必须点击「确认更新」
+ *    才会进入进度对话框并发起 updateAllPlugins 调用。
+ * 2. fast-check 的 numRuns 次迭代发生在同一个 vitest 测试内，describe 级
+ *    beforeEach/afterEach 只触发一次，因此每次迭代必须自行 unmount + cleanup，
+ *    否则 Radix portal 会堆叠在 document.body 上导致查询命中错误节点。
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import fc from 'fast-check';
 import { BatchUpdateModal } from '../BatchUpdateModal';
-import type { PluginInfo, UpdateProgress } from '@/types/plugin';
+import type { PluginInfo } from '@/types/plugin';
 
-// Mock pluginAPI
+// Mock pluginAPI（仅保留同步回退接口 updateAllPlugins）
 vi.mock('@/services/PluginAPIService', () => ({
   pluginAPI: {
     updateAllPlugins: vi.fn(),
   },
 }));
 
+// Mock useSettingsStore，避免真实 store 的副作用
+vi.mock('@/stores/useSettingsStore', () => ({
+  useSettingsStore: () => ({
+    systemSettings: {
+      gitConcurrency: 10,
+    },
+  }),
+}));
+
 // 导入 mock 后的 API
 import { pluginAPI } from '@/services/PluginAPIService';
-
-// Mock UI 组件
-vi.mock('@/components/ui/Button', () => ({
-  Button: ({ children, onClick, disabled, ...props }: any) => (
-    <button onClick={onClick} disabled={disabled} data-testid="button" {...props}>
-      {children}
-    </button>
-  ),
-}));
-
-vi.mock('@/components/ui/badge', () => ({
-  Badge: ({ children, ...props }: any) => (
-    <span data-testid="badge" {...props}>{children}</span>
-  ),
-}));
-
-vi.mock('@/components/ui/Loading', () => ({
-  Loading: () => <div data-testid="loading">Loading...</div>,
-}));
 
 /**
  * fast-check 生成器：插件对象（用于批量更新）
  */
 const pluginForUpdateArbitrary = fc.record<PluginInfo>({
-  name: fc.stringMatching(/^[a-zA-Z0-9_-]{2,50}$/),
+  name: fc.stringMatching(/^[a-zA-Z][a-zA-Z0-9_-]{1,49}$/).map(n => `plugin-${n}`),
   path: fc.string({ minLength: 1, maxLength: 100 }),
   is_git_repo: fc.constant(true),
   git_url: fc.webUrl(),
@@ -65,120 +62,129 @@ const pluginForUpdateArbitrary = fc.record<PluginInfo>({
   behind_commits: fc.integer({ min: 1, max: 100 }),
   dependency_updated: fc.boolean(),
   dependency_viewed: fc.boolean(),
+  install_date: fc.constant(null),
 });
 
 /**
- * fast-check 生成器：更新进度状态
+ * fast-check 生成器：has_update 可真可假的插件对象
  */
-const updateProgressArbitrary = fc.constantFrom<UpdateProgress['status']>(
-  'waiting',
-  'updating',
-  'success',
-  'failed'
-);
-
-/**
- * fast-check 生成器：更新进度对象
- */
-const updateProgressObjectArbitrary = fc.record<UpdateProgress>({
-  status: updateProgressArbitrary,
-  progress: fc.integer({ min: 0, max: 100 }),
-  message: fc.string({ minLength: 1, maxLength: 100 }),
-  dependenciesInstalled: fc.nat({ max: 20 }),
+const anyPluginArbitrary = fc.record<PluginInfo>({
+  name: fc.stringMatching(/^[a-zA-Z][a-zA-Z0-9_-]{1,49}$/).map(n => `plugin-${n}`),
+  path: fc.string({ minLength: 1, maxLength: 100 }),
+  is_git_repo: fc.constant(true),
+  git_url: fc.webUrl(),
+  branch: fc.constantFrom('main', 'master', 'dev'),
+  default_branch: fc.constantFrom('main', 'master'),
+  commit_hash: fc.array(
+    fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
+    { minLength: 7, maxLength: 7 }
+  ).map(arr => arr.join('')),
+  commit_date: fc.integer({ 
+    min: new Date('2020-01-01').getTime(), 
+    max: new Date('2025-12-31').getTime() 
+  }).map(timestamp => new Date(timestamp).toISOString()),
+  has_update: fc.boolean(),
+  behind_commits: fc.integer({ min: 0, max: 100 }),
+  dependency_updated: fc.boolean(),
+  dependency_viewed: fc.boolean(),
+  install_date: fc.constant(null),
 });
+
+/** 按 name 去重，避免 queryByText 命中多个节点 */
+const dedupeByName = <T extends { name: string }>(list: T[]): T[] => {
+  const seen = new Set<string>();
+  return list.filter(item => {
+    if (seen.has(item.name)) return false;
+    seen.add(item.name);
+    return true;
+  });
+};
+
+/** 进度对话框的遮罩通过 Radix portal 挂到 document.body */
+const getProgressOverlay = () =>
+  document.querySelector('[class*="bg-black/50"]') as HTMLElement | null;
+
+/** 摘要区域（总数 / 成功 / 失败 / 依赖变化） */
+const getSummarySection = () => document.querySelector('.grid.grid-cols-4');
+
+const buildResults = (plugins: PluginInfo[], successOf: (index: number) => boolean) =>
+  plugins.map((plugin, index) => ({
+    plugin_name: plugin.name,
+    success: successOf(index),
+    message: successOf(index) ? '更新成功' : '更新失败',
+    dependency_changed: false,
+    new_dependencies: [],
+    dependencies_installed: 0,
+  }));
 
 describe('BatchUpdateModal 属性测试', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    // 默认 mock 返回未完成的状态
-    vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
-      success: false,
-      results: [],
-      summary: {
-        total: 0,
-        success: 0,
-        failed: 0,
-        dependencies_installed: 0,
-      },
-    });
-  });
-
-  afterEach(() => {
-    cleanup();
-  });
-
   /**
    * 属性 9: 批量更新模态窗口阻塞
    * 
    * 对于任意批量更新过程，在所有插件更新完成之前（completed = false），
-   * 关闭按钮应该被禁用
+   * 关闭操作必须先经过二次确认，不能直接关闭模态窗口
    * 
    * **Validates: Requirements 7.6**
    */
   describe('属性 9: 批量更新模态窗口阻塞', () => {
-    it('在更新未完成时，关闭按钮应该被禁用', async () => {
+    it('在更新未完成时，关闭操作必须经过二次确认', async () => {
       await fc.assert(
         fc.asyncProperty(
           // 生成 1-10 个待更新的插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 10 }),
-          async (plugins) => {
-            // Mock API 返回未完成的状态（模拟更新进行中）
-            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => {
-              return new Promise(() => {
-                // 永远不 resolve，模拟更新进行中
-              });
-            });
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
 
-            // 渲染组件
+            // Mock API 永不 resolve，模拟更新进行中
+            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
+              () => new Promise(() => {})
+            );
+
+            const onClose = vi.fn();
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
-                onClose={vi.fn()}
+                onClose={onClose}
                 onComplete={vi.fn()}
               />
             );
 
             try {
-              // 等待组件初始化
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('批量更新插件')).not.toBeNull();
-              }, { timeout: 1000 });
-
-              // 查找关闭按钮
-              const closeButtons = screen.queryAllByText('关闭');
-              const updatingButtons = screen.queryAllByText('更新中...');
-
-              // 验证：在更新未完成时
-              // 1. 要么没有关闭按钮（因为 completed = false 时不显示 X 按钮）
-              // 2. 要么关闭按钮被禁用
-              // 3. 应该显示"更新中..."按钮且被禁用
-              if (closeButtons.length > 0) {
-                // 如果有关闭按钮，应该被禁用
-                closeButtons.forEach(button => {
-                  expect(button).toHaveAttribute('disabled');
-                });
-              }
-
-              // 应该显示"更新中..."按钮
-              expect(updatingButtons.length).toBeGreaterThan(0);
-              updatingButtons.forEach(button => {
-                expect(button).toHaveAttribute('disabled');
               });
 
-              // 验证：应该显示"正在更新，请勿关闭窗口..."提示
-              const warningText = screen.queryByText(/正在更新，请勿关闭窗口/);
-              expect(warningText).not.toBeNull();
+              // 更新中：按钮文案为「仍然关闭」且未被禁用（改为二次确认）
+              const closeButtons = screen.queryAllByText('仍然关闭');
+              expect(closeButtons.length).toBeGreaterThan(0);
+              closeButtons.forEach(button => {
+                expect(button).not.toHaveAttribute('disabled');
+              });
+
+              // 不应出现完成态的「关闭」按钮
+              expect(screen.queryByText('关闭')).toBeNull();
+
+              // 应该显示「正在更新插件...」提示
+              expect(screen.queryByText('正在更新插件...')).not.toBeNull();
+
+              // 点击关闭 → 弹二次确认，onClose 不被调用
+              fireEvent.click(closeButtons[0]);
+              await waitFor(() => {
+                expect(screen.queryByText('更新进行中')).not.toBeNull();
+              });
+              expect(onClose).not.toHaveBeenCalled();
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100, // 最少 100 次迭代
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -189,18 +195,13 @@ describe('BatchUpdateModal 属性测试', () => {
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 10 }),
           // 生成更新结果（成功或失败）
           fc.boolean(),
-          async (plugins, allSuccess) => {
-            // Mock API 返回完成的状态
+          async (rawPlugins, allSuccess) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: plugins.map(plugin => ({
-                plugin_name: plugin.name,
-                success: allSuccess,
-                message: allSuccess ? '更新成功' : '更新失败',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(plugins, () => allSuccess),
               summary: {
                 total: plugins.length,
                 success: allSuccess ? plugins.length : 0,
@@ -209,73 +210,66 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
+            const onClose = vi.fn();
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
-                onClose={vi.fn()}
+                onClose={onClose}
                 onComplete={vi.fn()}
               />
             );
 
             try {
+              fireEvent.click(screen.getByText('确认更新'));
+
               // 等待更新完成
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
-              // 查找关闭按钮
+              // 完成后：显示「关闭」按钮且未禁用
               const closeButtons = screen.queryAllByText('关闭');
-
-              // 验证：在更新完成后
-              // 1. 应该显示关闭按钮
-              // 2. 关闭按钮应该被启用（没有 disabled 属性）
               expect(closeButtons.length).toBeGreaterThan(0);
               closeButtons.forEach(button => {
                 expect(button).not.toHaveAttribute('disabled');
               });
 
-              // 验证：不应该显示"更新中..."按钮
-              const updatingButtons = screen.queryAllByText('更新中...');
-              expect(updatingButtons.length).toBe(0);
+              // 不应该再显示「仍然关闭」
+              expect(screen.queryByText('仍然关闭')).toBeNull();
 
-              // 验证：不应该显示"正在更新，请勿关闭窗口..."提示
-              const warningText = screen.queryByText(/正在更新，请勿关闭窗口/);
-              expect(warningText).toBeNull();
+              // 不应该显示「正在更新插件...」提示
+              expect(screen.queryByText('正在更新插件...')).toBeNull();
+
+              // 点击关闭应直接回调 onClose（无需二次确认）
+              fireEvent.click(closeButtons[0]);
+              expect(onClose).toHaveBeenCalledTimes(1);
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
-    it('关闭按钮状态应该与 completed 标志严格一致', async () => {
+    it('关闭行为应该与 completed 标志严格一致', async () => {
       await fc.assert(
         fc.asyncProperty(
           // 生成 1-5 个待更新的插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 5 }),
           // 生成是否完成的标志
           fc.boolean(),
-          async (plugins, shouldComplete) => {
+          async (rawPlugins, shouldComplete) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
             if (shouldComplete) {
-              // Mock API 返回完成的状态
               vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
                 success: true,
-                results: plugins.map(plugin => ({
-                  plugin_name: plugin.name,
-                  success: true,
-                  message: '更新成功',
-                  dependency_changed: false,
-                  new_dependencies: [],
-                  dependencies_installed: 0,
-                })),
+                results: buildResults(plugins, () => true),
                 summary: {
                   total: plugins.length,
                   success: plugins.length,
@@ -284,81 +278,74 @@ describe('BatchUpdateModal 属性测试', () => {
                 },
               });
             } else {
-              // Mock API 返回未完成的状态（永远不 resolve）
-              vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => {
-                return new Promise(() => {});
-              });
+              // 永不 resolve，模拟更新进行中
+              vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
+                () => new Promise(() => {})
+              );
             }
 
-            // 渲染组件
+            const onClose = vi.fn();
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
-                onClose={vi.fn()}
+                onClose={onClose}
                 onComplete={vi.fn()}
               />
             );
 
             try {
+              fireEvent.click(screen.getByText('确认更新'));
+
               if (shouldComplete) {
-                // 等待更新完成
                 await waitFor(() => {
                   expect(screen.queryByText('更新已完成')).not.toBeNull();
-                }, { timeout: 3000 });
+                });
 
-                // 验证：完成后，关闭按钮应该被启用
                 const closeButtons = screen.queryAllByText('关闭');
                 expect(closeButtons.length).toBeGreaterThan(0);
                 closeButtons.forEach(button => {
                   expect(button).not.toHaveAttribute('disabled');
                 });
               } else {
-                // 等待组件初始化
                 await waitFor(() => {
                   expect(screen.queryByText('批量更新插件')).not.toBeNull();
-                }, { timeout: 1000 });
+                });
 
-                // 验证：未完成时，关闭按钮应该被禁用或不显示
-                const closeButtons = screen.queryAllByText('关闭');
-                const updatingButtons = screen.queryAllByText('更新中...');
-
-                if (closeButtons.length > 0) {
-                  closeButtons.forEach(button => {
-                    expect(button).toHaveAttribute('disabled');
-                  });
-                }
-
+                // 未完成：只有「仍然关闭」，且点击后必须二次确认
+                expect(screen.queryByText('关闭')).toBeNull();
+                const updatingButtons = screen.queryAllByText('仍然关闭');
                 expect(updatingButtons.length).toBeGreaterThan(0);
                 updatingButtons.forEach(button => {
-                  expect(button).toHaveAttribute('disabled');
+                  expect(button).not.toHaveAttribute('disabled');
                 });
+
+                fireEvent.click(updatingButtons[0]);
+                await waitFor(() => {
+                  expect(screen.queryByText('更新进行中')).not.toBeNull();
+                });
+                expect(onClose).not.toHaveBeenCalled();
               }
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
     it('边界情况：单个插件更新', async () => {
       await fc.assert(
         fc.asyncProperty(
-          // 生成单个插件
           pluginForUpdateArbitrary,
           async (plugin) => {
-            // Mock API 返回未完成的状态
-            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => {
-              return new Promise(() => {});
-            });
+            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
+              () => new Promise(() => {})
+            );
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={[plugin]}
@@ -368,28 +355,25 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待组件初始化
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('批量更新插件')).not.toBeNull();
-              }, { timeout: 1000 });
-
-              // 验证：即使只有一个插件，关闭按钮也应该被禁用
-              const updatingButtons = screen.queryAllByText('更新中...');
-              expect(updatingButtons.length).toBeGreaterThan(0);
-              updatingButtons.forEach(button => {
-                expect(button).toHaveAttribute('disabled');
               });
+
+              // 即使只有一个插件，关闭也必须二次确认
+              const updatingButtons = screen.queryAllByText('仍然关闭');
+              expect(updatingButtons.length).toBeGreaterThan(0);
+              expect(screen.queryByText('关闭')).toBeNull();
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -398,13 +382,14 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 10-20 个插件
           fc.array(pluginForUpdateArbitrary, { minLength: 10, maxLength: 20 }),
-          async (plugins) => {
-            // Mock API 返回未完成的状态
-            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(() => {
-              return new Promise(() => {});
-            });
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
 
-            // 渲染组件
+            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
+              () => new Promise(() => {})
+            );
+
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -414,19 +399,18 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待组件初始化
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('批量更新插件')).not.toBeNull();
-              }, { timeout: 1000 });
-
-              // 验证：即使有大量插件，关闭按钮也应该被禁用
-              const updatingButtons = screen.queryAllByText('更新中...');
-              expect(updatingButtons.length).toBeGreaterThan(0);
-              updatingButtons.forEach(button => {
-                expect(button).toHaveAttribute('disabled');
               });
 
-              // 验证：应该显示所有插件
+              // 即使有大量插件，关闭也必须二次确认
+              const updatingButtons = screen.queryAllByText('仍然关闭');
+              expect(updatingButtons.length).toBeGreaterThan(0);
+              expect(screen.queryByText('关闭')).toBeNull();
+
+              // 进度对话框应该显示所有插件
               plugins.forEach(plugin => {
                 expect(screen.queryByText(plugin.name)).not.toBeNull();
               });
@@ -434,13 +418,11 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -449,8 +431,10 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 1-5 个插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 5 }),
-          async (plugins) => {
-            // Mock API 返回失败的状态
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
               results: plugins.map(plugin => ({
@@ -470,7 +454,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -480,12 +463,13 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
-              // 验证：即使更新失败，关闭按钮也应该被启用
+              // 即使更新失败，关闭按钮也应该被启用
               const closeButtons = screen.queryAllByText('关闭');
               expect(closeButtons.length).toBeGreaterThan(0);
               closeButtons.forEach(button => {
@@ -495,13 +479,11 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -510,18 +492,14 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成至少 2 个插件
           fc.array(pluginForUpdateArbitrary, { minLength: 2, maxLength: 10 }),
-          async (plugins) => {
-            // Mock API 返回部分成功的状态
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length < 2) return true;
+
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: plugins.map((plugin, index) => ({
-                plugin_name: plugin.name,
-                success: index % 2 === 0, // 偶数索引成功，奇数索引失败
-                message: index % 2 === 0 ? '更新成功' : '更新失败',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              // 偶数索引成功，奇数索引失败
+              results: buildResults(plugins, index => index % 2 === 0),
               summary: {
                 total: plugins.length,
                 success: Math.ceil(plugins.length / 2),
@@ -530,7 +508,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -540,12 +517,13 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
-              // 验证：部分成功后，关闭按钮也应该被启用
+              // 部分成功后，关闭按钮也应该被启用
               const closeButtons = screen.queryAllByText('关闭');
               expect(closeButtons.length).toBeGreaterThan(0);
               closeButtons.forEach(button => {
@@ -555,13 +533,11 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -570,17 +546,16 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 1-5 个插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 5 }),
-          async (plugins) => {
-            // Mock API 返回未完成的状态（使用一个永不resolve的Promise）
-            let resolveUpdate: any;
-            const updatePromise = new Promise((resolve) => {
-              resolveUpdate = resolve;
-            });
-            vi.mocked(pluginAPI.updateAllPlugins).mockReturnValue(updatePromise as any);
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
+            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
+              () => new Promise(() => {})
+            );
 
             const onClose = vi.fn();
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -590,39 +565,26 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待组件初始化
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('批量更新插件')).not.toBeNull();
-              }, { timeout: 2000 });
+              });
 
-              // 模拟按下 ESC 键
-              const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape' });
-              window.dispatchEvent(escapeEvent);
-
-              // 等待一小段时间
-              await new Promise(resolve => setTimeout(resolve, 200));
+              // Radix Dialog 监听 document 上的 keydown
+              fireEvent.keyDown(document, { key: 'Escape' });
 
               // 验证：onClose 不应该被调用
               expect(onClose).not.toHaveBeenCalled();
 
               return true;
             } finally {
-              // 清理：resolve promise 以避免内存泄漏
-              if (resolveUpdate) {
-                resolveUpdate({
-                  success: true,
-                  results: [],
-                  summary: { total: 0, success: 0, failed: 0, dependencies_installed: 0 }
-                });
-              }
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -631,18 +593,17 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 1-5 个插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 5 }),
-          async (plugins) => {
-            // Mock API 返回未完成的状态（使用一个永不resolve的Promise）
-            let resolveUpdate: any;
-            const updatePromise = new Promise((resolve) => {
-              resolveUpdate = resolve;
-            });
-            vi.mocked(pluginAPI.updateAllPlugins).mockReturnValue(updatePromise as any);
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
+            vi.mocked(pluginAPI.updateAllPlugins).mockImplementation(
+              () => new Promise(() => {})
+            );
 
             const onClose = vi.fn();
 
-            // 渲染组件
-            const { container, unmount } = render(
+            const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
                 onClose={onClose}
@@ -651,43 +612,81 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待组件初始化
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('批量更新插件')).not.toBeNull();
-              }, { timeout: 2000 });
+              });
 
-              // 查找背景元素
-              const backdrop = container.querySelector('.fixed.inset-0.bg-black\\/50');
-              
-              if (backdrop) {
-                // 模拟点击背景
-                backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+              // 遮罩在 document.body（Radix portal），不能从 container 上查
+              const backdrop = getProgressOverlay();
+              expect(backdrop).not.toBeNull();
+              fireEvent.pointerDown(backdrop!);
 
-                // 等待一小段时间
-                await new Promise(resolve => setTimeout(resolve, 200));
-
-                // 验证：onClose 不应该被调用
-                expect(onClose).not.toHaveBeenCalled();
-              }
+              // 验证：onClose 不应该被调用
+              expect(onClose).not.toHaveBeenCalled();
 
               return true;
             } finally {
-              // 清理：resolve promise 以避免内存泄漏
-              if (resolveUpdate) {
-                resolveUpdate({
-                  success: true,
-                  results: [],
-                  summary: { total: 0, success: 0, failed: 0, dependencies_installed: 0 }
-                });
-              }
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
+      );
+    });
+
+    it('ESC 键在更新完成后应该关闭模态窗口', async () => {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 5 }),
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
+            vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
+              success: true,
+              results: buildResults(plugins, () => true),
+              summary: {
+                total: plugins.length,
+                success: plugins.length,
+                failed: 0,
+                dependencies_installed: 0,
+              },
+            });
+
+            const onClose = vi.fn();
+
+            const { unmount } = render(
+              <BatchUpdateModal
+                plugins={plugins}
+                onClose={onClose}
+                onComplete={vi.fn()}
+              />
+            );
+
+            try {
+              fireEvent.click(screen.getByText('确认更新'));
+
+              await waitFor(() => {
+                expect(screen.queryByText('更新已完成')).not.toBeNull();
+              });
+
+              fireEvent.keyDown(document, { key: 'Escape' });
+
+              await waitFor(() => {
+                expect(onClose).toHaveBeenCalledTimes(1);
+              });
+
+              return true;
+            } finally {
+              unmount();
+              cleanup();
+            }
+          }
+        ),
+        { numRuns: 100 }
       );
     });
   });
@@ -707,29 +706,23 @@ describe('BatchUpdateModal 属性测试', () => {
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 20 }),
           // 生成每个插件的成功/失败状态
           fc.array(fc.boolean(), { minLength: 1, maxLength: 20 }),
-          async (plugins, successFlags) => {
-            // 确保 successFlags 数组长度与 plugins 相同
+          async (rawPlugins, successFlags) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
+            // 补齐 flags 长度
             const flags = successFlags.slice(0, plugins.length);
             while (flags.length < plugins.length) {
-              flags.push(Math.random() > 0.5);
+              flags.push(false);
             }
 
-            // 计算预期的成功和失败数量
             const expectedSuccess = flags.filter(f => f).length;
             const expectedFailed = flags.filter(f => !f).length;
             const expectedTotal = plugins.length;
 
-            // Mock API 返回对应的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: plugins.map((plugin, index) => ({
-                plugin_name: plugin.name,
-                success: flags[index],
-                message: flags[index] ? '更新成功' : '更新失败',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(plugins, index => flags[index]),
               summary: {
                 total: expectedTotal,
                 success: expectedSuccess,
@@ -738,7 +731,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -748,29 +740,37 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 5000 });
+              });
 
               // 验证核心属性：成功数 + 失败数 = 总数
               expect(expectedSuccess + expectedFailed).toBe(expectedTotal);
 
-              // 验证：摘要区域应该存在
+              // 验证：摘要区域渲染的数值与 API summary 一致
+              const summarySection = getSummarySection();
+              expect(summarySection).not.toBeNull();
+              const cells = summarySection!.querySelectorAll('.text-center');
+              expect(cells.length).toBe(4);
+              expect(cells[0].querySelector('.text-xl')?.textContent).toBe(String(expectedTotal));
+              expect(cells[1].querySelector('.text-xl')?.textContent).toBe(String(expectedSuccess));
+              expect(cells[2].querySelector('.text-xl')?.textContent).toBe(String(expectedFailed));
+
+              // 标签
               expect(screen.queryByText('更新摘要')).not.toBeNull();
               expect(screen.queryByText('总数')).not.toBeNull();
-              // 不再验证具体的 "成功" 和 "失败" 文本，因为可能有多个匹配
+              expect(screen.queryByText('依赖变化')).not.toBeNull();
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100, // 最少 100 次迭代
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -779,53 +779,32 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 2-15 个待更新的插件
           fc.array(pluginForUpdateArbitrary, { minLength: 2, maxLength: 15 }),
-          // 生成每个插件的成功/失败状态和依赖安装数
-          fc.array(
-            fc.record({
-              success: fc.boolean(),
-              dependenciesInstalled: fc.nat({ max: 10 }),
-            }),
-            { minLength: 2, maxLength: 15 }
-          ),
-          async (plugins, resultConfigs) => {
-            // 确保 resultConfigs 数组长度与 plugins 相同
-            const configs = resultConfigs.slice(0, plugins.length);
-            while (configs.length < plugins.length) {
-              configs.push({
-                success: Math.random() > 0.5,
-                dependenciesInstalled: Math.floor(Math.random() * 10),
-              });
+          // 生成每个插件的成功/失败状态
+          fc.array(fc.boolean(), { minLength: 2, maxLength: 15 }),
+          async (rawPlugins, resultFlags) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length < 2) return true;
+
+            const flags = resultFlags.slice(0, plugins.length);
+            while (flags.length < plugins.length) {
+              flags.push(false);
             }
 
-            // 计算预期的摘要数据
             const expectedTotal = plugins.length;
-            const expectedSuccess = configs.filter(c => c.success).length;
-            const expectedFailed = configs.filter(c => !c.success).length;
-            const expectedDependenciesInstalled = configs.reduce(
-              (sum, c) => sum + c.dependenciesInstalled,
-              0
-            );
+            const expectedSuccess = flags.filter(f => f).length;
+            const expectedFailed = flags.filter(f => !f).length;
 
-            // Mock API 返回对应的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: plugins.map((plugin, index) => ({
-                plugin_name: plugin.name,
-                success: configs[index].success,
-                message: configs[index].success ? '更新成功' : '更新失败',
-                dependency_changed: configs[index].dependenciesInstalled > 0,
-                new_dependencies: [],
-                dependencies_installed: configs[index].dependenciesInstalled,
-              })),
+              results: buildResults(plugins, index => flags[index]),
               summary: {
                 total: expectedTotal,
                 success: expectedSuccess,
                 failed: expectedFailed,
-                dependencies_installed: expectedDependenciesInstalled,
+                dependencies_installed: 0,
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -835,29 +814,34 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 5000 });
+              });
 
               // 验证核心属性：成功数 + 失败数 = 总数
               expect(expectedSuccess + expectedFailed).toBe(expectedTotal);
 
-              // 验证：摘要区域应该存在
-              expect(screen.queryByText('更新摘要')).not.toBeNull();
-              expect(screen.queryByText('总数')).not.toBeNull();
-              // 不再验证具体的文本，避免多个匹配的问题
+              const summarySection = getSummarySection();
+              const cells = summarySection!.querySelectorAll('.text-center');
+              expect(cells[0].querySelector('.text-xl')?.textContent).toBe(String(expectedTotal));
+              expect(cells[1].querySelector('.text-xl')?.textContent).toBe(String(expectedSuccess));
+              expect(cells[2].querySelector('.text-xl')?.textContent).toBe(String(expectedFailed));
+
+              // 每个插件的状态徽章应与结果一致
+              const successBadges = screen.queryAllByText('成功');
+              // 摘要标签「成功」占 1 个，其余为插件徽章
+              expect(successBadges.length).toBeGreaterThanOrEqual(expectedSuccess);
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -866,22 +850,17 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 1-10 个待更新的插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 10 }),
-          async (plugins) => {
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
             const expectedTotal = plugins.length;
             const expectedSuccess = plugins.length;
             const expectedFailed = 0;
 
-            // Mock API 返回全部成功的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: plugins.map(plugin => ({
-                plugin_name: plugin.name,
-                success: true,
-                message: '更新成功',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(plugins, () => true),
               summary: {
                 total: expectedTotal,
                 success: expectedSuccess,
@@ -890,7 +869,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -900,29 +878,29 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证核心属性：成功数 + 失败数 = 总数
               expect(expectedSuccess + expectedFailed).toBe(expectedTotal);
 
-              // 验证：摘要区域应该存在
-              expect(screen.queryByText('更新摘要')).not.toBeNull();
-              expect(screen.queryByText('失败')).not.toBeNull();
+              const summarySection = getSummarySection();
+              const cells = summarySection!.querySelectorAll('.text-center');
+              expect(cells[1].querySelector('.text-xl')?.textContent).toBe(String(expectedSuccess));
+              expect(cells[2].querySelector('.text-xl')?.textContent).toBe('0');
+              expect(cells[2].textContent).toContain('失败');
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000, // 增加超时时间
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -931,12 +909,14 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 1-10 个待更新的插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 10 }),
-          async (plugins) => {
+          async (rawPlugins) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
             const expectedTotal = plugins.length;
             const expectedSuccess = 0;
             const expectedFailed = plugins.length;
 
-            // Mock API 返回全部失败的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
               results: plugins.map(plugin => ({
@@ -956,7 +936,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -966,29 +945,29 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证核心属性：成功数 + 失败数 = 总数
               expect(expectedSuccess + expectedFailed).toBe(expectedTotal);
 
-              // 验证：摘要区域应该存在
-              expect(screen.queryByText('更新摘要')).not.toBeNull();
-              expect(screen.queryByText('成功')).not.toBeNull();
+              const summarySection = getSummarySection();
+              const cells = summarySection!.querySelectorAll('.text-center');
+              expect(cells[1].querySelector('.text-xl')?.textContent).toBe('0');
+              expect(cells[1].textContent).toContain('成功');
+              expect(cells[2].querySelector('.text-xl')?.textContent).toBe(String(expectedFailed));
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -1004,7 +983,6 @@ describe('BatchUpdateModal 属性测试', () => {
             const expectedSuccess = success ? 1 : 0;
             const expectedFailed = success ? 0 : 1;
 
-            // Mock API 返回结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
               results: [{
@@ -1023,7 +1001,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={[plugin]}
@@ -1033,26 +1010,28 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证核心属性：成功数 + 失败数 = 总数
               expect(expectedSuccess + expectedFailed).toBe(expectedTotal);
               expect(expectedTotal).toBe(1);
 
+              const summarySection = getSummarySection();
+              const cells = summarySection!.querySelectorAll('.text-center');
+              expect(cells[0].querySelector('.text-xl')?.textContent).toBe('1');
+
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -1069,7 +1048,7 @@ describe('BatchUpdateModal 属性测试', () => {
             const actualFailed = total - actualSuccess;
 
             // 生成对应数量的插件
-            const plugins = Array.from({ length: total }, (_, i) => ({
+            const plugins: PluginInfo[] = Array.from({ length: total }, (_, i) => ({
               name: `plugin-${i}`,
               path: `/path/to/plugin-${i}`,
               is_git_repo: true,
@@ -1082,19 +1061,12 @@ describe('BatchUpdateModal 属性测试', () => {
               behind_commits: 1,
               dependency_updated: false,
               dependency_viewed: false,
+              install_date: null,
             }));
 
-            // Mock API 返回结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: plugins.map((plugin, index) => ({
-                plugin_name: plugin.name,
-                success: index < actualSuccess,
-                message: index < actualSuccess ? '更新成功' : '更新失败',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(plugins, index => index < actualSuccess),
               summary: {
                 total,
                 success: actualSuccess,
@@ -1103,7 +1075,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -1113,10 +1084,11 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证核心数学不变性：成功数 + 失败数 = 总数
               expect(actualSuccess + actualFailed).toBe(total);
@@ -1129,37 +1101,41 @@ describe('BatchUpdateModal 属性测试', () => {
               expect(actualSuccess).toBeLessThanOrEqual(total);
               expect(actualFailed).toBeLessThanOrEqual(total);
 
+              const summarySection = getSummarySection();
+              const cells = summarySection!.querySelectorAll('.text-center');
+              expect(cells[0].querySelector('.text-xl')?.textContent).toBe(String(total));
+              expect(cells[1].querySelector('.text-xl')?.textContent).toBe(String(actualSuccess));
+              expect(cells[2].querySelector('.text-xl')?.textContent).toBe(String(actualFailed));
+
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
     });
 
-    it('依赖安装数应该是非负数', async () => {
+    it('依赖变化计数应该等于检测到新增依赖的插件数', async () => {
       await fc.assert(
         fc.asyncProperty(
           // 生成 1-10 个待更新的插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 10 }),
-          // 生成每个插件的依赖安装数
-          fc.array(fc.nat({ max: 20 }), { minLength: 1, maxLength: 10 }),
-          async (plugins, dependenciesInstalledArray) => {
-            // 确保数组长度一致
-            const deps = dependenciesInstalledArray.slice(0, plugins.length);
+          // 生成每个插件的新增依赖数量
+          fc.array(fc.nat({ max: 3 }), { minLength: 1, maxLength: 10 }),
+          async (rawPlugins, depsArray) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
+
+            const deps = depsArray.slice(0, plugins.length);
             while (deps.length < plugins.length) {
               deps.push(0);
             }
 
-            const totalDependenciesInstalled = deps.reduce((sum, d) => sum + d, 0);
+            const expectedDepsPlugins = deps.filter(d => d > 0).length;
 
-            // Mock API 返回结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
               results: plugins.map((plugin, index) => ({
@@ -1167,18 +1143,17 @@ describe('BatchUpdateModal 属性测试', () => {
                 success: true,
                 message: '更新成功',
                 dependency_changed: deps[index] > 0,
-                new_dependencies: [],
-                dependencies_installed: deps[index],
+                new_dependencies: Array.from({ length: deps[index] }, (_, i) => `dep-${i}`) as any,
+                dependencies_installed: 0,
               })),
               summary: {
                 total: plugins.length,
                 success: plugins.length,
                 failed: 0,
-                dependencies_installed: totalDependenciesInstalled,
+                dependencies_installed: 0,
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -1188,29 +1163,26 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
-              // 验证：依赖安装数应该是非负数
-              expect(totalDependenciesInstalled).toBeGreaterThanOrEqual(0);
-
-              // 验证：摘要区域应该存在
-              expect(screen.queryByText('更新摘要')).not.toBeNull();
-              expect(screen.queryByText('依赖安装')).not.toBeNull();
+              // 摘要第四格统计「成功且消息含新增依赖」的插件数
+              const summarySection = getSummarySection();
+              const cells = summarySection!.querySelectorAll('.text-center');
+              expect(cells[3].querySelector('.text-xl')?.textContent).toBe(String(expectedDepsPlugins));
+              expect(cells[3].textContent).toContain('依赖变化');
 
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
     });
 
@@ -1219,32 +1191,27 @@ describe('BatchUpdateModal 属性测试', () => {
         fc.asyncProperty(
           // 生成 1-10 个待更新的插件
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 10 }),
-          async (plugins) => {
-            const total = plugins.length;
-            const success = Math.floor(Math.random() * (total + 1));
-            const failed = total - success;
-            const dependenciesInstalled = Math.floor(Math.random() * 20);
+          // 生成成功数
+          fc.nat({ max: 10 }),
+          async (rawPlugins, successSeed) => {
+            const plugins = dedupeByName(rawPlugins);
+            if (plugins.length === 0) return true;
 
-            // Mock API 返回结果
+            const total = plugins.length;
+            const success = Math.min(successSeed, total);
+            const failed = total - success;
+
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: plugins.map((plugin, index) => ({
-                plugin_name: plugin.name,
-                success: index < success,
-                message: index < success ? '更新成功' : '更新失败',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(plugins, index => index < success),
               summary: {
                 total,
                 success,
                 failed,
-                dependencies_installed: dependenciesInstalled,
+                dependencies_installed: 0,
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={plugins}
@@ -1254,16 +1221,18 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证：所有摘要字段都应该显示
-              expect(screen.queryByText('总数')).not.toBeNull();
-              expect(screen.queryByText('成功')).not.toBeNull();
-              expect(screen.queryByText('失败')).not.toBeNull();
-              expect(screen.queryByText('依赖安装')).not.toBeNull();
+              const summarySection = getSummarySection();
+              expect(summarySection?.textContent).toContain('总数');
+              expect(summarySection?.textContent).toContain('成功');
+              expect(summarySection?.textContent).toContain('失败');
+              expect(summarySection?.textContent).toContain('依赖变化');
 
               // 验证核心属性
               expect(success + failed).toBe(total);
@@ -1271,14 +1240,11 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
     });
   });
@@ -1286,7 +1252,7 @@ describe('BatchUpdateModal 属性测试', () => {
   /**
    * 属性 19: 批量更新待更新列表
    * 
-   * 对于任意插件列表，批量更新模态窗口应该只显示 has_update = true 的插件
+   * 对于任意插件列表，批量更新模态窗口应该只显示传入的（has_update = true）插件
    * 
    * **Validates: Requirements 7.2**
    */
@@ -1295,31 +1261,9 @@ describe('BatchUpdateModal 属性测试', () => {
       await fc.assert(
         fc.asyncProperty(
           // 生成混合的插件列表（有更新和无更新）
-          fc.array(
-            fc.record<PluginInfo>({
-              name: fc.stringMatching(/^[a-zA-Z0-9_-]{2,50}$/),
-              path: fc.string({ minLength: 1, maxLength: 100 }),
-              is_git_repo: fc.constant(true),
-              git_url: fc.webUrl(),
-              branch: fc.constantFrom('main', 'master', 'dev'),
-              default_branch: fc.constantFrom('main', 'master'),
-              commit_hash: fc.array(
-                fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
-                { minLength: 7, maxLength: 7 }
-              ).map(arr => arr.join('')),
-              commit_date: fc.integer({ 
-                min: new Date('2020-01-01').getTime(), 
-                max: new Date('2025-12-31').getTime() 
-              }).map(timestamp => new Date(timestamp).toISOString()),
-              has_update: fc.boolean(), // 随机生成 true 或 false
-              behind_commits: fc.integer({ min: 0, max: 100 }),
-              dependency_updated: fc.boolean(),
-              dependency_viewed: fc.boolean(),
-            }),
-            { minLength: 2, maxLength: 10 } // 减少最大数量以加快测试
-          ),
-          async (allPlugins) => {
-            // 过滤出有更新的插件
+          fc.array(anyPluginArbitrary, { minLength: 2, maxLength: 10 }),
+          async (rawPlugins) => {
+            const allPlugins = dedupeByName(rawPlugins);
             const pluginsWithUpdate = allPlugins.filter(p => p.has_update);
             const pluginsWithoutUpdate = allPlugins.filter(p => !p.has_update);
 
@@ -1328,17 +1272,9 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             }
 
-            // Mock API 返回成功的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: pluginsWithUpdate.map(plugin => ({
-                plugin_name: plugin.name,
-                success: true,
-                message: '更新成功',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(pluginsWithUpdate, () => true),
               summary: {
                 total: pluginsWithUpdate.length,
                 success: pluginsWithUpdate.length,
@@ -1357,10 +1293,11 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证核心属性：只有 has_update = true 的插件应该被显示
               pluginsWithUpdate.forEach(plugin => {
@@ -1375,37 +1312,28 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100, // 最少 100 次迭代
-          verbose: true,
-          timeout: 10000, // 增加超时时间
-        }
+        { numRuns: 100 }
       );
-    }, 15000); // 增加测试超时时间
+    });
 
     it('边界情况：所有插件都有更新', async () => {
       await fc.assert(
         fc.asyncProperty(
           // 生成所有插件都有更新的列表
           fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 5 }),
-          async (plugins) => {
-            // 确保所有插件都有更新
-            const pluginsWithUpdate = plugins.map(p => ({ ...p, has_update: true }));
+          async (rawPlugins) => {
+            const pluginsWithUpdate = dedupeByName(
+              rawPlugins.map(p => ({ ...p, has_update: true }))
+            );
+            if (pluginsWithUpdate.length === 0) return true;
 
-            // Mock API 返回成功的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: pluginsWithUpdate.map(plugin => ({
-                plugin_name: plugin.name,
-                success: true,
-                message: '更新成功',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(pluginsWithUpdate, () => true),
               summary: {
                 total: pluginsWithUpdate.length,
                 success: pluginsWithUpdate.length,
@@ -1414,7 +1342,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={pluginsWithUpdate}
@@ -1424,10 +1351,11 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证：所有插件都应该被显示
               pluginsWithUpdate.forEach(plugin => {
@@ -1437,16 +1365,13 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
-    }, 15000);
+    });
 
     it('边界情况：单个有更新的插件', async () => {
       await fc.assert(
@@ -1454,10 +1379,8 @@ describe('BatchUpdateModal 属性测试', () => {
           // 生成单个有更新的插件
           pluginForUpdateArbitrary,
           async (plugin) => {
-            // 确保插件有更新
             const pluginWithUpdate = { ...plugin, has_update: true };
 
-            // Mock API 返回成功的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
               results: [{
@@ -1476,7 +1399,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={[pluginWithUpdate]}
@@ -1486,10 +1408,11 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证：插件应该被显示
               expect(screen.queryByText(pluginWithUpdate.name)).not.toBeNull();
@@ -1497,16 +1420,13 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
-    }, 15000);
+    });
 
     it('过滤逻辑的正确性：has_update 标志严格控制显示', async () => {
       await fc.assert(
@@ -1516,7 +1436,7 @@ describe('BatchUpdateModal 属性测试', () => {
             fc.array(pluginForUpdateArbitrary, { minLength: 1, maxLength: 3 }), // 有更新的插件
             fc.array(
               fc.record<PluginInfo>({
-                name: fc.stringMatching(/^[a-zA-Z0-9_-]{2,50}$/),
+                name: fc.stringMatching(/^[a-zA-Z][a-zA-Z0-9_-]{1,49}$/).map(n => `plugin-${n}`),
                 path: fc.string({ minLength: 1, maxLength: 100 }),
                 is_git_repo: fc.constant(true),
                 git_url: fc.webUrl(),
@@ -1534,32 +1454,26 @@ describe('BatchUpdateModal 属性测试', () => {
                 behind_commits: fc.constant(0),
                 dependency_updated: fc.boolean(),
                 dependency_viewed: fc.boolean(),
+                install_date: fc.constant(null),
               }),
               { minLength: 1, maxLength: 3 } // 无更新的插件
             )
           ),
-          async ([pluginsWithUpdate, pluginsWithoutUpdate]) => {
-            // 确保插件名称不重复
-            const uniquePluginsWithoutUpdate = pluginsWithoutUpdate.filter(
-              p => !pluginsWithUpdate.some(pw => pw.name === p.name)
+          async ([rawWithUpdate, rawWithoutUpdate]) => {
+            const pluginsWithUpdate = dedupeByName(rawWithUpdate);
+            // 确保无更新插件的名字不与有更新插件冲突
+            const takenNames = new Set(pluginsWithUpdate.map(p => p.name));
+            const uniquePluginsWithoutUpdate = dedupeByName(rawWithoutUpdate).filter(
+              p => !takenNames.has(p.name)
             );
 
-            // 如果过滤后没有无更新的插件，跳过
-            if (uniquePluginsWithoutUpdate.length === 0) {
+            if (pluginsWithUpdate.length === 0 || uniquePluginsWithoutUpdate.length === 0) {
               return true;
             }
 
-            // Mock API 返回成功的结果（只包含有更新的插件）
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: pluginsWithUpdate.map(plugin => ({
-                plugin_name: plugin.name,
-                success: true,
-                message: '更新成功',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(pluginsWithUpdate, () => true),
               summary: {
                 total: pluginsWithUpdate.length,
                 success: pluginsWithUpdate.length,
@@ -1578,10 +1492,11 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证：有更新的插件应该被显示
               pluginsWithUpdate.forEach(plugin => {
@@ -1596,65 +1511,31 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
-    }, 15000);
+    });
 
     it('大量插件的过滤正确性', async () => {
       await fc.assert(
         fc.asyncProperty(
           // 生成大量插件（10-20个）
-          fc.array(
-            fc.record<PluginInfo>({
-              name: fc.stringMatching(/^[a-zA-Z0-9_-]{2,50}$/),
-              path: fc.string({ minLength: 1, maxLength: 100 }),
-              is_git_repo: fc.constant(true),
-              git_url: fc.webUrl(),
-              branch: fc.constantFrom('main', 'master', 'dev'),
-              default_branch: fc.constantFrom('main', 'master'),
-              commit_hash: fc.array(
-                fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
-                { minLength: 7, maxLength: 7 }
-              ).map(arr => arr.join('')),
-              commit_date: fc.integer({ 
-                min: new Date('2020-01-01').getTime(), 
-                max: new Date('2025-12-31').getTime() 
-              }).map(timestamp => new Date(timestamp).toISOString()),
-              has_update: fc.boolean(), // 随机生成
-              behind_commits: fc.integer({ min: 0, max: 100 }),
-              dependency_updated: fc.boolean(),
-              dependency_viewed: fc.boolean(),
-            }),
-            { minLength: 10, maxLength: 20 }
-          ),
-          async (allPlugins) => {
-            // 过滤出有更新的插件
+          fc.array(anyPluginArbitrary, { minLength: 10, maxLength: 20 }),
+          async (rawPlugins) => {
+            const allPlugins = dedupeByName(rawPlugins);
             const pluginsWithUpdate = allPlugins.filter(p => p.has_update);
             const pluginsWithoutUpdate = allPlugins.filter(p => !p.has_update);
 
-            // 如果没有有更新的插件，跳过
             if (pluginsWithUpdate.length === 0) {
               return true;
             }
 
-            // Mock API 返回成功的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: pluginsWithUpdate.map(plugin => ({
-                plugin_name: plugin.name,
-                success: true,
-                message: '更新成功',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(pluginsWithUpdate, () => true),
               summary: {
                 total: pluginsWithUpdate.length,
                 success: pluginsWithUpdate.length,
@@ -1663,7 +1544,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件 - 只传入有更新的插件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={pluginsWithUpdate}
@@ -1673,10 +1553,11 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证：有更新的插件应该被显示
               pluginsWithUpdate.forEach(plugin => {
@@ -1696,64 +1577,31 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
-    }, 15000);
+    });
 
     it('has_update 标志的布尔值严格性', async () => {
       await fc.assert(
         fc.asyncProperty(
           // 生成插件列表，明确设置 has_update 为 true 或 false
-          fc.array(
-            fc.record<PluginInfo>({
-              name: fc.stringMatching(/^[a-zA-Z0-9_-]{2,50}$/),
-              path: fc.string({ minLength: 1, maxLength: 100 }),
-              is_git_repo: fc.constant(true),
-              git_url: fc.webUrl(),
-              branch: fc.constantFrom('main', 'master', 'dev'),
-              default_branch: fc.constantFrom('main', 'master'),
-              commit_hash: fc.array(
-                fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
-                { minLength: 7, maxLength: 7 }
-              ).map(arr => arr.join('')),
-              commit_date: fc.integer({ 
-                min: new Date('2020-01-01').getTime(), 
-                max: new Date('2025-12-31').getTime() 
-              }).map(timestamp => new Date(timestamp).toISOString()),
-              has_update: fc.boolean(),
-              behind_commits: fc.integer({ min: 0, max: 100 }),
-              dependency_updated: fc.boolean(),
-              dependency_viewed: fc.boolean(),
-            }),
-            { minLength: 1, maxLength: 10 }
-          ),
-          async (allPlugins) => {
-            // 过滤出有更新的插件
+          fc.array(anyPluginArbitrary, { minLength: 1, maxLength: 10 }),
+          async (rawPlugins) => {
+            const allPlugins = dedupeByName(rawPlugins);
             const pluginsWithUpdate = allPlugins.filter(p => p.has_update === true);
+            const pluginsWithoutUpdate = allPlugins.filter(p => p.has_update === false);
 
-            // 如果没有有更新的插件，跳过
             if (pluginsWithUpdate.length === 0) {
               return true;
             }
 
-            // Mock API 返回成功的结果
             vi.mocked(pluginAPI.updateAllPlugins).mockResolvedValue({
               success: true,
-              results: pluginsWithUpdate.map(plugin => ({
-                plugin_name: plugin.name,
-                success: true,
-                message: '更新成功',
-                dependency_changed: false,
-                new_dependencies: [],
-                dependencies_installed: 0,
-              })),
+              results: buildResults(pluginsWithUpdate, () => true),
               summary: {
                 total: pluginsWithUpdate.length,
                 success: pluginsWithUpdate.length,
@@ -1762,7 +1610,6 @@ describe('BatchUpdateModal 属性测试', () => {
               },
             });
 
-            // 渲染组件 - 只传入有更新的插件
             const { unmount } = render(
               <BatchUpdateModal
                 plugins={pluginsWithUpdate}
@@ -1772,10 +1619,11 @@ describe('BatchUpdateModal 属性测试', () => {
             );
 
             try {
-              // 等待更新完成
+              fireEvent.click(screen.getByText('确认更新'));
+
               await waitFor(() => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
-              }, { timeout: 3000 });
+              });
 
               // 验证核心属性：传入的所有插件都应该有 has_update = true
               pluginsWithUpdate.forEach(plugin => {
@@ -1784,7 +1632,6 @@ describe('BatchUpdateModal 属性测试', () => {
               });
 
               // 验证：没有 has_update = false 的插件被传入
-              const pluginsWithoutUpdate = allPlugins.filter(p => p.has_update === false);
               pluginsWithoutUpdate.forEach(plugin => {
                 expect(screen.queryByText(plugin.name)).toBeNull();
               });
@@ -1792,16 +1639,12 @@ describe('BatchUpdateModal 属性测试', () => {
               return true;
             } finally {
               unmount();
+              cleanup();
             }
           }
         ),
-        {
-          numRuns: 100,
-          verbose: true,
-          timeout: 10000,
-        }
+        { numRuns: 100 }
       );
-    }, 15000);
+    });
   });
 });
-

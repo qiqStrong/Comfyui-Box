@@ -492,44 +492,36 @@ describe('useDependencyStore - 基础功能测试', () => {
   describe('AI 分析功能', () => {
     it('应该打开 AI 分析对话框', async () => {
       const store = useDependencyStore.getState()
-      
+
       // 先添加一些日志
       store.addLog({ level: 'error', message: '测试错误', source: 'pip' })
-      
-      // 开始分析（会因为没有配置而失败，但这是预期的）
+
+      // 开始分析
       await store.analyzeLogsWithAI()
-      
+
       const state = useDependencyStore.getState()
-      
-      // 在测试环境中，由于没有配置默认 AI API，会失败并关闭对话框
-      // 所以我们检查是否有错误日志
-      const hasErrorLog = state.logs.some(log => 
-        log.level === 'error' && (
-          log.message.includes('未配置默认 AI API') ||
-          log.message.includes('AI 分析失败')
-        )
+
+      // 测试环境下 useAPIConfigStore 提供 mock 默认配置，
+      // 因此分析走开发环境 Mock 分支并成功完成。
+      const hasSuccessLog = state.logs.some(log =>
+        log.level === 'success' && log.message.includes('AI 分析完成')
       )
-      expect(hasErrorLog).toBe(true)
+      expect(hasSuccessLog).toBe(true)
+      expect(state.aiAnalysisStreaming).toBe(false)
     })
 
     it('应该支持流式输出', async () => {
       const store = useDependencyStore.getState()
-      
+
       store.addLog({ level: 'error', message: '测试错误', source: 'pip' })
-      
+
       await store.analyzeLogsWithAI()
-      
+
       const state = useDependencyStore.getState()
-      
-      // 在测试环境中，由于没有配置，会失败
-      // 检查是否有相应的错误处理
-      const hasErrorLog = state.logs.some(log => 
-        log.level === 'error' && log.message.includes('AI 分析失败')
-      )
-      expect(hasErrorLog).toBe(true)
-      
-      // 对话框应该已关闭
-      expect(state.aiAnalysisOpen).toBe(false)
+
+      // 流式输出结束后应留下分析内容，且不再处于 streaming 状态
+      expect(state.aiAnalysisContent.length).toBeGreaterThan(0)
+      expect(state.aiAnalysisStreaming).toBe(false)
     })
 
     it('应该关闭 AI 分析对话框', () => {

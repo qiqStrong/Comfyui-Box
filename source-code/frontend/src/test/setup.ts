@@ -34,6 +34,14 @@ if (typeof Element !== 'undefined') {
   if (!Element.prototype.scrollIntoView) {
     Element.prototype.scrollIntoView = () => {}
   }
+  // jsdom 未实现 scrollTo / scroll，虚拟列表翻页与滚动容器会直接抛
+  // "Not implemented" 并成为未捕获异常，掩盖真实断言结果。
+  if (!Element.prototype.scrollTo) {
+    Element.prototype.scrollTo = () => {}
+  }
+  if (!Element.prototype.scroll) {
+    Element.prototype.scroll = () => {}
+  }
 }
 
 if (typeof globalThis.ResizeObserver === 'undefined') {

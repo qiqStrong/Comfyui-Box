@@ -1,8 +1,12 @@
 /**
  * workflowApi 批量操作单元测试
+ *
+ * 注意：`src/api/workflow.ts` 里的 `getAPI()` 是模块私有函数（未导出），
+ * 无法通过 `vi.mock` 替换模块导出来注入；它直接读取 `window.pywebview.api`。
+ * 因此这里通过挂载/卸载 `window.pywebview` 来控制 API 是否可用。
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { workflowApi } from '../workflow'
 
 const mockApi = {
@@ -11,17 +15,17 @@ const mockApi = {
   batch_delete_workflows: vi.fn()
 }
 
-vi.mock('@/api/workflow', async () => {
-  const actual = await vi.importActual('@/api/workflow')
-  return {
-    ...actual,
-    getAPI: () => mockApi
-  }
-})
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const globalWindow = window as any
 
 describe('workflowApi - 批量操作', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    globalWindow.pywebview = { api: mockApi }
+  })
+
+  afterEach(() => {
+    delete globalWindow.pywebview
   })
 
   describe('batchMoveToFolder', () => {
@@ -69,13 +73,21 @@ describe('workflowApi - 批量操作', () => {
       expect(result).toEqual({ success: false, movedCount: 0 })
     })
 
-    it('should handle API not available', async () => {
-      const { getAPI } = await import('../workflow')
-      vi.spyOn(await import('../workflow'), 'getAPI').mockReturnValue(null)
+    it('should return failure when API throws', async () => {
+      mockApi.batch_move_workflows_to_folder.mockRejectedValue(new Error('boom'))
 
       const result = await workflowApi.batchMoveToFolder(['workflow-1'], 'folder-1')
 
       expect(result).toEqual({ success: false, movedCount: 0 })
+    })
+
+    it('should handle API not available', async () => {
+      delete globalWindow.pywebview
+
+      const result = await workflowApi.batchMoveToFolder(['workflow-1'], 'folder-1')
+
+      expect(result).toEqual({ success: false, movedCount: 0 })
+      expect(mockApi.batch_move_workflows_to_folder).not.toHaveBeenCalled()
     })
   })
 
@@ -105,6 +117,15 @@ describe('workflowApi - 批量操作', () => {
 
       expect(result).toEqual({ success: false })
     })
+
+    it('should handle API not available', async () => {
+      delete globalWindow.pywebview
+
+      const result = await workflowApi.batchToggleFavorite(['workflow-1'])
+
+      expect(result).toEqual({ success: false })
+      expect(mockApi.batch_toggle_workflow_favorite).not.toHaveBeenCalled()
+    })
   })
 
   describe('batchDeleteWorkflows', () => {
@@ -132,6 +153,15 @@ describe('workflowApi - 批量操作', () => {
       const result = await workflowApi.batchDeleteWorkflows(['workflow-1'])
 
       expect(result).toEqual({ success: false, deletedCount: 0 })
+    })
+
+    it('should handle API not available', async () => {
+      delete globalWindow.pywebview
+
+      const result = await workflowApi.batchDeleteWorkflows(['workflow-1'])
+
+      expect(result).toEqual({ success: false, deletedCount: 0 })
+      expect(mockApi.batch_delete_workflows).not.toHaveBeenCalled()
     })
   })
 })

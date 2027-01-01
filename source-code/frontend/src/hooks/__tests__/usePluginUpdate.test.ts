@@ -249,8 +249,8 @@ describe('usePluginUpdate Hook', () => {
       expect(result.current.updating).toBe(false);
       expect(result.current.error).toBeNull();
       
-      // 验证 API 调用
-      expect(pluginAPI.updatePlugin).toHaveBeenCalledWith('ComfyUI-Manager');
+      // 验证 API 调用（第二个参数为 force，默认 false）
+      expect(pluginAPI.updatePlugin).toHaveBeenCalledWith('ComfyUI-Manager', false);
       expect(pluginAPI.updatePlugin).toHaveBeenCalledTimes(1);
     });
     
@@ -314,9 +314,11 @@ describe('usePluginUpdate Hook', () => {
       expect(updateResult.plugin_name).toBe('ComfyUI-Manager');
       expect(updateResult.error).toBe('更新失败：Git pull 失败');
       
-      // 验证状态
-      expect(result.current.error).toBe('更新失败：Git pull 失败');
+      // 验证状态：更新失败不写入 error（error 仅用于加载更新信息失败），
+      // 失败信息通过返回值的 error/message 字段暴露
+      expect(result.current.error).toBeNull();
       expect(result.current.updating).toBe(false);
+      expect(updateResult.message).toBe('更新失败：Git pull 失败');
     });
     
     it('应该处理更新异常', async () => {
@@ -337,9 +339,10 @@ describe('usePluginUpdate Hook', () => {
       expect(updateResult.success).toBe(false);
       expect(updateResult.error).toBe('网络超时');
       
-      // 验证状态
-      expect(result.current.error).toBe('网络超时');
+      // 验证状态：异常不写入 error，异常信息通过返回值暴露
+      expect(result.current.error).toBeNull();
       expect(result.current.updating).toBe(false);
+      expect(updateResult.message).toBe('网络超时');
     });
     
     it('应该在更新过程中设置 updating 状态', async () => {
@@ -486,21 +489,36 @@ describe('usePluginUpdate Hook', () => {
     });
     
     it('应该在更新时清除之前的错误', async () => {
-      // 第一次更新失败
+      // 先制造一个 error 状态（加载更新信息失败）
+      const mockInfoResponse: UpdateInfoResponse = {
+        success: false,
+        error: '第一次更新失败',
+      };
+      vi.mocked(pluginAPI.getUpdateInfo).mockResolvedValue(mockInfoResponse);
+
+      const { result } = renderHook(() => usePluginUpdate());
+
+      await act(async () => {
+        await result.current.loadUpdateInfo('ComfyUI-Manager');
+      });
+
+      expect(result.current.error).toBe('第一次更新失败');
+
+      // 第一次更新失败：updatePlugin 会清空 error，失败信息通过返回值暴露
       const mockResponse1: PluginUpdateResponse = {
         success: false,
         error: '第一次更新失败',
       };
       vi.mocked(pluginAPI.updatePlugin).mockResolvedValueOnce(mockResponse1);
-      
-      const { result } = renderHook(() => usePluginUpdate());
-      
+
+      let failedResult: any = null;
       await act(async () => {
-        await result.current.updatePlugin('ComfyUI-Manager');
+        failedResult = await result.current.updatePlugin('ComfyUI-Manager');
       });
-      
-      expect(result.current.error).toBe('第一次更新失败');
-      
+
+      expect(result.current.error).toBeNull();
+      expect(failedResult.success).toBe(false);
+
       // 第二次更新成功
       const mockResponse2: PluginUpdateResponse = {
         success: true,
@@ -509,11 +527,11 @@ describe('usePluginUpdate Hook', () => {
         new_dependencies: [],
       };
       vi.mocked(pluginAPI.updatePlugin).mockResolvedValueOnce(mockResponse2);
-      
+
       await act(async () => {
         await result.current.updatePlugin('ComfyUI-Manager');
       });
-      
+
       // 验证错误已清除
       expect(result.current.error).toBeNull();
     });

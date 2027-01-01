@@ -133,9 +133,11 @@ describe('AdvancedEnvTab', () => {
       />
     )
     
-    // 验证组件使用了 Tailwind 的深色模式类（通过检查子组件）
-    // Alert 组件和其他 UI 组件会自动支持深色模式
-    const alert = container.querySelector('[role="alert"]')
-    expect(alert).toBeInTheDocument()
+    // 组件已移除 Alert 组件，改用随主题切换的语义 token（bg-surface / border-border-subtle /
+    // text-muted-foreground 等），深浅色自动适配，不应残留 Tailwind dark: 前缀类
+    expect(container.querySelector('.bg-surface')).toBeInTheDocument()
+    expect(container.querySelector('.border-border-subtle')).toBeInTheDocument()
+    expect(container.querySelector('.text-muted-foreground')).toBeInTheDocument()
+    expect(container.querySelector('[class*="dark:"]')).not.toBeInTheDocument()
   })
 })

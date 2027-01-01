@@ -53,7 +53,7 @@ vi.mock('../DependencyCard', () => ({
     <div data-testid="dependency-card">
       <span>依赖卡片: {pluginName}</span>
       <button onClick={onClose}>关闭</button>
-      <button onClick={onDependencyViewed}>已查看</button>
+      <button onClick={() => onDependencyViewed?.()}>已查看</button>
     </div>
   ),
 }));
@@ -63,7 +63,7 @@ vi.mock('../UpdateCard', () => ({
     <div data-testid="update-card">
       <span>更新卡片: {plugin.name}</span>
       <button onClick={onClose}>关闭</button>
-      <button onClick={onUpdateComplete}>完成</button>
+      <button onClick={() => onUpdateComplete()}>完成</button>
     </div>
   ),
 }));
@@ -73,7 +73,7 @@ vi.mock('../BranchSelector', () => ({
     <div data-testid="branch-selector">
       <span>分支选择器: {pluginName}</span>
       <button onClick={onClose}>关闭</button>
-      <button onClick={onBranchChanged}>已切换</button>
+      <button onClick={() => onBranchChanged()}>已切换</button>
     </div>
   ),
 }));
@@ -131,7 +131,7 @@ describe('PluginRow 组件', () => {
     it('应该渲染查询依赖按钮', () => {
       render(<PluginRow plugin={mockPlugin} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
       
-      expect(screen.getByText('查询依赖')).toBeInTheDocument();
+      expect(screen.getByText('依赖')).toBeInTheDocument();
     });
 
     it('应该渲染 GitHub 地址', () => {
@@ -211,8 +211,8 @@ describe('PluginRow 组件', () => {
         <PluginRow plugin={pluginWithUpdate} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />
       );
       
-      // 检查是否有高亮样式类
-      const row = container.querySelector('[class*="bg-orange"]');
+      // 有更新时行容器带主色渐变与左侧主色边框
+      const row = container.querySelector('[class*="border-l-primary"]');
       expect(row).toBeInTheDocument();
     });
 
@@ -298,7 +298,7 @@ describe('PluginRow 组件', () => {
     it('应该在点击查询依赖按钮时显示依赖卡片', () => {
       render(<PluginRow plugin={mockPlugin} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
       
-      const dependencyButton = screen.getByText('查询依赖');
+      const dependencyButton = screen.getByText('依赖');
       fireEvent.click(dependencyButton);
       
       expect(screen.getByTestId('dependency-card')).toBeInTheDocument();
@@ -433,7 +433,7 @@ describe('PluginRow 组件', () => {
       render(<PluginRow plugin={mockPlugin} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
       
       // 打开依赖卡片
-      const dependencyButton = screen.getByText('查询依赖');
+      const dependencyButton = screen.getByText('依赖');
       fireEvent.click(dependencyButton);
       
       expect(screen.getByTestId('dependency-card')).toBeInTheDocument();
@@ -445,18 +445,21 @@ describe('PluginRow 组件', () => {
       expect(screen.queryByTestId('dependency-card')).not.toBeInTheDocument();
     });
 
-    it('应该在依赖已查看后调用刷新回调', () => {
+    // 组件不再向 DependencyCard 传 onDependencyViewed（后端打开时已标记已查看），
+    // 关闭依赖卡片时通过 onUpdate 把 dependency_viewed 置为 true。
+    it('应该在关闭依赖卡片后通过 onUpdate 标记已查看', () => {
       render(<PluginRow plugin={mockPlugin} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
-      
+
       // 打开依赖卡片
-      const dependencyButton = screen.getByText('查询依赖');
+      const dependencyButton = screen.getByText('依赖');
       fireEvent.click(dependencyButton);
-      
-      // 点击已查看
-      const viewedButton = screen.getByText('已查看');
-      fireEvent.click(viewedButton);
-      
-      expect(mockOnRefresh).toHaveBeenCalled();
+
+      // 关闭依赖卡片
+      fireEvent.click(screen.getByText('关闭'));
+
+      expect(mockOnUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ dependency_viewed: true, dependency_updated: false })
+      );
     });
 
     it('应该在更新完成后关闭更新卡片并刷新', () => {
@@ -521,33 +524,33 @@ describe('PluginRow 组件', () => {
       consoleError.mockRestore();
     });
 
+    // 卸载失败时组件通过 useToast 的 error 提示用户，不打 console.error，
+    // 也不应该把插件从列表移除。
     it('应该处理卸载失败', async () => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
       vi.mocked(pluginAPI.uninstallPlugin).mockResolvedValue({
         success: false,
         error: '权限不足',
       });
-      
+
       render(<PluginRow plugin={mockPlugin} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
-      
+
       // 点击卸载按钮
       const buttons = screen.getAllByRole('button');
       const uninstallButton = buttons[buttons.length - 1];
       fireEvent.click(uninstallButton);
-      
+
       // 等待对话框出现并点击确认
       await waitFor(() => {
         expect(screen.getByTestId('alert-dialog')).toBeInTheDocument();
       });
-      
+
       const confirmButton = screen.getByTestId('alert-dialog-action');
       fireEvent.click(confirmButton);
-      
+
+      // 卸载失败，插件不应被移除
       await waitFor(() => {
-        expect(consoleError).toHaveBeenCalled();
+        expect(mockOnRemove).not.toHaveBeenCalled();
       });
-      
-      consoleError.mockRestore();
     });
   });
 
@@ -560,11 +563,11 @@ describe('PluginRow 组件', () => {
         commit_date: null,
       };
       
-      render(<PluginRow plugin={pluginLoading} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
-      
-      // 应该显示加载中文本
-      const loadingTexts = screen.getAllByText('加载中...');
-      expect(loadingTexts.length).toBeGreaterThan(0);
+      const { container } = render(<PluginRow plugin={pluginLoading} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
+
+      // Git 信息加载中时渲染旋转图标（Loader2 + animate-spin），没有文本
+      const spinner = container.querySelector('.animate-spin');
+      expect(spinner).toBeInTheDocument();
     });
 
     it('应该在 Git 信息加载完成后显示数据', () => {
@@ -591,7 +594,7 @@ describe('PluginRow 组件', () => {
       
       // 基础信息应该立即显示
       expect(screen.getByText('ComfyUI-Manager')).toBeInTheDocument();
-      expect(screen.getByText('查询依赖')).toBeInTheDocument();
+      expect(screen.getByText('依赖')).toBeInTheDocument();
     });
 
     it('应该在 commit_hash 为 "-" 时显示加载动画', () => {
@@ -600,11 +603,11 @@ describe('PluginRow 组件', () => {
         commit_hash: '-',
       };
       
-      render(<PluginRow plugin={pluginLoading} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
-      
-      // 应该显示加载中
-      const loadingTexts = screen.getAllByText('加载中...');
-      expect(loadingTexts.length).toBeGreaterThan(0);
+      const { container } = render(<PluginRow plugin={pluginLoading} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
+
+      // commit_hash 为 '-' 视为未加载，渲染旋转图标
+      const spinner = container.querySelector('.animate-spin');
+      expect(spinner).toBeInTheDocument();
     });
   });
 

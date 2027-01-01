@@ -1,11 +1,11 @@
 /**
  * PluginSearchBar 组件单元测试
- * 
- * 测试搜索输入和回调
- * 测试结果数量显示
- * 测试空结果提示
- * 
- * 验证需求: 2.3
+ *
+ * 测试搜索输入、防抖回调与工具栏按钮。
+ *
+ * 注意：组件已重构——刷新按钮为纯图标（靠 title 定位），
+ * 一键更新文案带数量且 updateCount 为 0 时禁用，
+ * 「结果数量」与「空结果提示」已移出本组件。
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -47,21 +47,22 @@ describe('PluginSearchBar 组件', () => {
         />
       );
 
-      const refreshButton = screen.getByText('刷新');
+      // 刷新按钮是纯图标按钮，靠 title 定位
+      const refreshButton = screen.getByTitle('刷新');
       expect(refreshButton).toBeInTheDocument();
     });
 
-    it('应该渲染一键更新按钮', () => {
+    it('应该渲染一键更新按钮并显示待更新数量', () => {
       render(
         <PluginSearchBar
           onSearch={mockOnSearch}
           onRefresh={mockOnRefresh}
           onUpdateAll={mockOnUpdateAll}
+          updateCount={3}
         />
       );
 
-      const updateAllButton = screen.getByText('一键更新');
-      expect(updateAllButton).toBeInTheDocument();
+      expect(screen.getByText('一键更新 3 个')).toBeInTheDocument();
     });
   });
 
@@ -192,168 +193,6 @@ describe('PluginSearchBar 组件', () => {
     });
   });
 
-  describe('结果数量显示', () => {
-    it('应该在有搜索关键词时显示结果数量', async () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={5}
-          totalCount={10}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'manager' } });
-
-      // 等待防抖后，结果数量应该显示
-      await waitFor(
-        () => {
-          expect(screen.getByText(/找到 5 个插件（共 10 个）/)).toBeInTheDocument();
-        },
-        { timeout: 500 }
-      );
-    });
-
-    it('应该在没有搜索关键词时不显示结果数量', () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={10}
-          totalCount={10}
-        />
-      );
-
-      // 没有输入关键词，不应该显示结果数量
-      expect(screen.queryByText(/找到/)).not.toBeInTheDocument();
-    });
-
-    it('应该在没有提供 resultCount 时不显示结果数量', async () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'manager' } });
-
-      // 等待防抖
-      await waitFor(() => expect(mockOnSearch).toHaveBeenCalled(), { timeout: 500 });
-
-      // 不应该显示结果数量
-      expect(screen.queryByText(/找到/)).not.toBeInTheDocument();
-    });
-
-    it('应该正确显示不同的结果数量', async () => {
-      const { rerender } = render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={3}
-          totalCount={10}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'test' } });
-
-      await waitFor(
-        () => {
-          expect(screen.getByText(/找到 3 个插件（共 10 个）/)).toBeInTheDocument();
-        },
-        { timeout: 500 }
-      );
-
-      // 更新结果数量
-      rerender(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={1}
-          totalCount={10}
-        />
-      );
-
-      expect(screen.getByText(/找到 1 个插件（共 10 个）/)).toBeInTheDocument();
-    });
-  });
-
-  describe('空结果提示', () => {
-    it('应该在搜索结果为空时显示提示', async () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={0}
-          totalCount={10}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'nonexistent' } });
-
-      // 等待防抖后，应该显示空结果提示
-      await waitFor(
-        () => {
-          expect(screen.getByText('未找到匹配的插件')).toBeInTheDocument();
-        },
-        { timeout: 500 }
-      );
-    });
-
-    it('应该在空结果提示中使用特殊颜色', async () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={0}
-          totalCount={10}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'test' } });
-
-      await waitFor(
-        () => {
-          const emptyMessage = screen.getByText('未找到匹配的插件');
-          expect(emptyMessage).toHaveClass('text-orange-600');
-        },
-        { timeout: 500 }
-      );
-    });
-
-    it('应该在有结果时不显示空结果提示', async () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={5}
-          totalCount={10}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'manager' } });
-
-      await waitFor(() => expect(mockOnSearch).toHaveBeenCalled(), { timeout: 500 });
-
-      // 不应该显示空结果提示
-      expect(screen.queryByText('未找到匹配的插件')).not.toBeInTheDocument();
-    });
-  });
-
   describe('按钮交互', () => {
     it('应该在点击刷新按钮时调用回调', () => {
       render(
@@ -364,8 +203,7 @@ describe('PluginSearchBar 组件', () => {
         />
       );
 
-      const refreshButton = screen.getByText('刷新');
-      fireEvent.click(refreshButton);
+      fireEvent.click(screen.getByTitle('刷新'));
 
       expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
@@ -376,13 +214,26 @@ describe('PluginSearchBar 组件', () => {
           onSearch={mockOnSearch}
           onRefresh={mockOnRefresh}
           onUpdateAll={mockOnUpdateAll}
+          updateCount={2}
         />
       );
 
-      const updateAllButton = screen.getByText('一键更新');
-      fireEvent.click(updateAllButton);
+      fireEvent.click(screen.getByText('一键更新 2 个'));
 
       expect(mockOnUpdateAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('应该在没有可更新插件时禁用一键更新按钮', () => {
+      render(
+        <PluginSearchBar
+          onSearch={mockOnSearch}
+          onRefresh={mockOnRefresh}
+          onUpdateAll={mockOnUpdateAll}
+          updateCount={0}
+        />
+      );
+
+      expect(screen.getByText('一键更新 0 个').closest('button')).toBeDisabled();
     });
 
     it('应该在加载状态时禁用刷新按钮', () => {
@@ -395,8 +246,7 @@ describe('PluginSearchBar 组件', () => {
         />
       );
 
-      const refreshButton = screen.getByText('刷新');
-      expect(refreshButton).toBeDisabled();
+      expect(screen.getByTitle('刷新')).toBeDisabled();
     });
 
     it('应该在加载状态时禁用一键更新按钮', () => {
@@ -406,11 +256,11 @@ describe('PluginSearchBar 组件', () => {
           onRefresh={mockOnRefresh}
           onUpdateAll={mockOnUpdateAll}
           loading={true}
+          updateCount={2}
         />
       );
 
-      const updateAllButton = screen.getByText('一键更新');
-      expect(updateAllButton).toBeDisabled();
+      expect(screen.getByText('一键更新 2 个').closest('button')).toBeDisabled();
     });
 
     it('应该在加载状态时显示刷新图标动画', () => {
@@ -479,50 +329,6 @@ describe('PluginSearchBar 组件', () => {
       await waitFor(() => expect(mockOnSearch).toHaveBeenCalledWith(specialChars), {
         timeout: 500,
       });
-    });
-
-    it('应该处理 resultCount 为 0 但 totalCount 也为 0 的情况', async () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={0}
-          totalCount={0}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'test' } });
-
-      await waitFor(
-        () => {
-          expect(screen.getByText('未找到匹配的插件')).toBeInTheDocument();
-        },
-        { timeout: 500 }
-      );
-    });
-
-    it('应该处理 resultCount 等于 totalCount 的情况', async () => {
-      render(
-        <PluginSearchBar
-          onSearch={mockOnSearch}
-          onRefresh={mockOnRefresh}
-          onUpdateAll={mockOnUpdateAll}
-          resultCount={10}
-          totalCount={10}
-        />
-      );
-
-      const input = screen.getByPlaceholderText('搜索插件...');
-      fireEvent.change(input, { target: { value: 'test' } });
-
-      await waitFor(
-        () => {
-          expect(screen.getByText(/找到 10 个插件（共 10 个）/)).toBeInTheDocument();
-        },
-        { timeout: 500 }
-      );
     });
   });
 

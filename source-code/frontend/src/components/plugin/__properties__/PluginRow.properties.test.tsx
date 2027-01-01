@@ -118,9 +118,9 @@ describe('PluginRow 属性测试', () => {
             const pluginNameElement = screen.getByText(plugin.name);
             expect(pluginNameElement).not.toBeNull();
 
-            // 验证必需字段：查询依赖按钮
-            // 应该始终显示查询依赖按钮
-            const dependencyButton = screen.getByText('查询依赖');
+            // 验证必需字段：依赖按钮
+            // 应该始终显示依赖按钮
+            const dependencyButton = screen.getByText('依赖');
             expect(dependencyButton).not.toBeNull();
 
             // 验证必需字段：GitHub 地址
@@ -136,8 +136,8 @@ describe('PluginRow 属性测试', () => {
             // 如果有 branch 且 commit_hash 存在，应该显示可点击的分支名
             if (plugin.is_git_repo && !plugin.commit_hash) {
               // Git 仓库但 Git 信息未加载完成，应该显示加载动画
-              const loadingElements = screen.queryAllByText('加载中...');
-              expect(loadingElements.length).toBeGreaterThan(0);
+              const spinner = document.querySelector('.animate-spin');
+              expect(spinner).not.toBeNull();
             } else if (plugin.branch) {
               const branchButtons = screen.getAllByRole('button');
               const hasBranchButton = branchButtons.some(
@@ -152,8 +152,8 @@ describe('PluginRow 属性测试', () => {
             // 如果有 commit_hash，应该显示
             if (plugin.is_git_repo && !plugin.commit_hash) {
               // Git 仓库但版本信息未加载，应该显示加载动画
-              const loadingElements = screen.queryAllByText('加载中...');
-              expect(loadingElements.length).toBeGreaterThan(0);
+              const spinner = document.querySelector('.animate-spin');
+              expect(spinner).not.toBeNull();
             } else if (plugin.commit_hash) {
               expect(screen.getByText(plugin.commit_hash)).not.toBeNull();
             }
@@ -164,8 +164,8 @@ describe('PluginRow 属性测试', () => {
             // 如果有 commit_date，应该显示格式化的日期
             if (plugin.is_git_repo && !plugin.commit_hash) {
               // Git 仓库但 Git 信息未加载完成，应该显示加载动画
-              const loadingElements = screen.queryAllByText('加载中...');
-              expect(loadingElements.length).toBeGreaterThan(0);
+              const spinner = document.querySelector('.animate-spin');
+              expect(spinner).not.toBeNull();
             } else if (plugin.commit_date) {
               try {
                 const formattedDate = new Date(plugin.commit_date).toLocaleDateString('zh-CN');
@@ -213,7 +213,7 @@ describe('PluginRow 属性测试', () => {
             // 验证高亮样式
             // 如果 has_update 为 true，行应该有高亮样式
             if (plugin.has_update) {
-              const row = container.querySelector('[class*="bg-orange"]');
+              const row = container.querySelector('[class*="border-l-primary"]');
               expect(row).not.toBeNull();
             }
 
@@ -255,14 +255,14 @@ describe('PluginRow 属性测试', () => {
               // 验证插件名称始终显示
               expect(screen.getByText(plugin.name)).not.toBeNull();
 
-              // 验证查询依赖按钮始终显示
-              expect(screen.getByText('查询依赖')).not.toBeNull();
+              // 验证依赖按钮始终显示
+              expect(screen.getByText('依赖')).not.toBeNull();
 
               // 根据 is_git_repo 判断显示内容
               if (plugin.is_git_repo) {
-                // 如果是 Git 仓库但 commit_hash 为 null，应该显示加载动画
-                const loadingElements = screen.getAllByText('加载中...');
-                expect(loadingElements.length).toBeGreaterThanOrEqual(1); // 至少有一个加载动画
+                // 如果是 Git 仓库但 commit_hash 为 null，组件渲染 Loader2 旋转图标而非文字
+                const spinner = document.querySelector('.animate-spin');
+                expect(spinner).not.toBeNull();
               } else {
                 // 如果不是 Git 仓库，所有 Git 相关字段都显示 "-"
                 const cells = screen.getAllByText('-');
@@ -315,7 +315,7 @@ describe('PluginRow 属性测试', () => {
             try {
               // 验证所有字段都正确显示
               expect(screen.getByText(plugin.name)).not.toBeNull();
-              expect(screen.getByText('查询依赖')).not.toBeNull();
+              expect(screen.getByText('依赖')).not.toBeNull();
               
               const gitLink = screen.getByRole('link');
               expect(gitLink.getAttribute('href')).toBe(plugin.git_url);
@@ -350,7 +350,7 @@ describe('PluginRow 属性测试', () => {
               expect(screen.getByTestId('dependency-badge')).not.toBeNull();
 
               // 验证高亮样式
-              const row = container.querySelector('[class*="bg-orange"]');
+              const row = container.querySelector('[class*="border-l-primary"]');
               expect(row).not.toBeNull();
 
               return true;
@@ -804,7 +804,7 @@ describe('PluginRow 属性测试', () => {
 
             try {
               // 验证：查询依赖按钮应该始终存在
-              const dependencyButton = screen.getByText('查询依赖');
+              const dependencyButton = screen.getByText('依赖');
               expect(dependencyButton).not.toBeNull();
 
               // 验证：徽章应该存在
@@ -972,7 +972,7 @@ describe('PluginRow 属性测试', () => {
               expect(updateButtons.length).toBeGreaterThan(0);
 
               // 验证 2: 应该显示高亮样式（橙色背景）
-              const highlightedRow = container.querySelector('[class*="bg-orange"]');
+              const highlightedRow = container.querySelector('[class*="border-l-primary"]');
               expect(highlightedRow).not.toBeNull();
 
               // 验证 3: 如果 behind_commits > 0，应该显示落后提交数
@@ -1042,7 +1042,7 @@ describe('PluginRow 属性测试', () => {
               expect(screen.queryByText('更新')).toBeNull();
 
               // 验证 2: 不应该显示高亮样式
-              const highlightedRow = container.querySelector('[class*="bg-orange"]');
+              const highlightedRow = container.querySelector('[class*="border-l-primary"]');
               expect(highlightedRow).toBeNull();
 
               // 验证 3: 不应该显示落后提交数
@@ -1077,7 +1077,7 @@ describe('PluginRow 属性测试', () => {
             try {
               // 获取更新按钮和高亮样式
               const updateButton = screen.queryByText('更新');
-              const highlightedRow = container.querySelector('[class*="bg-orange"]');
+              const highlightedRow = container.querySelector('[class*="border-l-primary"]');
 
               // 验证：更新按钮和高亮样式的存在性应该与 has_update 一致
               if (plugin.has_update) {
@@ -1176,7 +1176,7 @@ describe('PluginRow 属性测试', () => {
             try {
               // 验证：应该显示更新按钮和高亮样式
               expect(screen.queryByText('更新')).not.toBeNull();
-              const highlightedRow = container.querySelector('[class*="bg-orange"]');
+              const highlightedRow = container.querySelector('[class*="border-l-primary"]');
               expect(highlightedRow).not.toBeNull();
 
               // 验证：不应该显示落后提交数（因为 behind_commits = 0）
@@ -1231,7 +1231,7 @@ describe('PluginRow 属性测试', () => {
             try {
               // 验证：应该显示更新按钮和高亮样式
               expect(screen.queryByText('更新')).not.toBeNull();
-              const highlightedRow = container.querySelector('[class*="bg-orange"]');
+              const highlightedRow = container.querySelector('[class*="border-l-primary"]');
               expect(highlightedRow).not.toBeNull();
 
               // 验证：应该显示落后提交数，且数字正确

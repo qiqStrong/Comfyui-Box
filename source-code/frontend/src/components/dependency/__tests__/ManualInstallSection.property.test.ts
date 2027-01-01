@@ -6,35 +6,80 @@
  * 属性 7: PyPI 包信息查询与版本列表处理
  * 属性 8: 版本下拉框关键字定位
  * 验证需求: 4.2, 4.3, 4.4, 12.1, 12.2, 12.3, 12.4
+ *
+ * 说明：store 的 isDevelopment() 在 window.pywebview.api 缺失时会走「开发 Mock」分支，
+ * 每个操作都带 500~800ms 的人为 setTimeout 等待；属性测试要跑 100 轮，
+ * 累计等待会远超 60s 的测试超时。因此这里显式 mock window.pywebview.api，
+ * 让 store 走真实的桥接调用分支（无 artificial delay），同时覆盖真实调用契约。
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { test, fc } from '@fast-check/vitest'
 import { useDependencyStore } from '@/stores/useDependencyStore'
+
+/**
+ * 重置 store 数据状态（不影响 actions）。
+ *
+ * test.prop 会在一个 vitest 测试内跑 numRuns 次迭代，describe 级 beforeEach
+ * 只执行一次，因此必须在每次迭代开头显式重置，避免日志跨迭代累积。
+ */
+const resetStore = () => {
+  useDependencyStore.setState({
+    currentEnvId: null,
+    logs: [],
+    isExecuting: false,
+    envInfo: null,
+    cudaVersion: '',
+    pytorchVersions: [],
+    selectedPytorchVersion: '',
+    packageName: '',
+    packageVersions: [],
+    selectedVersion: '',
+    installMode: 'install',
+    requirementsFile: null,
+    aiAnalysisOpen: false,
+    aiAnalysisContent: '',
+    aiAnalysisStreaming: false,
+    mirrorSource: 'official',
+    autoFallbackEnabled: true
+  })
+}
+
+/**
+ * 安装 window.pywebview 桥接 mock，使 store 走生产分支。
+ */
+const installBridgeMock = () => {
+  // @ts-expect-error - 测试环境需要模拟全局对象
+  window.pywebview = {
+    api: {
+      dependency_get_installed_version: vi.fn().mockResolvedValue({
+        success: true,
+        installed: true,
+        version: '1.2.3'
+      }),
+      dependency_search_package: vi.fn().mockResolvedValue({
+        success: true,
+        package_info: {
+          name: 'mock-package',
+          latest_version: '3.1.0',
+          description: 'mock',
+          author: 'mock'
+        }
+      }),
+      dependency_fetch_package_versions: vi.fn().mockResolvedValue({
+        success: true,
+        versions: ['3.1.0', '3.0.5', '3.0.0', '2.9.1']
+      })
+    }
+  }
+}
 
 describe('ManualInstallSection - 属性测试', () => {
   beforeEach(() => {
     // 重置 store 状态
-    useDependencyStore.setState({
-      currentEnvId: null,
-      logs: [],
-      isExecuting: false,
-      envInfo: null,
-      cudaVersion: '',
-      pytorchVersions: [],
-      selectedPytorchVersion: '',
-      packageName: '',
-      packageVersions: [],
-      selectedVersion: '',
-      installMode: 'install',
-      requirementsFile: null,
-      aiAnalysisOpen: false,
-      aiAnalysisContent: '',
-      aiAnalysisStreaming: false,
-      mirrorSource: 'official',
-      autoFallbackEnabled: true
-    })
+    resetStore()
   })
+
 
   /**
    * 属性 7.1: PyPI 包信息查询返回有效数据
@@ -54,6 +99,8 @@ describe('ManualInstallSection - 属性测试', () => {
   ], { numRuns: 100 })(
     '对于任意有效的包名，查询应返回包信息',
     async (packageName) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 搜索包（开发环境会使用 Mock）
@@ -91,6 +138,8 @@ describe('ManualInstallSection - 属性测试', () => {
   ], { numRuns: 100, timeout: 10000 })(
     '版本列表应按降序排列',
     async (packageName) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 获取包版本列表（开发环境会使用 Mock）
@@ -149,6 +198,8 @@ describe('ManualInstallSection - 属性测试', () => {
   ], { numRuns: 100, timeout: 10000 })(
     '版本列表的第一个版本应该是最新版本',
     async (packageName) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 搜索包并获取版本列表
@@ -190,6 +241,8 @@ describe('ManualInstallSection - 属性测试', () => {
   ], { numRuns: 50, timeout: 15000 })(
     '相同包名的多次查询应返回一致的结果',
     async ({ packageName, queryCount }) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 多次查询版本列表
@@ -403,6 +456,8 @@ describe('ManualInstallSection - 属性测试', () => {
   ], { numRuns: 50 })(
     '相同包名的版本查询应该产生一致的行为',
     async ({ packageName, queryCount }) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 多次查询版本列表

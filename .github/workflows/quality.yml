@@ -40,7 +40,7 @@ jobs:
         run: python scripts/check_undefined_names.py
 
   frontend:
-    name: Frontend (typecheck 阻断 / lint + unit 报告)
+    name: Frontend (typecheck / unit tests 阻断 / lint 报告)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -67,8 +67,8 @@ jobs:
         continue-on-error: true
         run: npm run lint
 
-      - name: Unit tests with coverage (report-only)
-        continue-on-error: true
+      # 2026-12 起前端测试基线已清零（170 文件 / 2160 用例全绿），改为阻断。
+      - name: Unit tests with coverage (blocking)
         run: npm run test:run -- --coverage
 
   backend:

@@ -6,6 +6,11 @@
  * - 自定义预设显示实际名称
  * - 预设名称缺失时的回退逻辑
  * - onShowToast 未提供时不报错
+ * 
+ * 注意：组件行为已演进 —— 点击非 Custom 预设会先弹出「切换预设」确认框，
+ * 确认后才真正切换并触发 Toast；点击 Custom 预设则直接切换。
+ * 另外点击「当前已选中」的预设会被忽略（幂等），因此测试里要把
+ * currentPresetId 设成不在预设列表中的值。
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -21,8 +26,28 @@ vi.mock('@/services/bridge', () => ({
     createGeekPreset: vi.fn().mockResolvedValue(undefined),
     updateGeekPreset: vi.fn().mockResolvedValue(undefined),
     deleteGeekPreset: vi.fn().mockResolvedValue(undefined),
+    loadGeekPreset: vi.fn().mockResolvedValue(null),
   }
 }))
+
+/** 一个不在预设列表里的 ID，避免「点击当前预设被忽略」干扰断言 */
+const OTHER_PRESET_ID = 'preset_not_in_list'
+
+/** 点击预设卡片；非 Custom 预设需要再点一次「确认切换」 */
+const clickPresetCard = async (name: string) => {
+  const card = screen.getByText(name).closest('.cursor-pointer')
+  expect(card).not.toBeNull()
+  fireEvent.click(card as Element)
+
+  const confirmButton = screen.queryByRole('button', { name: '确认切换' })
+  if (confirmButton) {
+    fireEvent.click(confirmButton)
+    // 等待异步切换流程结束
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: '确认切换' })).not.toBeInTheDocument()
+    })
+  }
+}
 
 describe('GeekModePresets - Toast 提示功能', () => {
   const mockOnLoadPreset = vi.fn()
@@ -48,7 +73,7 @@ describe('GeekModePresets - Toast 提示功能', () => {
     render(
       <GeekModePresets
         currentArgs="--port 8188"
-        currentPresetId={CUSTOM_PRESET_ID}
+        currentPresetId={OTHER_PRESET_ID}
         onLoadPreset={mockOnLoadPreset}
         onShowToast={mockOnShowToast}
       />
@@ -59,11 +84,8 @@ describe('GeekModePresets - Toast 提示功能', () => {
       expect(screen.getByText('用户配置')).toBeInTheDocument()
     })
 
-    // 点击 Custom 预设卡片
-    const customCard = screen.getByText('用户配置').closest('.cursor-pointer')
-    if (customCard) {
-      fireEvent.click(customCard)
-    }
+    // 点击 Custom 预设卡片（直接切换，无确认框）
+    await clickPresetCard('用户配置')
 
     // 验证 Toast 被调用，显示 "用户配置"
     expect(mockOnShowToast).toHaveBeenCalledWith(
@@ -88,7 +110,7 @@ describe('GeekModePresets - Toast 提示功能', () => {
     render(
       <GeekModePresets
         currentArgs="--port 8188"
-        currentPresetId={CUSTOM_PRESET_ID}
+        currentPresetId={OTHER_PRESET_ID}
         onLoadPreset={mockOnLoadPreset}
         onShowToast={mockOnShowToast}
       />
@@ -99,11 +121,8 @@ describe('GeekModePresets - Toast 提示功能', () => {
       expect(screen.getByText('高性能配置')).toBeInTheDocument()
     })
 
-    // 点击自定义预设卡片
-    const presetCard = screen.getByText('高性能配置').closest('.cursor-pointer')
-    if (presetCard) {
-      fireEvent.click(presetCard)
-    }
+    // 点击自定义预设卡片，并在确认框中确认
+    await clickPresetCard('高性能配置')
 
     // 验证 Toast 被调用，显示实际名称
     expect(mockOnShowToast).toHaveBeenCalledWith(
@@ -125,39 +144,35 @@ describe('GeekModePresets - Toast 提示功能', () => {
     
     vi.mocked(bridgeService.getGeekPresets).mockResolvedValue([presetWithoutName])
 
-    render(
+    const { container } = render(
       <GeekModePresets
         currentArgs="--port 8188"
-        currentPresetId={CUSTOM_PRESET_ID}
+        currentPresetId={OTHER_PRESET_ID}
         onLoadPreset={mockOnLoadPreset}
         onShowToast={mockOnShowToast}
       />
     )
 
-    // 等待预设加载
+    // 等待预设加载：名称为空，卡片标题渲染为空字符串
     await waitFor(() => {
-      // 由于名称为空，卡片可能显示 ID 或空字符串
-      const cards = screen.getAllByRole('generic').filter(el => 
-        el.classList.contains('cursor-pointer')
-      )
-      expect(cards.length).toBeGreaterThan(0)
+      const cards = container.querySelectorAll('.cursor-pointer')
+      expect(cards.length).toBeGreaterThan(1)
     })
 
-    // 获取所有预设卡片（排除 Custom）
-    const allCards = screen.getAllByRole('generic').filter(el => 
-      el.classList.contains('cursor-pointer')
-    )
-    
-    // 点击第一个非 Custom 预设
-    if (allCards.length > 1) {
-      fireEvent.click(allCards[1])
-      
-      // 验证 Toast 被调用，使用 ID 作为回退
+    // 卡片顺序：第一个是 Custom，第二个是名称为空的预设
+    const allCards = container.querySelectorAll('.cursor-pointer')
+    fireEvent.click(allCards[1])
+
+    const confirmButton = await screen.findByRole('button', { name: '确认切换' })
+    fireEvent.click(confirmButton)
+
+    // 验证 Toast 被调用，使用 ID 作为回退
+    await waitFor(() => {
       expect(mockOnShowToast).toHaveBeenCalledWith(
         '已切换到 "preset_456"',
         'success'
       )
-    }
+    })
   })
 
   it('应该在 onShowToast 未提供时不报错', async () => {
@@ -176,7 +191,7 @@ describe('GeekModePresets - Toast 提示功能', () => {
     render(
       <GeekModePresets
         currentArgs="--port 8188"
-        currentPresetId={CUSTOM_PRESET_ID}
+        currentPresetId={OTHER_PRESET_ID}
         onLoadPreset={mockOnLoadPreset}
       />
     )
@@ -186,13 +201,8 @@ describe('GeekModePresets - Toast 提示功能', () => {
       expect(screen.getByText('测试预设')).toBeInTheDocument()
     })
 
-    // 点击预设卡片，不应该报错
-    const presetCard = screen.getByText('测试预设').closest('.cursor-pointer')
-    expect(() => {
-      if (presetCard) {
-        fireEvent.click(presetCard)
-      }
-    }).not.toThrow()
+    // 点击预设卡片并确认，不应该报错
+    await expect(clickPresetCard('测试预设')).resolves.not.toThrow()
 
     // 验证 onLoadPreset 仍然被调用
     expect(mockOnLoadPreset).toHaveBeenCalledWith('--test', 'preset_789')
@@ -227,7 +237,7 @@ describe('GeekModePresets - Toast 提示功能', () => {
     render(
       <GeekModePresets
         currentArgs="--port 8188"
-        currentPresetId={CUSTOM_PRESET_ID}
+        currentPresetId={OTHER_PRESET_ID}
         onLoadPreset={mockOnLoadPreset}
         onShowToast={mockOnShowToast}
       />
@@ -240,16 +250,13 @@ describe('GeekModePresets - Toast 提示功能', () => {
 
     // 点击每个预设，验证都使用 success 类型
     for (const preset of presets) {
-      const card = screen.getByText(preset.name).closest('.cursor-pointer')
-      if (card) {
-        fireEvent.click(card)
-        
-        // 验证最后一次调用使用 success 类型
-        expect(mockOnShowToast).toHaveBeenLastCalledWith(
-          expect.stringContaining('已切换到'),
-          'success'
-        )
-      }
+      await clickPresetCard(preset.name)
+
+      // 验证最后一次调用使用 success 类型
+      expect(mockOnShowToast).toHaveBeenLastCalledWith(
+        expect.stringContaining('已切换到'),
+        'success'
+      )
     }
   })
 })

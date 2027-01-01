@@ -31,11 +31,14 @@ describe('Plugin 类型属性测试 - 数据序列化 Round-trip', () => {
             branch: fc.option(fc.string({ minLength: 1, maxLength: 50 }), { nil: null }),
             default_branch: fc.option(fc.string({ minLength: 1, maxLength: 50 }), { nil: null }),
             commit_hash: fc.option(
-              fc.stringOf(fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'), { minLength: 7, maxLength: 7 }),
+              fc.array(fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'), { minLength: 7, maxLength: 7 }).map(chars => chars.join('')),
               { nil: null }
             ),
             commit_date: fc.option(
+              // fc.date 可能生成 Invalid Date，toISOString() 会直接抛 RangeError，
+              // 被 fast-check 记为属性失败（间歇性），必须先过滤。
               fc.date({ min: new Date('2020-01-01'), max: new Date('2025-12-31') })
+                .filter(d => !isNaN(d.getTime()))
                 .map(d => d.toISOString()),
               { nil: null }
             ),
@@ -99,9 +102,10 @@ describe('Plugin 类型属性测试 - 数据序列化 Round-trip', () => {
       fc.assert(
         fc.property(
           fc.record<Commit>({
-            hash: fc.stringOf(fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'), { minLength: 7, maxLength: 7 }),
+            hash: fc.array(fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'), { minLength: 7, maxLength: 7 }).map(chars => chars.join('')),
             message: fc.string({ minLength: 1, maxLength: 200 }),
             date: fc.date({ min: new Date('2020-01-01'), max: new Date('2025-12-31') })
+              .filter(d => !isNaN(d.getTime()))
               .map(d => d.toISOString()),
           }),
           (commit) => {

@@ -224,7 +224,7 @@ describe('Feature: system-prompt-management, Property 3: 预设删除后不可�
  * 验证需求: 4.9
  */
 describe('Feature: system-prompt-management, Property 4: 删除正在使用的预设会重置选择器', () => {
-  it('对于任意正在被某个对话使用的预设，删除该预设后该对话的选择器应该自动切换到"无"', async () => {
+  it('对于任意正在被某个对话使用的预设，删除该预设后该对话的选择器应该不再指向该预设', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.string({ minLength: 1, maxLength: 50 }).filter(s => s.trim().length > 0),
@@ -232,38 +232,51 @@ describe('Feature: system-prompt-management, Property 4: 删除正在使用的�
         fc.string({ minLength: 1, maxLength: 20 }).filter(s => s.trim().length > 0),
         async (name, content, topicId) => {
           const presetId = `preset-${Date.now()}`
-          
-          // 初始化预设和激活状态
-          const { result } = renderHook(() => useSystemPromptStore())
-          act(() => {
-            result.current.presets = [{
+
+          // 每次迭代显式重置全局 store，避免跨迭代状态泄漏
+          useSystemPromptStore.setState({
+            presets: [{
               id: presetId,
               name: name.trim(),
               content: content.trim(),
               created_at: new Date().toISOString(),
               updated_at: new Date().toISOString()
-            }]
-            result.current.activePresets = new Map([[topicId, presetId]])
+            }],
+            activePresets: new Map([[topicId, presetId]]),
+            defaultPresetId: null,
+            isLoading: false,
+            error: null
           })
-          
+
+          const { result } = renderHook(() => useSystemPromptStore())
+
           // Mock 删除响应
           mockPywebviewAPI.ai_delete_system_prompt.mockResolvedValue({
             success: true
           })
-          
+
+          // 删除后重新加载的列表为空，且后端没有默认预设
           mockPywebviewAPI.ai_get_system_prompts.mockResolvedValue({
             success: true,
             presets: []
           })
-          
+
+          // getActivePreset 在没有显式记录时会回查后端，这里明确返回「无记录」
+          mockPywebviewAPI.ai_get_active_system_prompt.mockResolvedValue({
+            success: true,
+            has_record: false
+          })
+
           // 删除预设
           await act(async () => {
             await result.current.deletePreset(presetId)
           })
-          
-          // 验证激活预设已重置为 null（直接检查，不使用 waitFor）
-          const activePresetId = result.current.activePresets.get(topicId)
-          expect(activePresetId).toBeNull()
+
+          // 实现语义：删除预设时移除该对话的显式记录（而非写入 null），
+          // 使选择器回退到全局默认预设；后端无默认预设时即「无」
+          expect(result.current.activePresets.has(topicId)).toBe(false)
+          expect(result.current.getActivePreset(topicId)).toBeNull()
+          expect(result.current.getActivePresetContent(topicId)).toBeNull()
         }
       ),
       { numRuns: 100 }

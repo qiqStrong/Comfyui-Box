@@ -12,12 +12,14 @@ import fc from 'fast-check';
 import { pluginAPI } from '../PluginAPIService';
 
 // Mock window.pywebview
+// 方法名必须与 PluginAPIService 实际调用的桥接方法一致：
+// update_plugin / switch_plugin_branch / uninstall_plugin（不带 plugin_ 前缀）。
 const mockPywebview = {
   api: {
-    plugin_get_plugins: vi.fn(),
-    plugin_update: vi.fn(),
-    plugin_switch_branch: vi.fn(),
-    plugin_uninstall: vi.fn(),
+    get_plugins: vi.fn(),
+    update_plugin: vi.fn(),
+    switch_plugin_branch: vi.fn(),
+    uninstall_plugin: vi.fn(),
   },
 };
 
@@ -52,7 +54,7 @@ describe('PluginAPIService 属性测试 - 错误信息完整性', () => {
           ),
           async (errorMessage) => {
             // Mock API 返回错误
-            mockPywebview.api.plugin_update.mockResolvedValue({
+            mockPywebview.api.update_plugin.mockResolvedValue({
               success: false,
               error: errorMessage,
             });
@@ -87,7 +89,7 @@ describe('PluginAPIService 属性测试 - 错误信息完整性', () => {
 
             // 根据操作类型 mock 不同的 API
             if (operation === 'update') {
-              mockPywebview.api.plugin_update.mockResolvedValue({
+              mockPywebview.api.update_plugin.mockResolvedValue({
                 success: false,
                 error: errorMessage,
               });
@@ -97,7 +99,7 @@ describe('PluginAPIService 属性测试 - 错误信息完整性', () => {
               expect(result.error).toBeDefined();
               expect(result.error!.length).toBeGreaterThan(0);
             } else if (operation === 'switch_branch') {
-              mockPywebview.api.plugin_switch_branch.mockResolvedValue({
+              mockPywebview.api.switch_plugin_branch.mockResolvedValue({
                 success: false,
                 error: errorMessage,
               });
@@ -106,7 +108,7 @@ describe('PluginAPIService 属性测试 - 错误信息完整性', () => {
               expect(result.error).toBeDefined();
               expect(result.error!.length).toBeGreaterThan(0);
             } else if (operation === 'uninstall') {
-              mockPywebview.api.plugin_uninstall.mockResolvedValue({
+              mockPywebview.api.uninstall_plugin.mockResolvedValue({
                 success: false,
                 error: errorMessage,
               });
@@ -132,7 +134,7 @@ describe('PluginAPIService 属性测试 - 错误信息完整性', () => {
           fc.option(fc.string({ minLength: 1 }), { nil: undefined }),
           async (errorMessage) => {
             // Mock API 返回错误（可能为空）
-            mockPywebview.api.plugin_update.mockResolvedValue({
+            mockPywebview.api.update_plugin.mockResolvedValue({
               success: false,
               error: errorMessage,
             });
@@ -169,7 +171,7 @@ describe('PluginAPIService 属性测试 - 错误信息完整性', () => {
             'timeout error'
           ),
           async (errorMessage) => {
-            mockPywebview.api.plugin_update.mockResolvedValue({
+            mockPywebview.api.update_plugin.mockResolvedValue({
               success: false,
               error: errorMessage,
             });
@@ -207,7 +209,7 @@ describe('PluginAPIService 属性测试 - 错误信息完整性', () => {
             '拒绝访问'
           ),
           async (errorMessage) => {
-            mockPywebview.api.plugin_update.mockResolvedValue({
+            mockPywebview.api.update_plugin.mockResolvedValue({
               success: false,
               error: errorMessage,
             });

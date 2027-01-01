@@ -7,10 +7,22 @@ import { render, screen } from '@testing-library/react'
 import { Cpu } from 'lucide-react'
 import { MonitorCard, MonitorCardProps } from './MonitorCard'
 
+/**
+ * 数值与单位渲染在两个相邻节点里（{value}<span>{unit}</span>），
+ * getByText 无法匹配拼接文本，因此直接读取数值容器的 textContent 断言。
+ */
+const getValueText = (container: HTMLElement): string => {
+  const valueEl = container.querySelector('.text-2xl')
+  return valueEl?.textContent ?? ''
+}
+
+/** 进度条轨道（组件使用语义色 bg-border-subtle，高度 h-1.5） */
+const PROGRESS_TRACK_SELECTOR = '.h-1\\.5.bg-border-subtle'
+
 describe('MonitorCard 组件', () => {
   describe('基本渲染', () => {
     it('应该正确渲染标签和数值', () => {
-      render(
+      const { container } = render(
         <MonitorCard
           label="CPU占用"
           value={75}
@@ -21,7 +33,7 @@ describe('MonitorCard 组件', () => {
       )
       
       expect(screen.getByText('CPU占用')).toBeInTheDocument()
-      expect(screen.getByText('75%')).toBeInTheDocument()
+      expect(getValueText(container)).toBe('75%')
     })
 
     it('当数值为 null 时应该显示 "--"', () => {
@@ -69,7 +81,7 @@ describe('MonitorCard 组件', () => {
       )
       
       // 查找进度条容器
-      const progressContainer = container.querySelector('.h-2.bg-gray-200')
+      const progressContainer = container.querySelector(PROGRESS_TRACK_SELECTOR)
       expect(progressContainer).toBeInTheDocument()
     })
 
@@ -85,7 +97,7 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      const progressContainer = container.querySelector('.h-2.bg-gray-200')
+      const progressContainer = container.querySelector(PROGRESS_TRACK_SELECTOR)
       expect(progressContainer).not.toBeInTheDocument()
     })
 
@@ -100,7 +112,7 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      const progressContainer = container.querySelector('.h-2.bg-gray-200')
+      const progressContainer = container.querySelector(PROGRESS_TRACK_SELECTOR)
       expect(progressContainer).not.toBeInTheDocument()
     })
 
@@ -149,10 +161,11 @@ describe('MonitorCard 组件', () => {
       
       const card = container.firstChild as HTMLElement
       expect(card.className).toContain('hover:shadow-lg')
-      expect(card.className).toContain('hover:border-blue-300')
+      expect(card.className).toContain('hover:scale-105')
+      expect(card.className).toContain('transition-all')
     })
 
-    it('应该包含深色主题样式', () => {
+    it('应该使用语义化主题色（深浅色自适应）', () => {
       const { container } = render(
         <MonitorCard
           label="CPU占用"
@@ -163,14 +176,17 @@ describe('MonitorCard 组件', () => {
         />
       )
       
+      // 组件不再使用 dark: 前缀类，改用随主题切换的语义 token
       const card = container.firstChild as HTMLElement
-      expect(card.className).toContain('dark:hover:border-blue-600')
+      expect(card.className).toContain('bg-surface')
+      expect(card.className).toContain('border-border-subtle')
+      expect(card.className).not.toContain('dark:')
     })
   })
 
   describe('不同单位', () => {
     it('应该正确显示百分比单位', () => {
-      render(
+      const { container } = render(
         <MonitorCard
           label="CPU占用"
           value={75}
@@ -180,11 +196,11 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      expect(screen.getByText('75%')).toBeInTheDocument()
+      expect(getValueText(container)).toBe('75%')
     })
 
     it('应该正确显示功率单位', () => {
-      render(
+      const { container } = render(
         <MonitorCard
           label="CPU功率"
           value={65}
@@ -194,11 +210,11 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      expect(screen.getByText('65W')).toBeInTheDocument()
+      expect(getValueText(container)).toBe('65W')
     })
 
     it('应该正确显示温度单位', () => {
-      render(
+      const { container } = render(
         <MonitorCard
           label="CPU温度"
           value={72}
@@ -208,13 +224,13 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      expect(screen.getByText('72°C')).toBeInTheDocument()
+      expect(getValueText(container)).toBe('72°C')
     })
   })
 
   describe('边界情况', () => {
     it('应该处理数值为 0', () => {
-      render(
+      const { container } = render(
         <MonitorCard
           label="CPU占用"
           value={0}
@@ -224,11 +240,11 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      expect(screen.getByText('0%')).toBeInTheDocument()
+      expect(getValueText(container)).toBe('0%')
     })
 
     it('应该处理小数值', () => {
-      render(
+      const { container } = render(
         <MonitorCard
           label="CPU占用"
           value={75.5}
@@ -238,11 +254,11 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      expect(screen.getByText('75.5%')).toBeInTheDocument()
+      expect(getValueText(container)).toBe('75.5%')
     })
 
     it('应该处理极大的数值', () => {
-      render(
+      const { container } = render(
         <MonitorCard
           label="CPU占用"
           value={999}
@@ -252,7 +268,7 @@ describe('MonitorCard 组件', () => {
         />
       )
       
-      expect(screen.getByText('999%')).toBeInTheDocument()
+      expect(getValueText(container)).toBe('999%')
     })
   })
 })

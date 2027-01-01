@@ -680,13 +680,15 @@ describe('retryOperation', () => {
     const error = { message: 'network error' }
     const operation = vi.fn().mockRejectedValue(error)
 
-    const promise = retryOperation(operation, { maxRetries: 3 })
-    
+    // 先构造 rejects 断言再跑定时器：expect().rejects 会立刻挂上 catch，
+    // 若等 runAllTimersAsync 之后才挂，promise 在此期间已 reject，
+    // Node 会先判定为 unhandled rejection（vitest 会把它记成 run error）。
+    const assertion = expect(retryOperation(operation, { maxRetries: 3 })).rejects.toEqual(error)
+
     // 等待所有定时器执行完成
     await vi.runAllTimersAsync()
 
-    // 使用 rejects 来正确处理 Promise rejection
-    await expect(promise).rejects.toEqual(error)
+    await assertion
     expect(operation).toHaveBeenCalledTimes(3)
   })
 
@@ -694,16 +696,17 @@ describe('retryOperation', () => {
     const error = { message: 'permission denied' }
     const operation = vi.fn().mockRejectedValue(error)
 
-    const promise = retryOperation(operation, {
-      maxRetries: 3,
-      retryableErrors: [APIErrorType.NETWORK],
-    })
-    
+    const assertion = expect(
+      retryOperation(operation, {
+        maxRetries: 3,
+        retryableErrors: [APIErrorType.NETWORK],
+      })
+    ).rejects.toEqual(error)
+
     // 等待所有定时器执行完成
     await vi.runAllTimersAsync()
 
-    // 使用 rejects 来正确处理 Promise rejection
-    await expect(promise).rejects.toEqual(error)
+    await assertion
     expect(operation).toHaveBeenCalledTimes(1)
   })
 

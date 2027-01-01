@@ -25,8 +25,10 @@ interface DepInstallResult {
 }
 
 const isDevelopment = (): boolean => {
-  const isPureBrowserDev = window.location.port === '5173' || window.location.port === '3000'
-  return isPureBrowserDev
+  // window 或 location 缺失时（如被测试环境整体替换）不能抛错，
+  // 否则 switchPluginVersion 会在进入 try 之前就崩掉，无法返回失败结果。
+  const port = typeof window !== 'undefined' ? window.location?.port : undefined
+  return port === '5173' || port === '3000'
 }
 
 /**

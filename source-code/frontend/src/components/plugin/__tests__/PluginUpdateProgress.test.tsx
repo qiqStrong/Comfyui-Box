@@ -111,7 +111,8 @@ describe('PluginUpdateProgress', () => {
       expect(screen.getByText(/正在更新插件信息/)).toBeInTheDocument();
     });
 
-    it('更新完成时显示完成文本', () => {
+    // 组件没有单独的「完成」阶段文案：未传 stageName 时始终显示默认文案并带上进度
+    it('进度走满时仍显示默认更新文本与完整进度', () => {
       render(
         <PluginUpdateProgress
           isUpdating={true}
@@ -119,8 +120,22 @@ describe('PluginUpdateProgress', () => {
           total={10}
         />
       );
-      
-      expect(screen.getByText(/正在完成更新/)).toBeInTheDocument();
+
+      expect(screen.getByText('正在更新插件信息 (10/10)')).toBeInTheDocument();
+      expect(screen.getByText('100%')).toBeInTheDocument();
+    });
+
+    it('传入 stageName 时显示阶段名与进度', () => {
+      render(
+        <PluginUpdateProgress
+          isUpdating={true}
+          current={3}
+          total={10}
+          stageName="拉取提交"
+        />
+      );
+
+      expect(screen.getByText('拉取提交 (3/10)')).toBeInTheDocument();
     });
   });
 
@@ -134,10 +149,10 @@ describe('PluginUpdateProgress', () => {
         />
       );
       
-      // 检查进度条容器是否存在
-      const progressContainer = screen.getByTestId('plugin-update-progress');
-      const progressBar = progressContainer.querySelector('.bg-blue-600');
+      // 进度条由 ui/progress 渲染，填充色为 bg-primary
+      const progressBar = screen.getByTestId('progress-bar');
       expect(progressBar).toBeInTheDocument();
+      expect(progressBar.querySelector('.bg-primary')).toBeInTheDocument();
     });
   });
 

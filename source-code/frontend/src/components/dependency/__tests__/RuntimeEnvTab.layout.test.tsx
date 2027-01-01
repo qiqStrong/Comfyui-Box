@@ -85,7 +85,12 @@ describe('RuntimeEnvTab - 三栏式布局', () => {
       const { container } = render(<RuntimeEnvTab />)
 
       const mainContainer = container.firstChild as HTMLElement
-      const panels = Array.from(mainContainer.children)
+
+      // 每个面板外面包了一层定宽/自适应的布局容器，
+      // 因此按面板自身在 DOM 中的出现顺序校验，而不是直接取 children
+      const panels = Array.from(
+        mainContainer.querySelectorAll('[data-testid]')
+      )
 
       // 验证面板数量
       expect(panels).toHaveLength(3)
@@ -122,8 +127,10 @@ describe('RuntimeEnvTab - 三栏式布局', () => {
     it('应该设置正确的背景色', () => {
       const { container } = render(<RuntimeEnvTab />)
 
+      // 实现使用语义化的主题 token（随明暗主题自动切换），
+      // 而不是硬编码的 bg-gray-50 / dark:bg-dark-primary
       const mainContainer = container.firstChild as HTMLElement
-      expect(mainContainer).toHaveClass('bg-gray-50', 'dark:bg-dark-primary')
+      expect(mainContainer).toHaveClass('bg-background')
     })
   })
 })

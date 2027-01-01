@@ -1,10 +1,17 @@
 /**
  * usePlugins Hook 属性测试 - 环境缓存隔离
- * 
+ *
  * 使用 fast-check 进行基于属性的测试
  * 验证不同环境的缓存隔离逻辑
- * 
+ *
  * 验证需求: 16.1, 16.2, 16.3
+ *
+ * 注意：usePlugins 在挂载以及 environmentId 变化时会通过 useEffect 自动加载（FR-2），
+ * 并在缓存为空或缺少 Git 元数据时自动触发 refreshPlugins。
+ * 若测试再显式调用 loadPlugins，会取消 effect 发起的请求，
+ * 使 effect 的 then 分支误判为「缓存为空」而额外触发一次 refreshPlugins，造成竞态。
+ * 因此这里只依赖自动加载，并等待其彻底结束；getPlugins / refreshPlugins
+ * mock 成读取同一份可变的后端列表。
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -50,6 +57,51 @@ const pluginArbitrary = fc.record<PluginInfo>({
   dependency_viewed: fc.boolean(),
 });
 
+/**
+ * 模拟「后端当前插件列表」。
+ *
+ * getPlugins 与 refreshPlugins 都读取同一个可变引用，
+ * 测试通过修改 backend.plugins 模拟服务端数据变化。
+ */
+function mockBackend(initial: PluginInfo[]) {
+  const backend = { plugins: initial };
+
+  vi.mocked(pluginAPI.getPlugins).mockImplementation(async () => ({
+    success: true,
+    plugins: backend.plugins,
+    from_cache: true,
+  }));
+
+  vi.mocked(pluginAPI.refreshPlugins).mockImplementation(async () => ({
+    success: true,
+    plugins: backend.plugins,
+  }));
+
+  return backend;
+}
+
+/**
+ * 等待 Hook 的自动加载与自动刷新彻底结束。
+ *
+ * 挂载 effect 的 loadPlugins().then() 可能在 loading 归零之后才触发自动刷新，
+ * 因此需要多轮 flush 才能确保没有在途的 refreshPlugins。
+ */
+async function settleAll(
+  results: Array<{ current: { loading: boolean; refreshing: boolean } }>
+) {
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    await waitFor(() => {
+      results.forEach(r => {
+        expect(r.current.loading).toBe(false);
+        expect(r.current.refreshing).toBe(false);
+      });
+    });
+  }
+}
+
 describe('usePlugins 属性测试 - 环境缓存隔离', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -57,9 +109,9 @@ describe('usePlugins 属性测试 - 环境缓存隔离', () => {
 
   /**
    * 属性 16: 环境缓存隔离
-   * 
+   *
    * 对于任意两个不同的环境 ID，它们的插件缓存应该是独立的
-   * 
+   *
    * **Validates: Requirements 16.1, 16.2, 16.3**
    */
   describe('属性 16: 环境缓存隔离', () => {
@@ -78,59 +130,47 @@ describe('usePlugins 属性测试 - 环境缓存隔离', () => {
               return true; // 跳过相同环境的情况
             }
 
-            // Mock API 响应 - 环境 1
-            vi.mocked(pluginAPI.getPlugins).mockImplementation(async () => ({
-              success: true,
-              plugins: plugins1,
-              from_cache: true,
-            }));
+            // 渲染环境 1 的 Hook（挂载时自动加载）
+            const backend1 = mockBackend(plugins1);
+            const { result: result1, unmount: unmount1 } = renderHook(() => usePlugins(envId1));
 
-            // 渲染环境 1 的 Hook
-            const { result: result1 } = renderHook(() => usePlugins(envId1));
+            try {
+              await settleAll([result1]);
 
-            // 加载环境 1 的插件
-            await act(async () => {
-              await result1.current.loadPlugins(true);
-            });
+              // 验证环境 1 的插件列表
+              expect(result1.current.plugins).toHaveLength(plugins1.length);
 
-            await waitFor(() => {
-              expect(result1.current.loading).toBe(false);
-            });
+              // 切换后端数据 - 环境 2（返回不同的插件列表）
+              const backend2 = mockBackend(plugins2);
 
-            // 验证环境 1 的插件列表
-            expect(result1.current.plugins).toHaveLength(plugins1.length);
+              // 渲染环境 2 的 Hook
+              const { result: result2, unmount: unmount2 } = renderHook(() => usePlugins(envId2));
 
-            // Mock API 响应 - 环境 2（返回不同的插件列表）
-            vi.mocked(pluginAPI.getPlugins).mockImplementation(async () => ({
-              success: true,
-              plugins: plugins2,
-              from_cache: true,
-            }));
+              try {
+                await settleAll([result2]);
 
-            // 渲染环境 2 的 Hook
-            const { result: result2 } = renderHook(() => usePlugins(envId2));
+                // 验证环境 2 的插件列表
+                expect(result2.current.plugins).toHaveLength(plugins2.length);
 
-            // 加载环境 2 的插件
-            await act(async () => {
-              await result2.current.loadPlugins(true);
-            });
+                // 核心验证：两个环境的插件列表应该不同（如果插件数量不同）
+                if (plugins1.length !== plugins2.length) {
+                  expect(result1.current.plugins.length).not.toBe(result2.current.plugins.length);
+                }
 
-            await waitFor(() => {
-              expect(result2.current.loading).toBe(false);
-            });
+                // 验证：环境 1 的插件列表没有被环境 2 影响
+                expect(result1.current.plugins).toHaveLength(plugins1.length);
 
-            // 验证环境 2 的插件列表
-            expect(result2.current.plugins).toHaveLength(plugins2.length);
+                // 保持引用，避免 lint 误报未使用
+                expect(backend1.plugins).toBe(plugins1);
+                expect(backend2.plugins).toBe(plugins2);
 
-            // 核心验证：两个环境的插件列表应该不同（如果插件数量不同）
-            if (plugins1.length !== plugins2.length) {
-              expect(result1.current.plugins.length).not.toBe(result2.current.plugins.length);
+                return true;
+              } finally {
+                unmount2();
+              }
+            } finally {
+              unmount1();
             }
-
-            // 验证：环境 1 的插件列表没有被环境 2 影响
-            expect(result1.current.plugins).toHaveLength(plugins1.length);
-
-            return true;
           }
         ),
         {
@@ -160,41 +200,36 @@ describe('usePlugins 属性测试 - 环境缓存隔离', () => {
               plugins: currentEnv === envId1 ? plugins1 : plugins2,
               from_cache: true,
             }));
+            vi.mocked(pluginAPI.refreshPlugins).mockImplementation(async () => ({
+              success: true,
+              plugins: currentEnv === envId1 ? plugins1 : plugins2,
+            }));
 
             // 渲染 Hook（初始环境 1）
-            const { result, rerender } = renderHook(
+            const { result, rerender, unmount } = renderHook(
               ({ envId }) => usePlugins(envId),
               { initialProps: { envId: envId1 } }
             );
 
-            // 加载环境 1
-            await act(async () => {
-              await result.current.loadPlugins(true);
-            });
+            try {
+              // 等待环境 1 的自动加载完成
+              await settleAll([result]);
 
-            await waitFor(() => {
-              expect(result.current.loading).toBe(false);
-            });
+              expect(result.current.plugins).toHaveLength(plugins1.length);
 
-            expect(result.current.plugins).toHaveLength(plugins1.length);
+              // 切换到环境 2：environmentId 变化会触发 effect 重新自动加载
+              currentEnv = envId2;
+              rerender({ envId: envId2 });
 
-            // 切换到环境 2
-            currentEnv = envId2;
-            rerender({ envId: envId2 });
+              await settleAll([result]);
 
-            // 重新加载
-            await act(async () => {
-              await result.current.loadPlugins(true);
-            });
+              // 验证：应该加载环境 2 的插件
+              expect(result.current.plugins).toHaveLength(plugins2.length);
 
-            await waitFor(() => {
-              expect(result.current.loading).toBe(false);
-            });
-
-            // 验证：应该加载环境 2 的插件
-            expect(result.current.plugins).toHaveLength(plugins2.length);
-
-            return true;
+              return true;
+            } finally {
+              unmount();
+            }
           }
         ),
         {
@@ -217,54 +252,43 @@ describe('usePlugins 属性测试 - 环境缓存隔离', () => {
             }
 
             // 两个环境初始都有相同的插件列表
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue({
-              success: true,
-              plugins: initialPlugins,
-              from_cache: true,
-            });
+            const backend = mockBackend(initialPlugins);
 
-            // 渲染两个环境的 Hook
-            const { result: result1 } = renderHook(() => usePlugins(envId1));
-            const { result: result2 } = renderHook(() => usePlugins(envId2));
+            // 渲染两个环境的 Hook（各自自动加载）
+            const { result: result1, unmount: unmount1 } = renderHook(() => usePlugins(envId1));
+            const { result: result2, unmount: unmount2 } = renderHook(() => usePlugins(envId2));
 
-            // 加载两个环境
-            await act(async () => {
-              await result1.current.loadPlugins(true);
-              await result2.current.loadPlugins(true);
-            });
+            try {
+              await settleAll([result1, result2]);
 
-            await waitFor(() => {
-              expect(result1.current.loading).toBe(false);
-              expect(result2.current.loading).toBe(false);
-            });
+              // 验证初始状态相同
+              expect(result1.current.plugins).toHaveLength(initialPlugins.length);
+              expect(result2.current.plugins).toHaveLength(initialPlugins.length);
 
-            // 验证初始状态相同
-            expect(result1.current.plugins).toHaveLength(initialPlugins.length);
-            expect(result2.current.plugins).toHaveLength(initialPlugins.length);
+              // 模拟环境 1 的插件列表变化（删除一个插件）
+              const modifiedPlugins = initialPlugins.slice(0, -1);
+              backend.plugins = modifiedPlugins;
 
-            // 模拟环境 1 的插件列表变化（删除一个插件）
-            const modifiedPlugins = initialPlugins.slice(0, -1);
-            vi.mocked(pluginAPI.refreshPlugins).mockResolvedValue({
-              success: true,
-              plugins: modifiedPlugins,
-            });
+              // 只刷新环境 1
+              await act(async () => {
+                await result1.current.refreshPlugins();
+              });
 
-            // 只刷新环境 1
-            await act(async () => {
-              await result1.current.refreshPlugins();
-            });
+              await waitFor(() => {
+                expect(result1.current.refreshing).toBe(false);
+              });
 
-            await waitFor(() => {
-              expect(result1.current.refreshing).toBe(false);
-            });
+              // 验证：环境 1 的插件列表已更新
+              expect(result1.current.plugins).toHaveLength(modifiedPlugins.length);
 
-            // 验证：环境 1 的插件列表已更新
-            expect(result1.current.plugins).toHaveLength(modifiedPlugins.length);
+              // 验证：环境 2 的插件列表未受影响
+              expect(result2.current.plugins).toHaveLength(initialPlugins.length);
 
-            // 验证：环境 2 的插件列表未受影响
-            expect(result2.current.plugins).toHaveLength(initialPlugins.length);
-
-            return true;
+              return true;
+            } finally {
+              unmount1();
+              unmount2();
+            }
           }
         ),
         {

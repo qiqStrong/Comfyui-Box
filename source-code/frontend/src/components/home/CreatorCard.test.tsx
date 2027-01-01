@@ -131,8 +131,9 @@ describe('CreatorCard', () => {
       const { container } = render(<CreatorCard creator={mockCreator} />)
       const cardContainer = container.firstChild as HTMLElement
       
+      // 卡片改为横向 Bento 布局（头像在左、文字在右），不再是纵向堆叠
       expect(cardContainer.className).toContain('flex')
-      expect(cardContainer.className).toContain('flex-col')
+      expect(cardContainer.className).toContain('items-center')
       expect(cardContainer.className).toContain('cursor-pointer')
       expect(cardContainer.className).toContain('group')
     })
@@ -142,8 +143,8 @@ describe('CreatorCard', () => {
       const avatar = screen.getByAltText('诶-阿伟哥')
       
       expect(avatar.className).toContain('rounded-full')
-      expect(avatar.className).toContain('w-16')
-      expect(avatar.className).toContain('h-16')
+      expect(avatar.className).toContain('w-[52px]')
+      expect(avatar.className).toContain('h-[52px]')
     })
 
     it('描述文本应该限制为2行', () => {

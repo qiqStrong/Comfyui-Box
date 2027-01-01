@@ -1,18 +1,25 @@
 /**
  * usePlugins Hook 属性测试
- * 
+ *
  * 使用 fast-check 进行基于属性的测试
  * 验证搜索过滤逻辑在各种输入下的正确性
- * 
+ *
  * 验证需求: 2.1, 2.2
+ *
+ * 注意：usePlugins 在挂载时会通过 useEffect 自动加载（FR-2），并在缓存为空或缺少
+ * Git 元数据时自动触发 refreshPlugins。本文件验证的是纯本地的搜索过滤逻辑，与环境无关，
+ * 因此统一用 usePlugins(null) 渲染以关闭自动加载，再显式调用 loadPlugins，
+ * 避免自动加载与显式调用互相取消请求导致的竞态。
+ * getPlugins / refreshPlugins 则 mock 成读取同一份可变的后端列表，
+ * 避免自动刷新路径读到 undefined 响应。
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import fc from 'fast-check';
 import { usePlugins } from '../usePlugins';
 import { pluginAPI } from '../../services/PluginAPIService';
-import type { PluginInfo, PluginsResponse } from '../../types/plugin';
+import type { PluginInfo } from '../../types/plugin';
 
 // Mock pluginAPI
 vi.mock('../../services/PluginAPIService', () => ({
@@ -21,6 +28,76 @@ vi.mock('../../services/PluginAPIService', () => ({
     refreshPlugins: vi.fn(),
   },
 }));
+
+/**
+ * 模拟「后端当前插件列表」。
+ *
+ * getPlugins 与 refreshPlugins 都读取同一个可变引用，
+ * 因此无论 Hook 走显式加载还是自动刷新，看到的都是同一份数据。
+ */
+function mockBackend(initial: PluginInfo[]) {
+  const backend = { plugins: initial };
+
+  vi.mocked(pluginAPI.getPlugins).mockImplementation(async () => ({
+    success: true,
+    plugins: backend.plugins,
+    from_cache: true,
+  }));
+
+  vi.mocked(pluginAPI.refreshPlugins).mockImplementation(async () => ({
+    success: true,
+    plugins: backend.plugins,
+  }));
+
+  return backend;
+}
+
+/**
+ * 显式加载插件列表并等待结束。
+ *
+ * Hook 用 usePlugins(null) 渲染：environmentId 为空时挂载 effect 不会自动加载/自动刷新，
+ * 因此这里可以完全确定地手动调用 loadPlugins。
+ */
+async function loadAndSettle(result: {
+  current: {
+    loading: boolean;
+    refreshing: boolean;
+    loadPlugins: (useCache?: boolean) => Promise<unknown>;
+  };
+}) {
+  await act(async () => {
+    await result.current.loadPlugins(true);
+  });
+  await waitFor(() => {
+    expect(result.current.loading).toBe(false);
+    expect(result.current.refreshing).toBe(false);
+  });
+}
+
+/**
+ * 合法 ISO 时间戳生成器。
+ *
+ * 注意：fc.date() 可能生成 Invalid Date，直接 toISOString() 会抛
+ * `RangeError: Invalid time value`，因此统一用整数时间戳映射。
+ */
+const commitDateArbitrary = fc.option(
+  fc.integer({
+    min: new Date('2020-01-01').getTime(),
+    max: new Date('2025-12-31').getTime(),
+  }).map(timestamp => new Date(timestamp).toISOString()),
+  { nil: null }
+);
+
+/**
+ * 7 位十六进制 commit hash 生成器（fast-check 4.x 已移除 fc.stringOf）。
+ */
+const commitHashArbitrary = fc.option(
+  fc.array(
+    fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
+    { minLength: 7, maxLength: 7 }
+  ).map(arr => arr.join('')),
+  { nil: null }
+);
 
 /**
  * fast-check 生成器：插件对象
@@ -39,18 +116,8 @@ const pluginArbitrary = fc.record<PluginInfo>({
     fc.constantFrom('main', 'master'),
     { nil: null }
   ),
-  commit_hash: fc.option(
-    fc.array(
-      fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
-      { minLength: 7, maxLength: 7 }
-    ).map(arr => arr.join('')),
-    { nil: null }
-  ),
-  commit_date: fc.option(
-    fc.integer({ min: new Date('2020-01-01').getTime(), max: new Date('2025-12-31').getTime() })
-      .map(timestamp => new Date(timestamp).toISOString()),
-    { nil: null }
-  ),
+  commit_hash: commitHashArbitrary,
+  commit_date: commitDateArbitrary,
   has_update: fc.boolean(),
   behind_commits: fc.nat({ max: 100 }),
   dependency_updated: fc.boolean(),
@@ -81,14 +148,14 @@ describe('usePlugins Hook 属性测试', () => {
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   /**
    * 属性 1: 搜索过滤正确性
-   * 
+   *
    * 对于任意搜索关键词和插件列表，过滤后的结果应该只包含名称中包含该关键词的插件（不区分大小写）
-   * 
+   *
    * **Validates: Requirements 2.1, 2.2**
    */
   describe('属性 1: 搜索过滤正确性', () => {
@@ -98,22 +165,13 @@ describe('usePlugins Hook 属性测试', () => {
           pluginListArbitrary,
           searchKeywordArbitrary,
           async (plugins, keyword) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            // 渲染 Hook（关闭自动加载）
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 执行搜索
               act(() => {
@@ -167,22 +225,12 @@ describe('usePlugins Hook 属性测试', () => {
           pluginListArbitrary,
           fc.stringMatching(/^[a-zA-Z]{1,10}$/), // 只使用字母
           async (plugins, keyword) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 使用小写关键词搜索
               act(() => {
@@ -225,22 +273,12 @@ describe('usePlugins Hook 属性测试', () => {
           pluginListArbitrary,
           fc.stringMatching(/^[a-zA-Z0-9]{1,10}$/), // 不包含空格的关键词
           async (plugins, keyword) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 使用不带空格的关键词搜索
               act(() => {
@@ -275,22 +313,12 @@ describe('usePlugins Hook 属性测试', () => {
         fc.asyncProperty(
           pluginListArbitrary,
           async (plugins) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 测试各种空关键词
               const emptyKeywords = ['', '   ', '\t', '\n'];
@@ -322,22 +350,12 @@ describe('usePlugins Hook 属性测试', () => {
         fc.asyncProperty(
           pluginListArbitrary,
           async (plugins) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 使用一个不太可能存在的关键词
               const impossibleKeyword = 'xyzabc123impossible';
@@ -374,22 +392,12 @@ describe('usePlugins Hook 属性测试', () => {
           pluginListArbitrary,
           searchKeywordArbitrary,
           async (plugins, keyword) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 执行搜索
               act(() => {
@@ -441,17 +449,8 @@ describe('usePlugins Hook 属性测试', () => {
               git_url: fc.option(fc.webUrl(), { nil: null }),
               branch: fc.option(fc.constantFrom('main', 'master'), { nil: null }),
               default_branch: fc.option(fc.constantFrom('main', 'master'), { nil: null }),
-              commit_hash: fc.option(
-                fc.array(
-                  fc.constantFrom('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'),
-                  { minLength: 7, maxLength: 7 }
-                ).map(arr => arr.join('')),
-                { nil: null }
-              ),
-              commit_date: fc.option(
-                fc.date().map(d => d.toISOString()),
-                { nil: null }
-              ),
+              commit_hash: commitHashArbitrary,
+              commit_date: commitDateArbitrary,
               has_update: fc.boolean(),
               behind_commits: fc.nat({ max: 100 }),
               dependency_updated: fc.boolean(),
@@ -460,22 +459,12 @@ describe('usePlugins Hook 属性测试', () => {
             { minLength: 0, maxLength: 20 }
           ),
           async (plugins) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 测试部分匹配
               const partialKeywords = ['manager', 'custom', 'comfy', 'ui'];
@@ -518,22 +507,12 @@ describe('usePlugins Hook 属性测试', () => {
           pluginListArbitrary,
           fc.array(searchKeywordArbitrary, { minLength: 2, maxLength: 5 }),
           async (plugins, keywords) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 执行多次搜索
               for (const keyword of keywords) {
@@ -573,22 +552,12 @@ describe('usePlugins Hook 属性测试', () => {
           pluginListArbitrary,
           searchKeywordArbitrary,
           async (plugins, keyword) => {
-            // Mock API 响应
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: plugins,
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend(plugins);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 执行搜索
               act(() => {
@@ -617,21 +586,12 @@ describe('usePlugins Hook 属性测试', () => {
           searchKeywordArbitrary,
           async (keyword) => {
             // Mock API 响应（空列表）
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: [],
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend([]);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 执行搜索
               act(() => {
@@ -660,22 +620,12 @@ describe('usePlugins Hook 属性测试', () => {
           pluginArbitrary,
           searchKeywordArbitrary,
           async (plugin, keyword) => {
-            // Mock API 响应（单个插件）
-            const mockResponse: PluginsResponse = {
-              success: true,
-              plugins: [plugin],
-              from_cache: true,
-            };
-            vi.mocked(pluginAPI.getPlugins).mockResolvedValue(mockResponse);
+            mockBackend([plugin]);
 
-            // 渲染 Hook
-            const { result, unmount } = renderHook(() => usePlugins('test-env'));
+            const { result, unmount } = renderHook(() => usePlugins(null));
 
             try {
-              // 加载插件列表
-              await act(async () => {
-                await result.current.loadPlugins();
-              });
+              await loadAndSettle(result);
 
               // 执行搜索
               act(() => {
