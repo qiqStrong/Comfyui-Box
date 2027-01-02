@@ -186,7 +186,13 @@ describe('BranchSelector 组件', () => {
     expect(screen.getByText('成功切换到分支 dev')).toBeInTheDocument();
 
     // 验证 API 调用
-    expect(pluginAPI.switchBranch).toHaveBeenCalledWith(mockPluginName, 'dev');
+    // 实现还会透传 branch.commit_hash / branch.commit_date（此用例的分支未提供，为 undefined）
+    expect(pluginAPI.switchBranch).toHaveBeenCalledWith(
+      mockPluginName,
+      'dev',
+      undefined,
+      undefined
+    );
   });
 
   /**

@@ -255,11 +255,12 @@ describe('useDependencies Hook', () => {
       expect(result.current.installing).toBeNull();
       expect(result.current.error).toBeNull();
       
-      // 验证 API 调用
+      // 验证 API 调用（第四个参数为依赖项上的 pip_options，测试数据未提供故为 undefined）
       expect(pluginAPI.installDependency).toHaveBeenCalledWith(
         'ComfyUI-Manager',
         'opencv-python',
-        '>=4.5.0'
+        '>=4.5.0',
+        undefined
       );
       expect(pluginAPI.installDependency).toHaveBeenCalledTimes(1);
     });
@@ -291,11 +292,16 @@ describe('useDependencies Hook', () => {
       
       // 验证返回值
       expect(installResult).toBe(false);
-      
+
       // 验证状态
-      expect(result.current.error).toBe('安装失败');
+      // 实现刻意不写入 error（避免同时出现两个错误提示），失败信息通过 installResult 暴露
+      expect(result.current.error).toBeNull();
       expect(result.current.installing).toBeNull();
-      
+      expect(result.current.installResult).toMatchObject({
+        success: false,
+        message: '安装失败',
+      });
+
       // 验证依赖状态未改变
       const dep = result.current.dependencies.find(
         dep => dep.package === 'opencv-python'
@@ -327,10 +333,14 @@ describe('useDependencies Hook', () => {
       
       // 验证返回值
       expect(installResult).toBe(false);
-      
-      // 验证状态
-      expect(result.current.error).toBe('网络超时');
+
+      // 验证状态：异常信息写入 installResult，而非 error 状态
+      expect(result.current.error).toBeNull();
       expect(result.current.installing).toBeNull();
+      expect(result.current.installResult).toEqual({
+        success: false,
+        message: '网络超时',
+      });
     });
     
     it('应该在安装过程中设置 installing 状态', async () => {
@@ -514,32 +524,35 @@ describe('useDependencies Hook', () => {
     });
     
     it('应该在安装时清除之前的错误', async () => {
-      // 先加载依赖列表
-      const mockResponse: DependenciesResponse = {
-        success: true,
-        dependencies: mockDependencies,
+      // 先制造一个 error 状态（加载失败）
+      const mockLoadResponse: DependenciesResponse = {
+        success: false,
+        error: '第一次安装失败',
       };
-      vi.mocked(pluginAPI.getPluginDependencies).mockResolvedValue(mockResponse);
-      
+      vi.mocked(pluginAPI.getPluginDependencies).mockResolvedValue(mockLoadResponse);
+
       const { result } = renderHook(() => useDependencies());
-      
+
       await act(async () => {
         await result.current.loadDependencies('ComfyUI-Manager');
       });
-      
-      // 第一次安装失败
+
+      expect(result.current.error).toBe('第一次安装失败');
+
+      // 第一次安装失败：installDependency 会清空 error，失败信息落在 installResult
       const mockInstallResponse1: DependencyInstallResponse = {
         success: false,
         error: '第一次安装失败',
       };
       vi.mocked(pluginAPI.installDependency).mockResolvedValueOnce(mockInstallResponse1);
-      
+
       await act(async () => {
         await result.current.installDependency('ComfyUI-Manager', 'opencv-python', '>=4.5.0');
       });
-      
-      expect(result.current.error).toBe('第一次安装失败');
-      
+
+      expect(result.current.error).toBeNull();
+      expect(result.current.installResult?.success).toBe(false);
+
       // 第二次安装成功
       const mockInstallResponse2: DependencyInstallResponse = {
         success: true,
@@ -547,13 +560,14 @@ describe('useDependencies Hook', () => {
         installed_version: '4.8.0',
       };
       vi.mocked(pluginAPI.installDependency).mockResolvedValueOnce(mockInstallResponse2);
-      
+
       await act(async () => {
         await result.current.installDependency('ComfyUI-Manager', 'opencv-python', '>=4.5.0');
       });
-      
+
       // 验证错误已清除
       expect(result.current.error).toBeNull();
+      expect(result.current.installResult?.success).toBe(true);
     });
   });
   

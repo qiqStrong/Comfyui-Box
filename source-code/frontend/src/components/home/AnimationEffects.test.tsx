@@ -66,7 +66,8 @@ describe('动画效果测试', () => {
       
       const indicator = container.querySelector('.animate-pulse')
       expect(indicator).toBeInTheDocument()
-      expect(indicator).toHaveClass('bg-green-500')
+      // 指示器改用语义色 bg-success（不再是 bg-green-500）
+      expect(indicator).toHaveClass('bg-success')
     })
 
     it('卡片应该有悬停动画类名', () => {
@@ -123,16 +124,18 @@ describe('动画效果测试', () => {
     it('应该有悬停背景色变化', () => {
       const { container } = render(<CreatorCard creator={mockCreator} />)
       
-      const card = container.querySelector('.hover\\:bg-gray-50')
+      // 卡片改用语义色 hover:bg-surface-hover/80 + transition-all
+      const card = container.querySelector('[class*="hover:bg-surface-hover/80"]')
       expect(card).toBeInTheDocument()
-      expect(card).toHaveClass('transition-colors')
+      expect(card).toHaveClass('transition-all', 'duration-200')
     })
 
     it('头像应该有环形高亮动画', () => {
       const { container } = render(<CreatorCard creator={mockCreator} />)
       
       const avatar = container.querySelector('img')
-      expect(avatar).toHaveClass('group-hover:ring-blue-500')
+      // 环形高亮改用语义色 group-hover:ring-primary
+      expect(avatar).toHaveClass('group-hover:ring-primary')
       expect(avatar).toHaveClass('transition-all')
     })
 
@@ -140,7 +143,8 @@ describe('动画效果测试', () => {
       render(<CreatorCard creator={mockCreator} />)
       
       const name = screen.getByText('测试创作者')
-      expect(name).toHaveClass('group-hover:text-blue-600')
+      // 名称高亮改用语义色 group-hover:text-primary
+      expect(name).toHaveClass('group-hover:text-primary')
       expect(name).toHaveClass('transition-colors')
     })
   })

@@ -16,19 +16,37 @@ import type { Dependency } from '@/types/plugin';
 // Mock useDependencies Hook
 vi.mock('@/hooks/useDependencies');
 
-// Mock Modal 组件
-vi.mock('@/components/ui/Modal', () => ({
-  Modal: ({ children, open, onClose, title, description }: any) => {
+// 组件使用 Dialog 系列（已从 Modal 迁移），这里用轻量实现替换，
+// 保留原有 data-testid 断言风格。
+vi.mock('@/components/ui/dialog', () => ({
+  Dialog: ({ children, open, onOpenChange }: any) => {
     if (!open) return null;
     return (
       <div data-testid="modal">
-        <div data-testid="modal-title">{title}</div>
-        <div data-testid="modal-description">{description}</div>
-        <button onClick={onClose} data-testid="modal-close">关闭</button>
+        <button onClick={() => onOpenChange?.(false)} data-testid="modal-close">关闭</button>
         {children}
       </div>
     );
   },
+  DialogContent: ({ children }: any) => <div>{children}</div>,
+  DialogHeader: ({ children }: any) => <div>{children}</div>,
+  DialogTitle: ({ children }: any) => <div data-testid="modal-title">{children}</div>,
+  DialogDescription: ({ children }: any) => <div data-testid="modal-description">{children}</div>,
+}));
+
+vi.mock('@/components/ui/alert-dialog', () => ({
+  AlertDialog: ({ children, open }: any) => (open ? <div>{children}</div> : null),
+  AlertDialogContent: ({ children }: any) => <div>{children}</div>,
+  AlertDialogHeader: ({ children }: any) => <div>{children}</div>,
+  AlertDialogFooter: ({ children }: any) => <div>{children}</div>,
+  AlertDialogTitle: ({ children }: any) => <div>{children}</div>,
+  AlertDialogDescription: ({ children }: any) => <div>{children}</div>,
+  AlertDialogAction: ({ children, onClick, disabled }: any) => (
+    <button onClick={onClick} disabled={disabled}>{children}</button>
+  ),
+  AlertDialogCancel: ({ children, onClick, disabled }: any) => (
+    <button onClick={onClick} disabled={disabled}>{children}</button>
+  ),
 }));
 
 // Mock Loading 组件
@@ -37,7 +55,7 @@ vi.mock('@/components/ui/Loading', () => ({
 }));
 
 // Mock Badge 组件
-vi.mock('@/components/ui/badge', () => ({
+vi.mock('@/components/ui/Badge', () => ({
   Badge: ({ children, className }: any) => (
     <span data-testid="badge" className={className}>{children}</span>
   ),
@@ -99,7 +117,7 @@ describe('DependencyCard', () => {
 
       expect(screen.getByTestId('modal-title')).toHaveTextContent('test-plugin - 依赖列表');
       expect(screen.getByTestId('modal-description')).toHaveTextContent(
-        '查看和安装插件所需的 Python 依赖包'
+        '查看插件依赖详情'
       );
     });
 
@@ -129,7 +147,7 @@ describe('DependencyCard', () => {
       render(<DependencyCard {...defaultProps} />);
 
       expect(screen.getByTestId('loading')).toBeInTheDocument();
-      expect(screen.getByText('加载依赖列表中...')).toBeInTheDocument();
+      expect(screen.getByText('正在加载依赖列表...')).toBeInTheDocument();
     });
   });
 
@@ -153,7 +171,7 @@ describe('DependencyCard', () => {
       render(<DependencyCard {...defaultProps} />);
 
       expect(screen.getByTestId('package-icon')).toBeInTheDocument();
-      expect(screen.getByText('该插件没有依赖')).toBeInTheDocument();
+      expect(screen.getByText('无依赖')).toBeInTheDocument();
     });
   });
 
@@ -186,12 +204,11 @@ describe('DependencyCard', () => {
       expect(screen.getByText('已安装版本:')).toBeInTheDocument();
       expect(screen.getByText('1.24.0')).toBeInTheDocument();
 
-      // 验证状态消息（使用 getAllByText 因为文本出现多次）
-      const statusTexts = screen.getAllByText('已安装');
-      expect(statusTexts.length).toBeGreaterThan(0);
+      // 状态徽章与安装按钮都使用 plugin.installed 文案
+      expect(screen.getAllByText(/已安装插件/).length).toBeGreaterThan(0);
 
       // 验证按钮状态（已安装应该禁用）
-      const installButton = screen.getByRole('button', { name: /已安装/i });
+      const installButton = screen.getByRole('button', { name: '已安装插件' });
       expect(installButton).toBeDisabled();
     });
 
@@ -221,9 +238,8 @@ describe('DependencyCard', () => {
       expect(screen.getByText('>=2.0.0')).toBeInTheDocument();
       expect(screen.getByText('1.13.0')).toBeInTheDocument();
 
-      // 验证状态消息（使用 getAllByText 因为文本出现多次）
-      const statusTexts = screen.getAllByText('版本不匹配');
-      expect(statusTexts.length).toBeGreaterThan(0);
+      // 状态徽章渲染为「⚠ 版本不匹配」
+      expect(screen.getAllByText(/版本不匹配/).length).toBeGreaterThan(0);
 
       // 验证按钮状态（版本不匹配应该可以安装）
       const installButton = screen.getByRole('button', { name: /^安装$/i });
@@ -360,8 +376,8 @@ describe('DependencyCard', () => {
 
       render(<DependencyCard {...defaultProps} />);
 
-      expect(screen.getByText('安装中')).toBeInTheDocument();
-      const installButton = screen.getByRole('button', { name: /安装中/i });
+      expect(screen.getByText('正在安装...')).toBeInTheDocument();
+      const installButton = screen.getByRole('button', { name: /正在安装/ });
       expect(installButton).toBeDisabled();
     });
 
@@ -400,28 +416,27 @@ describe('DependencyCard', () => {
   });
 
   describe('关闭功能', () => {
-    it('应该在点击关闭按钮时调用 onDependencyViewed 和 onClose', async () => {
-      const user = userEvent.setup();
-      render(<DependencyCard {...defaultProps} />);
-
-      // 获取底部的关闭按钮（不是模态窗口的关闭按钮）
-      const buttons = screen.getAllByRole('button', { name: /关闭/i });
-      const closeButton = buttons[buttons.length - 1]; // 底部的关闭按钮
-      await user.click(closeButton);
-
-      expect(defaultProps.onDependencyViewed).toHaveBeenCalledTimes(1);
-      expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
-    });
-
-    it('应该在点击模态窗口关闭按钮时调用回调', async () => {
+    // 组件不调用 onDependencyViewed：后端在 loadDependencies 时已自动标记为已查看，
+    // 关闭时无需再次通知（见组件 handleClose 注释）。
+    it('应该在点击关闭按钮时调用 onClose', async () => {
       const user = userEvent.setup();
       render(<DependencyCard {...defaultProps} />);
 
       const modalCloseButton = screen.getByTestId('modal-close');
       await user.click(modalCloseButton);
 
-      expect(defaultProps.onDependencyViewed).toHaveBeenCalledTimes(1);
       expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
+      expect(defaultProps.onDependencyViewed).not.toHaveBeenCalled();
+    });
+
+    it('关闭时不应该重复通知已查看', async () => {
+      const user = userEvent.setup();
+      render(<DependencyCard {...defaultProps} />);
+
+      await user.click(screen.getByTestId('modal-close'));
+
+      // 打开时后端已标记，关闭不再触发
+      expect(defaultProps.onDependencyViewed).not.toHaveBeenCalled();
     });
   });
 
@@ -504,17 +519,17 @@ describe('DependencyCard', () => {
       expect(mockUseDependencies.loadDependencies).toHaveBeenCalledTimes(1);
     });
 
-    it('应该在关闭时调用 onDependencyViewed（标记为已查看）', async () => {
+    // 后端在 loadDependencies 时已自动标记为已查看，
+    // 关闭时不再调用 onDependencyViewed（见组件 handleClose 注释）。
+    it('关闭时不应该重复调用 onDependencyViewed', async () => {
       const user = userEvent.setup();
       render(<DependencyCard {...defaultProps} />);
 
-      // 点击关闭按钮
       const buttons = screen.getAllByRole('button', { name: /关闭/i });
       const closeButton = buttons[buttons.length - 1];
       await user.click(closeButton);
 
-      // 验证调用了 onDependencyViewed（清除更新标记）
-      expect(defaultProps.onDependencyViewed).toHaveBeenCalledTimes(1);
+      expect(defaultProps.onDependencyViewed).not.toHaveBeenCalled();
     });
 
     it('应该在关闭时同时调用 onClose', async () => {

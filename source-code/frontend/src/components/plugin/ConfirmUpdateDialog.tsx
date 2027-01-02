@@ -7,7 +7,7 @@
  * - 使用标准 AlertDialog 组件
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertDialog,
@@ -35,11 +35,27 @@ export const ConfirmUpdateDialog: React.FC<ConfirmUpdateDialogProps> = ({
 }) => {
   const { t } = useTranslation();
 
+  // 点「确认更新」后 AlertDialog 自身会关闭并触发 onOpenChange(false)，
+  // 若此时再调 onCancel，调用方会把刚启动的批量更新直接关掉。
+  // 用 ref 标记「关闭是由确认引起的」，避免把确认误判为取消。
+  const confirmedRef = useRef(false);
+
   const displayPlugins = plugins.slice(0, 5);
   const hasMore = plugins.length > 5;
 
+  const handleConfirm = () => {
+    confirmedRef.current = true;
+    onConfirm();
+  };
+
+  const handleOpenChange = (open: boolean) => {
+    if (open) return;
+    if (confirmedRef.current) return;
+    onCancel();
+  };
+
   return (
-    <AlertDialog open onOpenChange={(open) => { if (!open) onCancel() }}>
+    <AlertDialog open onOpenChange={handleOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <div className="mb-2 flex items-start gap-4">
@@ -88,10 +104,12 @@ export const ConfirmUpdateDialog: React.FC<ConfirmUpdateDialogProps> = ({
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={onCancel}>
+          {/* 取消的 onCancel 统一由 handleOpenChange 触发，避免 onClick 与
+              onOpenChange 各调一次导致调用方重复关闭。 */}
+          <AlertDialogCancel>
             {t('common.cancel')}
           </AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>
+          <AlertDialogAction onClick={handleConfirm}>
             {t('plugin.confirmUpdate.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>

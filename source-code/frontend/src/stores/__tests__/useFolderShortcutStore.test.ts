@@ -91,20 +91,21 @@ describe('useFolderShortcutStore.syncDefaultPaths', () => {
 
   it('应该处理无效环境的情况', () => {
     const store = useFolderShortcutStore.getState()
-    
+
     const initialShortcuts: FolderShortcut[] = [
       { id: 'input', name: '输入', path: '/old/path', icon: 'FolderInput', order: 0, isDefault: true }
     ]
     useFolderShortcutStore.setState({ shortcuts: initialShortcuts })
-    
-    // 测试 null 环境
+
+    // 测试 null 环境：实现刻意清空默认文件夹路径，
+    // 避免快捷方式指向已失效环境的目录。
     store.syncDefaultPaths(null as any)
-    
-    // 路径应保持不变
+
     let shortcuts = useFolderShortcutStore.getState().shortcuts
-    expect(shortcuts[0].path).toBe('/old/path')
-    
-    // 测试没有 acceleration 的环境
+    expect(shortcuts[0].path).toBe('')
+
+    // 测试没有 acceleration 的环境：路径回退到 comfyuiPath + 默认子目录；
+    // general 用的是旧字段 comfyuiDirectory，取不到 comfyuiPath，因此为空。
     const invalidEnv = {
       id: 'env1',
       general: {
@@ -116,9 +117,9 @@ describe('useFolderShortcutStore.syncDefaultPaths', () => {
       }
     } as any
     store.syncDefaultPaths(invalidEnv)
-    
+
     shortcuts = useFolderShortcutStore.getState().shortcuts
-    expect(shortcuts[0].path).toBe('/old/path')
+    expect(shortcuts[0].path).toBe('')
   })
 
   it('应该处理 shortcuts 为空的情况', () => {

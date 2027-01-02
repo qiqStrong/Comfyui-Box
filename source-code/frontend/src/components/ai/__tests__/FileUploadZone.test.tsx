@@ -88,7 +88,7 @@ describe('FileUploadZone', () => {
       fireEvent.dragEnter(uploadZone)
       
       // 检查高亮样式
-      expect(uploadZone).toHaveClass('border-purple-500')
+      expect(uploadZone).toHaveClass('border-primary')
       expect(screen.getByText('释放文件以上传')).toBeInTheDocument()
     })
 
@@ -117,7 +117,7 @@ describe('FileUploadZone', () => {
       
       // 先触发拖拽进入
       fireEvent.dragEnter(uploadZone)
-      expect(uploadZone).toHaveClass('border-purple-500')
+      expect(uploadZone).toHaveClass('border-primary')
       
       // 创建拖拽离开事件（模拟真正离开容器）
       const rect = uploadZone.getBoundingClientRect()
@@ -131,7 +131,7 @@ describe('FileUploadZone', () => {
       fireEvent(uploadZone, dragLeaveEvent)
       
       // 检查高亮取消
-      expect(uploadZone).not.toHaveClass('border-purple-500')
+      expect(uploadZone).not.toHaveClass('border-primary')
     })
 
     it('释放文件时应该处理文件', async () => {
@@ -166,7 +166,7 @@ describe('FileUploadZone', () => {
       fireEvent.dragEnter(uploadZone)
       
       // 不应该显示高亮
-      expect(uploadZone).not.toHaveClass('border-purple-500')
+      expect(uploadZone).not.toHaveClass('border-primary')
     })
   })
 

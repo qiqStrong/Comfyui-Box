@@ -2,7 +2,7 @@
 
 > 本文件是本仓库对 AI 编码代理的强制指令。开始任何工作前必须完整读取并遵守。
 >
-> **最后核验**：2026-12-23
+> **最后核验**：2026-12-24
 > **版本号**：本文不记录具体值，唯一事实来源是 `source-code/comfyui_box_version.py`
 
 ---
@@ -607,7 +607,7 @@ python source-code/scripts/check_static_assets.py --packaged "build_scripts/打�
 
 | 文档 | 内容 |
 |---|---|
-| `docs/architecture/api-domains.md` | 桥接层领域分层（六域划分、边界规则、暂留方法、新增端点流程） |
+| `docs/architecture/api-domains.md` | 桥接层领域分层（七域划分、边界规则、暂留方法、新增端点流程） |
 | `source-code/backend/LOGGING_SECURITY.md` | 日志安全规范（脱敏规则细则） |
 | `source-code/build_scripts/打包说明.md` | 构建流程详细说明 |
 | `README.md` | 产品功能介绍 |
@@ -636,7 +636,7 @@ python source-code/scripts/check_static_assets.py --packaged "build_scripts/打�
 4. **脱敏覆盖率低**：`sanitize_for_log()` 全仓非测试调用点仅个位数；`settings_manager.py` 多个分支仍直接打印 `updates` / `settings`（自查：`grep -nE "logger\.(info|debug).*\{(updates|settings)\}" source-code/backend/src/core/settings_manager.py`）
 5. **联网搜索密钥未加密**：Tavily 等搜索配置以明文 JSON 落盘（`core/ai/search/search_config.py`），待整改
 6. **内置 MinGit 已移除**：`.gitignore` 的 `*.exe` 规则使克隆版缺少 `git.exe`，2026-12 起仓库不再携带 MinGit；首次启动可按引导下载或走系统 Git
-7. **桥接层迁移已收口**：`api.py` 仅保留组合根与生命周期接线，前端入口在 `bridge/routes/`、实现按六域在 `bridge/domains/`（清单见 `docs/architecture/api-domains.md`）；新增功能须遵守 4.8
+7. **桥接层迁移已收口**：`api.py` 仅保留组合根与生命周期接线，前端入口在 `bridge/routes/`、实现按七域在 `bridge/domains/`（清单见 `docs/architecture/api-domains.md`）；新增功能须遵守 4.8
 
 ### 获取帮助
 

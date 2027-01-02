@@ -72,12 +72,13 @@ describe('FolderShortcutBar - 拖拽优化', () => {
   })
   
   describe('视觉反馈测试', () => {
-    it('应该渲染拖拽手柄图标', () => {
+    it('卡片应该整卡可拖拽（无独立拖拽手柄图标）', () => {
       const { container } = render(<FolderShortcutBar />)
       
-      // 拖拽手柄应该存在（虽然默认隐藏）
-      const gripIcons = container.querySelectorAll('.lucide-grip-vertical')
-      expect(gripIcons.length).toBeGreaterThan(0)
+      // 组件已移除独立的 GripVertical 图标，改为整卡可拖拽
+      expect(container.querySelectorAll('.lucide-grip-vertical').length).toBe(0)
+      const cards = container.querySelectorAll('[aria-roledescription="sortable"]')
+      expect(cards.length).toBe(3)
     })
     
     it('拖拽时容器应该显示虚线边框', () => {
@@ -104,15 +105,17 @@ describe('FolderShortcutBar - 拖拽优化', () => {
   })
   
   describe('性能优化测试', () => {
-    it('应该使用 will-change 优化 transform 性能', () => {
+    it('卡片应该通过 transition 类实现 transform 过渡', () => {
       const { container } = render(<FolderShortcutBar />)
       
       const cards = container.querySelectorAll('[role="button"]')
+      expect(cards.length).toBe(3)
       
-      // 检查是否有 style 属性（包含 willChange）
+      // 组件不再内联 will-change，改由 transition-all duration-300 承担过渡
       cards.forEach(card => {
-        const style = card.getAttribute('style')
-        expect(style).toContain('will-change')
+        expect(card.className).toContain('transition-all')
+        expect(card.className).toContain('duration-300')
+        expect(card.getAttribute('style') ?? '').not.toContain('will-change')
       })
     })
     
@@ -183,9 +186,9 @@ describe('FolderShortcutBar - 拖拽优化', () => {
       const { container } = render(<FolderShortcutBar />)
       
       const gridContainer = container.querySelector('.grid')
-      expect(gridContainer?.className).toContain('grid-cols-3')
-      expect(gridContainer?.className).toContain('md:grid-cols-4')
-      expect(gridContainer?.className).toContain('lg:grid-cols-6')
+      expect(gridContainer?.className).toContain('grid-cols-4')
+      expect(gridContainer?.className).toContain('md:grid-cols-5')
+      expect(gridContainer?.className).toContain('lg:grid-cols-7')
     })
   })
   
@@ -226,7 +229,8 @@ describe('FolderShortcutBar - 拖拽优化', () => {
       
       render(<FolderShortcutBar />)
       
-      expect(screen.getByText('暂无文件夹快捷方式')).toBeInTheDocument()
+      // 空状态使用 home.folder.pathNotSet 译文
+      expect(screen.getByText('文件夹路径未设置')).toBeInTheDocument()
     })
   })
 })

@@ -299,8 +299,8 @@ export interface UpdateProgress {
   progress: number;
   /** 状态消息 */
   message: string;
-  /** 已安装依赖数 */
-  dependenciesInstalled: number;
+  /** 更新后检测到的新增依赖数量（用于摘要统计，不靠解析 message 文本） */
+  newDependenciesCount: number;
 }
 
 /**

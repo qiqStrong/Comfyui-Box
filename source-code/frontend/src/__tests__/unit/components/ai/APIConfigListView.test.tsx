@@ -140,9 +140,11 @@ describe('APIConfigListView - 组件渲染', () => {
     render(<APIConfigListView />)
     
     // 验证服务商显示名称（使用 getAllByText 因为筛选器中也有相同文本）
-    expect(screen.getAllByText('OpenAI').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('XFlow（心流）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('讯飞星火').length).toBeGreaterThan(0)
+    // xflow 在 PROVIDER_NAMES 中有映射；openai / spark 属于已下线的服务商，
+    // 组件按设计回退为原始 provider id 展示
+    expect(screen.getAllByText('xFlow（API聚合）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('openai').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('spark').length).toBeGreaterThan(0)
   })
   
   it('应该显示配置的模型信息', () => {
@@ -180,8 +182,8 @@ describe('APIConfigListView - 组件渲染', () => {
     const config1Row = rows.find(row => row.textContent?.includes('工作账号'))
     
     expect(config1Row).toBeDefined()
-    // 默认配置应该有填充的星标
-    const starIcon = config1Row?.querySelector('svg.fill-yellow-500')
+    // 默认配置应该有填充的星标（组件用语义色 fill-warning，而不是硬编码 yellow）
+    const starIcon = config1Row?.querySelector('svg.fill-warning')
     expect(starIcon).toBeInTheDocument()
   })
   

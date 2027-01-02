@@ -1,10 +1,14 @@
 /**
  * 深色主题测试
  * 验证所有首页组件在深色主题下的显示效果
+ *
+ * 说明：项目已从 Tailwind `dark:` 前缀类迁移到 CSS 变量驱动的语义 token
+ * （bg-surface / text-foreground / text-muted-foreground / border-border-subtle 等），
+ * 语义 token 会随主题自动切换，因此这里断言的是「使用语义 token 且不残留 dark: 前缀类」。
  */
 
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { MonitorCard } from './MonitorCard'
 import { FolderShortcutCard } from './FolderShortcutCard'
 import { CreatorCard } from './CreatorCard'
@@ -13,7 +17,7 @@ import type { FolderShortcut, Creator } from '@/types/home'
 
 describe('深色主题样式测试', () => {
   describe('MonitorCard 深色主题样式', () => {
-    it('应该包含深色主题样式类', () => {
+    it('卡片背景与边框应该使用语义 token', () => {
       const { container } = render(
         <MonitorCard
           label="CPU占用"
@@ -24,12 +28,12 @@ describe('深色主题样式测试', () => {
         />
       )
 
-      // 验证深色主题类存在
-      const card = container.querySelector('.dark\\:hover\\:border-blue-600')
-      expect(card).toBeInTheDocument()
+      const card = container.firstChild as HTMLElement
+      expect(card.className).toContain('bg-surface')
+      expect(card.className).toContain('border-border-subtle')
     })
 
-    it('应该在文本中包含深色主题类', () => {
+    it('标签文本应该使用语义前景色', () => {
       const { container } = render(
         <MonitorCard
           label="CPU温度"
@@ -40,12 +44,13 @@ describe('深色主题样式测试', () => {
         />
       )
 
-      // 验证深色文本颜色类
-      const textElement = container.querySelector('.dark\\:text-dark-text-primary')
-      expect(textElement).toBeInTheDocument()
+      // 标签使用 text-muted-foreground，数值使用语义色 text-danger / text-warning / text-success
+      const label = container.querySelector('.text-muted-foreground')
+      expect(label).toBeInTheDocument()
+      expect(container.querySelector('.text-danger, .text-warning, .text-success')).toBeInTheDocument()
     })
 
-    it('应该在进度条背景中包含深色主题类', () => {
+    it('进度条轨道应该使用语义边框色', () => {
       const { container } = render(
         <MonitorCard
           label="GPU占用"
@@ -56,8 +61,8 @@ describe('深色主题样式测试', () => {
         />
       )
 
-      // 验证深色背景类
-      const progressBg = container.querySelector('.dark\\:bg-dark-border')
+      // 进度条轨道使用 bg-border-subtle
+      const progressBg = container.querySelector('.h-1\\.5.bg-border-subtle')
       expect(progressBg).toBeInTheDocument()
     })
   })
@@ -72,27 +77,27 @@ describe('深色主题样式测试', () => {
       isDefault: true,
     }
 
-    it('应该包含深色主题悬停样式', () => {
+    it('卡片应该使用语义背景与悬停边框', () => {
       const { container } = render(<FolderShortcutCard shortcut={mockShortcut} />)
 
-      // 验证深色主题悬停边框类
-      const card = container.querySelector('.dark\\:hover\\:border-blue-600')
-      expect(card).toBeInTheDocument()
+      const card = container.firstChild as HTMLElement
+      expect(card.className).toContain('bg-surface-hover')
+      expect(card.className).toContain('hover:border-border')
     })
 
-    it('应该包含深色主题文本样式', () => {
+    it('名称文本应该使用语义前景色', () => {
       const { container } = render(<FolderShortcutCard shortcut={mockShortcut} />)
 
-      // 验证深色文本类
-      const textElement = container.querySelector('.dark\\:text-dark-text-primary')
-      expect(textElement).toBeInTheDocument()
+      // 名称使用 text-foreground，路径使用 text-muted-foreground
+      expect(container.querySelector('.text-foreground')).toBeInTheDocument()
+      expect(container.querySelector('.text-muted-foreground')).toBeInTheDocument()
     })
 
-    it('应该包含深色主题图标背景', () => {
+    it('图标容器应该使用语义主色背景', () => {
       const { container } = render(<FolderShortcutCard shortcut={mockShortcut} />)
 
-      // 验证深色图标背景类
-      const iconBg = container.querySelector('.dark\\:bg-blue-900\\/20')
+      // 图标容器使用 bg-primary/10 + border-primary/20
+      const iconBg = container.querySelector('.bg-primary\\/10')
       expect(iconBg).toBeInTheDocument()
     })
   })
@@ -107,33 +112,30 @@ describe('深色主题样式测试', () => {
       platform: 'bilibili',
     }
 
-    it('应该包含深色主题悬停背景', () => {
+    it('卡片应该使用语义悬停背景', () => {
       const { container } = render(<CreatorCard creator={mockCreator} />)
 
-      // 验证深色悬停背景类
-      const card = container.querySelector('.dark\\:hover\\:bg-dark-surface-hover')
-      expect(card).toBeInTheDocument()
+      const card = container.firstChild as HTMLElement
+      expect(card.className).toContain('bg-surface-hover')
+      expect(card.className).toContain('hover:bg-surface-hover/80')
     })
 
-    it('应该包含深色主题文本样式', () => {
+    it('名称文本应该使用语义前景色', () => {
       const { container } = render(<CreatorCard creator={mockCreator} />)
 
-      // 验证深色文本类
-      const textElement = container.querySelector('.dark\\:text-dark-text-primary')
-      expect(textElement).toBeInTheDocument()
+      expect(container.querySelector('.text-foreground')).toBeInTheDocument()
     })
 
-    it('应该包含深色主题次要文本样式', () => {
+    it('描述文本应该使用语义次要前景色', () => {
       const { container } = render(<CreatorCard creator={mockCreator} />)
 
-      // 验证深色次要文本类
-      const secondaryText = container.querySelector('.dark\\:text-dark-text-secondary')
+      const secondaryText = container.querySelector('.text-muted-foreground')
       expect(secondaryText).toBeInTheDocument()
     })
   })
 
   describe('深色主题响应式测试', () => {
-    it('MonitorCard 应该在所有断点下支持深色主题', () => {
+    it('MonitorCard 应该在所有断点下都使用语义 token', () => {
       const { container } = render(
         <MonitorCard
           label="测试"
@@ -144,10 +146,10 @@ describe('深色主题样式测试', () => {
         />
       )
 
-      // 验证响应式深色主题类
-      expect(container.querySelector('.dark\\:text-dark-text-primary')).toBeInTheDocument()
-      expect(container.querySelector('.dark\\:hover\\:border-blue-600')).toBeInTheDocument()
+      // 不应残留 Tailwind dark: 前缀类
+      expect(container.querySelector('[class*="dark:"]')).not.toBeInTheDocument()
+      expect(container.querySelector('.bg-surface')).toBeInTheDocument()
+      expect(container.querySelector('.text-muted-foreground')).toBeInTheDocument()
     })
   })
 })
-

@@ -12,29 +12,40 @@ import { test, fc } from '@fast-check/vitest'
 import { useDependencyStore } from '@/stores/useDependencyStore'
 import type { LogEntry } from '@/types/dependency'
 
+/**
+ * 重置 store 数据状态（不影响 actions）。
+ *
+ * test.prop 会在一个 vitest 测试内跑 numRuns 次迭代，describe 级 beforeEach
+ * 只执行一次，因此必须在每次迭代开头显式重置，避免日志跨迭代累积
+ * （属性 25.5 会校验所有错误日志的时间戳落在本次操作的时间窗口内）。
+ */
+const resetStore = () => {
+  useDependencyStore.setState({
+    currentEnvId: 'test-env',
+    logs: [],
+    isExecuting: false,
+    envInfo: null,
+    cudaVersion: '',
+    pytorchVersions: [],
+    selectedPytorchVersion: '',
+    packageName: '',
+    packageVersions: [],
+    selectedVersion: '',
+    installMode: 'install',
+    requirementsFile: null,
+    aiAnalysisOpen: false,
+    aiAnalysisContent: '',
+    aiAnalysisStreaming: false,
+    mirrorSource: 'official',
+    autoFallbackEnabled: true
+  })
+}
+
 describe('错误处理 - 属性测试', () => {
   beforeEach(() => {
     // 重置 store 状态
-    useDependencyStore.setState({
-      currentEnvId: 'test-env',
-      logs: [],
-      isExecuting: false,
-      envInfo: null,
-      cudaVersion: '',
-      pytorchVersions: [],
-      selectedPytorchVersion: '',
-      packageName: '',
-      packageVersions: [],
-      selectedVersion: '',
-      installMode: 'install',
-      requirementsFile: null,
-      aiAnalysisOpen: false,
-      aiAnalysisContent: '',
-      aiAnalysisStreaming: false,
-      mirrorSource: 'official',
-      autoFallbackEnabled: true
-    })
-    
+    resetStore()
+
     // 清除所有 mock
     vi.clearAllMocks()
   })
@@ -66,6 +77,7 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '命令执行失败时应该在日志中显示错误信息',
     async ({ packageName, version, errorMessage }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api
@@ -126,6 +138,7 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '网络错误时应该显示友好的错误提示',
     async ({ packageName, errorType, mirrorSource }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 根据错误类型生成错误消息
@@ -140,6 +153,11 @@ describe('错误处理 - 属性测试', () => {
       
       // Mock window.pywebview.api
       const mockApi = {
+        dependency_get_installed_version: vi.fn().mockResolvedValue({
+          success: true,
+          installed: false,
+          version: null
+        }),
         dependency_search_package: vi.fn().mockResolvedValue({
           success: false,
           error_message: errorMessage
@@ -198,6 +216,7 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '环境配置错误时应该显示具体的错误信息',
     async ({ packageName, version, configError }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 根据配置错误类型设置环境
@@ -264,6 +283,7 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '错误日志的级别应该是 error',
     async ({ operation, errorMessage }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api
@@ -271,6 +291,11 @@ describe('错误处理 - 属性测试', () => {
         dependency_install_package: vi.fn().mockResolvedValue({
           success: false,
           error_message: errorMessage
+        }),
+        dependency_get_installed_version: vi.fn().mockResolvedValue({
+          success: true,
+          installed: false,
+          version: null
         }),
         dependency_search_package: vi.fn().mockResolvedValue({
           success: false,
@@ -322,10 +347,16 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '错误日志应该有有效的时间戳',
     async ({ packageName, errorMessage }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api
       const mockApi = {
+        dependency_get_installed_version: vi.fn().mockResolvedValue({
+          success: true,
+          installed: false,
+          version: null
+        }),
         dependency_search_package: vi.fn().mockResolvedValue({
           success: false,
           error_message: errorMessage
@@ -383,10 +414,16 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '每个错误日志都应该有唯一的 ID',
     async (operations) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api
       const mockApi = {
+        dependency_get_installed_version: vi.fn().mockResolvedValue({
+          success: true,
+          installed: false,
+          version: null
+        }),
         dependency_search_package: vi.fn().mockResolvedValue({
           success: false,
           error_message: 'Error'
@@ -435,10 +472,16 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '错误日志的消息应该非空',
     async ({ packageName, errorMessage }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api
       const mockApi = {
+        dependency_get_installed_version: vi.fn().mockResolvedValue({
+          success: true,
+          installed: false,
+          version: null
+        }),
         dependency_search_package: vi.fn().mockResolvedValue({
           success: false,
           error_message: errorMessage
@@ -484,10 +527,16 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '连续的错误操作都应该被正确记录',
     async (operations) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api
       const mockApi = {
+        dependency_get_installed_version: vi.fn().mockResolvedValue({
+          success: true,
+          installed: false,
+          version: null
+        }),
         dependency_search_package: vi.fn().mockImplementation((packageName: string) => {
           const op = operations.find(o => o.packageName === packageName)
           return Promise.resolve({
@@ -538,6 +587,7 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '错误后执行状态应该被正确恢复',
     async ({ packageName, version, errorMessage }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api
@@ -583,6 +633,7 @@ describe('错误处理 - 属性测试', () => {
   ], { numRuns: 100 })(
     '错误信息应该包含操作上下文',
     async ({ packageName, version, operation }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // Mock window.pywebview.api

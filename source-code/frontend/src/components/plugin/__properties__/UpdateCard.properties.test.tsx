@@ -64,7 +64,11 @@ const pluginWithUpdateArbitrary = fc.record<PluginInfo>({
   commit_hash: fc.string({ minLength: 7, maxLength: 7 }).map(s => 
     s.split('').map(c => '0123456789abcdef'[Math.abs(c.charCodeAt(0)) % 16]).join('')
   ),
-  commit_date: fc.date().map(d => d.toISOString()),
+  // fc.date 可能生成 Invalid Date，toISOString() 会直接抛 RangeError，
+  // 被 fast-check 记为属性失败（间歇性），必须先过滤。
+  commit_date: fc.date({ min: new Date('2020-01-01'), max: new Date('2025-12-31') })
+    .filter(d => !isNaN(d.getTime()))
+    .map(d => d.toISOString()),
   has_update: fc.constant(true),
   behind_commits: fc.integer({ min: 1, max: 100 }),
   dependency_updated: fc.boolean(),
@@ -378,7 +382,11 @@ describe('UpdateCard 属性测试', () => {
             commit_hash: fc.string({ minLength: 7, maxLength: 7 }).map(s => 
               s.split('').map(c => '0123456789abcdef'[Math.abs(c.charCodeAt(0)) % 16]).join('')
             ),
-            commit_date: fc.date().map(d => d.toISOString()),
+            // fc.date 可能生成 Invalid Date，toISOString() 会直接抛 RangeError，
+            // 被 fast-check 记为属性失败（间歇性），必须先过滤。
+            commit_date: fc.date({ min: new Date('2020-01-01'), max: new Date('2025-12-31') })
+              .filter(d => !isNaN(d.getTime()))
+              .map(d => d.toISOString()),
             has_update: fc.boolean(),
             // 如果 has_update 为 true，behind_commits 应该大于 0
             behind_commits: fc.nat(100),

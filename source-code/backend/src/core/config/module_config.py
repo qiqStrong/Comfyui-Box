@@ -50,6 +50,7 @@ class ModuleConfigManager(ConfigMigrator):
                 "system-settings": {"enabled": True, "order": 15},
                 "about": {"enabled": True, "order": 16},
                 "log-center": {"enabled": True, "order": 17},
+                "tela-config": {"enabled": True, "order": 18},  # Tela 引擎配置
             },
             "ui": {
                 "theme": "dark",

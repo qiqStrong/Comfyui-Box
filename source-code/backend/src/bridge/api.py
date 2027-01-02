@@ -19,11 +19,12 @@ from backend.src.bridge.routes.content_routes import ContentRoutes
 from backend.src.bridge.routes.environment_routes import EnvironmentRoutes
 from backend.src.bridge.routes.plugin_routes import PluginRoutes
 from backend.src.bridge.routes.system_routes import SystemRoutes
+from backend.src.bridge.routes.tela_routes import TelaRoutes
 from backend.src.bridge.routes.window_routes import WindowRoutes
 from backend.src.utils.logger import app_logger as logger
 
 
-class Api(WindowRoutes, EnvironmentRoutes, ContentRoutes, SystemRoutes, AIRoutes, PluginRoutes):
+class Api(WindowRoutes, EnvironmentRoutes, ContentRoutes, SystemRoutes, AIRoutes, PluginRoutes, TelaRoutes):
     """
     前端可调用的 API 类（注意：类名必须是 Api）
     """
@@ -107,6 +108,7 @@ class Api(WindowRoutes, EnvironmentRoutes, ContentRoutes, SystemRoutes, AIRoutes
         from backend.src.bridge.domains.environment_domain import EnvironmentDomain
         from backend.src.bridge.domains.plugin_domain import PluginMarketDomain
         from backend.src.bridge.domains.system_domain import SystemDomain
+        from backend.src.bridge.domains.tela_domain import TelaDomain
         from backend.src.bridge.domains.window_domain import WindowDomain
 
         self._ai_domain = AIDomain(ai_controller=self._ai_controller)
@@ -151,6 +153,11 @@ class Api(WindowRoutes, EnvironmentRoutes, ContentRoutes, SystemRoutes, AIRoutes
             workflow_controller=self._workflow_controller,
         )
 
+        self._tela_domain = TelaDomain(
+            settings_manager=self._settings_manager,
+            environment_controller=self._environment_controller,
+        )
+
         # 开发环境断言：验证关键属性是私有的
         if __debug__:
             assert hasattr(self, '_window'), "window 引用必须是私有属性"
@@ -158,7 +165,7 @@ class Api(WindowRoutes, EnvironmentRoutes, ContentRoutes, SystemRoutes, AIRoutes
             assert hasattr(self, '_module_config_manager'), "module_config_manager 必须是私有属性"
             for domain_attr in (
                 '_ai_domain', '_plugin_domain', '_content_domain',
-                '_system_domain', '_environment_domain', '_window_domain',
+                '_system_domain', '_environment_domain', '_window_domain', '_tela_domain',
             ):
                 assert hasattr(self, domain_attr), f"{domain_attr} 必须是私有属性"
 

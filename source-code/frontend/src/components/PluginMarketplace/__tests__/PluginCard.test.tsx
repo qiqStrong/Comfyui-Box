@@ -1,61 +1,20 @@
 /* eslint-disable no-restricted-syntax */
 /**
  * PluginCard 组件单元测试
- * 
+ *
  * 测试插件卡片的渲染、安装状态显示和按钮交互
  * 验证需求：3.2, 3.3
+ *
+ * 说明：卡片已从 Card/Badge 组合改版为纯 div + Tailwind 布局，
+ * 且安装状态改用 `install_status`（not_installed / installed / disabled），
+ * 版本号、标签、下载量不再展示，因此这里按当前实现重写断言。
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PluginCard } from '../PluginCard'
-import type { Plugin } from '@/types/plugin-marketplace'
-
-// Mock UI 组件
-vi.mock('@/components/ui/Card', () => ({
-  Card: ({ children, className }: any) => (
-    <div data-testid="card" className={className}>{children}</div>
-  ),
-  CardHeader: ({ children, className }: any) => (
-    <div data-testid="card-header" className={className}>{children}</div>
-  ),
-  CardTitle: ({ children, className }: any) => (
-    <h3 data-testid="card-title" className={className}>{children}</h3>
-  ),
-  CardContent: ({ children, className }: any) => (
-    <div data-testid="card-content" className={className}>{children}</div>
-  ),
-  CardFooter: ({ children, className }: any) => (
-    <div data-testid="card-footer" className={className}>{children}</div>
-  ),
-}))
-
-vi.mock('@/components/ui/Button', () => ({
-  Button: ({ children, onClick, disabled, className, ...props }: any) => (
-    <button 
-      onClick={onClick} 
-      disabled={disabled} 
-      className={className}
-      data-testid="install-button"
-      {...props}
-    >
-      {children}
-    </button>
-  ),
-}))
-
-vi.mock('@/components/ui/badge', () => ({
-  Badge: ({ children, variant, className }: any) => (
-    <span 
-      data-testid="badge" 
-      data-variant={variant}
-      className={className}
-    >
-      {children}
-    </span>
-  ),
-}))
+import type { Plugin, InstallStatusType } from '@/types/plugin-marketplace'
 
 describe('PluginCard', () => {
   // 创建测试用的插件数据
@@ -67,6 +26,7 @@ describe('PluginCard', () => {
     updated_at: '2024-01-15T10:30:45Z',
     node_count: 5,
     is_installed: false,
+    install_status: 'not_installed' as InstallStatusType,
     author: 'Test Author',
     stars: 100,
     downloads: 1000,
@@ -88,105 +48,188 @@ describe('PluginCard', () => {
   describe('基础渲染 - 需求 3.2', () => {
     it('应该正确渲染插件名称', () => {
       render(<PluginCard {...defaultProps} />)
-      
-      expect(screen.getByTestId('card-title')).toHaveTextContent('Test Plugin')
+
+      const title = screen.getByRole('heading', { level: 3 })
+      expect(title).toHaveTextContent('Test Plugin')
+      // 超长名称用 title 属性兜底完整值
+      expect(title).toHaveAttribute('title', 'Test Plugin')
+    })
+
+    it('名称不是字符串时应该回退为 JSON 文本', () => {
+      const plugin = createMockPlugin({ name: { en: 'Test' } as any })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('{"en":"Test"}')
     })
 
     it('应该正确渲染插件简介', () => {
       render(<PluginCard {...defaultProps} />)
-      
+
       expect(screen.getByText('This is a test plugin for unit testing')).toBeInTheDocument()
     })
 
-    it('应该正确渲染版本标识', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      expect(screen.getByText('版本:')).toBeInTheDocument()
-      expect(screen.getByText('v1.0.0')).toBeInTheDocument()
+    it('空简介应该回退为"暂无简介"', () => {
+      const plugin = createMockPlugin({ description: '' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByText('暂无简介')).toBeInTheDocument()
     })
 
-    it('应该正确渲染更新时间（精确到秒）', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      expect(screen.getByText('更新:')).toBeInTheDocument()
-      // 验证时间格式：YYYY-MM-DD HH:mm:ss
-      expect(screen.getByText(/2024-01-15 \d{2}:\d{2}:\d{2}/)).toBeInTheDocument()
+    it('应该提供"阅读详情"入口并回调 onShowMore', async () => {
+      const user = userEvent.setup()
+      const onShowMore = vi.fn()
+
+      render(<PluginCard {...defaultProps} onShowMore={onShowMore} />)
+
+      const moreButton = screen.getByRole('button', { name: /阅读详情/ })
+      await user.click(moreButton)
+
+      expect(onShowMore).toHaveBeenCalledTimes(1)
+      expect(onShowMore).toHaveBeenCalledWith(defaultProps.plugin)
     })
 
-    it('应该正确渲染节点数量', () => {
+    it('有仓库地址时应该渲染 GitHub 链接', () => {
       render(<PluginCard {...defaultProps} />)
-      
-      expect(screen.getByText('节点数:')).toBeInTheDocument()
-      expect(screen.getByText('5')).toBeInTheDocument()
+
+      const link = screen.getByTitle('在 GitHub 上查看')
+      expect(link).toHaveAttribute('href', 'https://github.com/test/test-plugin')
+      expect(link).toHaveAttribute('target', '_blank')
     })
 
-    it('应该正确渲染作者信息', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      expect(screen.getByText('作者:')).toBeInTheDocument()
-      expect(screen.getByText('Test Author')).toBeInTheDocument()
+    it('没有仓库地址时不应该渲染 GitHub 链接', () => {
+      const plugin = createMockPlugin({ repository: '' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.queryByTitle('在 GitHub 上查看')).not.toBeInTheDocument()
     })
 
-    it('应该正确渲染 GitHub Stars', () => {
+    it('应该渲染分类与来源标记', () => {
+      const plugin = createMockPlugin({ category: '图像处理', source: 'community' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByText('图像处理')).toBeInTheDocument()
+      expect(screen.getByText('社区索引')).toBeInTheDocument()
+    })
+
+    it('拓展检索来源应该显示"拓展检索"标记', () => {
+      const plugin = createMockPlugin({ source: 'extended' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByText('拓展检索')).toBeInTheDocument()
+    })
+
+    it('没有分类和来源时不应该渲染标记区', () => {
+      const { container } = render(<PluginCard {...defaultProps} />)
+
+      expect(container.textContent).not.toContain('社区索引')
+      expect(container.textContent).not.toContain('拓展检索')
+    })
+
+    it('应该渲染节点数量', () => {
+      const { container } = render(<PluginCard {...defaultProps} />)
+
+      expect(container.textContent).toContain('节点: 5')
+    })
+
+    it('节点数量为 0 时应该显示 0', () => {
+      const plugin = createMockPlugin({ node_count: 0 })
+      const { container } = render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(container.textContent).toContain('节点: 0')
+    })
+
+    it('应该渲染作者信息', () => {
+      const plugin = createMockPlugin({ author: 'ltdrdata' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByText('ltdrdata')).toBeInTheDocument()
+    })
+
+    it('超过 10 个字符的作者名应该被截断', () => {
+      // 默认夹具里的 'Test Author' 正好 11 个字符
       render(<PluginCard {...defaultProps} />)
-      
-      expect(screen.getByText('⭐')).toBeInTheDocument()
+
+      expect(screen.getByText('Test Autho...')).toBeInTheDocument()
+    })
+
+    it('没有作者时应该渲染空文本而不是报错', () => {
+      const plugin = createMockPlugin({ author: '' })
+      const { container } = render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(container.textContent).toContain('节点: 5')
+      expect(screen.queryByText('Test Autho...')).not.toBeInTheDocument()
+    })
+
+    it('过长的作者名应该被截断到 10 个字符', () => {
+      const plugin = createMockPlugin({ author: 'Very Long Author Name That Should Be Truncated' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      const truncated = screen.getByText('Very Long ...')
+      expect(truncated).toBeInTheDocument()
+    })
+
+    it('应该渲染 GitHub Stars', () => {
+      render(<PluginCard {...defaultProps} />)
+
       expect(screen.getByText('100')).toBeInTheDocument()
     })
 
-    it('应该正确渲染标签', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      const badges = screen.getAllByTestId('badge')
-      // 应该有 2 个标签 badge
-      const tagBadges = badges.filter(badge => 
-        badge.textContent === 'test' || badge.textContent === 'utility'
-      )
-      expect(tagBadges.length).toBe(2)
-    })
+    it('stars 为 0 时不应该显示 stars', () => {
+      const plugin = createMockPlugin({ stars: 0 })
+      const { container } = render(<PluginCard {...defaultProps} plugin={plugin} />)
 
-    it('应该渲染安装按钮', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      const button = screen.getByTestId('install-button')
-      expect(button).toBeInTheDocument()
-      expect(button).toHaveTextContent('安装')
+      expect(container.querySelector('.text-warning')).toBeNull()
     })
   })
 
   describe('安装状态显示 - 需求 3.3', () => {
-    it('应该在插件已安装时显示"已安装"徽章', () => {
-      const installedPlugin = createMockPlugin({ is_installed: true })
-      render(<PluginCard {...defaultProps} plugin={installedPlugin} />)
-      
-      const badges = screen.getAllByTestId('badge')
-      const installedBadge = badges.find(badge => badge.textContent === '已安装')
-      expect(installedBadge).toBeInTheDocument()
-    })
-
-    it('应该在插件未安装时不显示"已安装"徽章', () => {
+    it('未安装时按钮应该显示"安装"', () => {
       render(<PluginCard {...defaultProps} />)
-      
-      const badges = screen.getAllByTestId('badge')
-      const installedBadge = badges.find(badge => badge.textContent === '已安装')
-      expect(installedBadge).toBeUndefined()
-    })
 
-    it('应该在插件已安装时禁用安装按钮', () => {
-      const installedPlugin = createMockPlugin({ is_installed: true })
-      render(<PluginCard {...defaultProps} plugin={installedPlugin} />)
-      
-      const button = screen.getByTestId('install-button')
-      expect(button).toBeDisabled()
-      expect(button).toHaveTextContent('已安装')
-    })
-
-    it('应该在插件未安装时启用安装按钮', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      const button = screen.getByTestId('install-button')
+      const button = screen.getByRole('button', { name: '安装' })
+      expect(button).toBeInTheDocument()
       expect(button).not.toBeDisabled()
-      expect(button).toHaveTextContent('安装')
+    })
+
+    it('已安装时按钮应该显示"已安装"', () => {
+      const plugin = createMockPlugin({
+        is_installed: true,
+        install_status: 'installed' as InstallStatusType,
+      })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByRole('button', { name: '已安装' })).toBeInTheDocument()
+    })
+
+    it('已禁用时按钮应该显示"已禁用"', () => {
+      const plugin = createMockPlugin({
+        is_installed: true,
+        install_status: 'disabled' as InstallStatusType,
+      })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByRole('button', { name: '已禁用' })).toBeInTheDocument()
+    })
+
+    it('已安装的插件悬停按钮时应该切换为"重装"', async () => {
+      const user = userEvent.setup()
+      const plugin = createMockPlugin({
+        is_installed: true,
+        install_status: 'installed' as InstallStatusType,
+      })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      const button = screen.getByRole('button', { name: '已安装' })
+      await user.hover(button)
+
+      expect(screen.getByRole('button', { name: '重装' })).toBeInTheDocument()
+    })
+
+    it('安装中时按钮应该显示"正在安装..."并禁用', () => {
+      render(<PluginCard {...defaultProps} isInstalling={true} />)
+
+      const button = screen.getByRole('button', { name: /正在安装/ })
+      expect(button).toBeDisabled()
     })
   })
 
@@ -194,243 +237,106 @@ describe('PluginCard', () => {
     it('应该在点击安装按钮时调用 onInstall 回调', async () => {
       const user = userEvent.setup()
       const onInstall = vi.fn()
-      
+
       render(<PluginCard {...defaultProps} onInstall={onInstall} />)
-      
-      const button = screen.getByTestId('install-button')
-      await user.click(button)
-      
+
+      await user.click(screen.getByRole('button', { name: '安装' }))
+
       expect(onInstall).toHaveBeenCalledTimes(1)
       expect(onInstall).toHaveBeenCalledWith(defaultProps.plugin)
     })
 
-    it('应该在安装中时显示加载状态', () => {
-      render(<PluginCard {...defaultProps} isInstalling={true} />)
-      
-      const button = screen.getByTestId('install-button')
-      expect(button).toHaveTextContent('安装中...')
-      expect(button).toHaveTextContent('⏳')
-    })
-
-    it('应该在安装中时禁用安装按钮', () => {
-      render(<PluginCard {...defaultProps} isInstalling={true} />)
-      
-      const button = screen.getByTestId('install-button')
-      expect(button).toBeDisabled()
-    })
-
-    it('应该在插件已安装时不调用 onInstall', async () => {
+    it('安装中时不应该调用 onInstall', async () => {
       const user = userEvent.setup()
       const onInstall = vi.fn()
-      const installedPlugin = createMockPlugin({ is_installed: true })
-      
-      render(<PluginCard {...defaultProps} plugin={installedPlugin} onInstall={onInstall} />)
-      
-      const button = screen.getByTestId('install-button')
-      await user.click(button)
-      
-      expect(onInstall).not.toHaveBeenCalled()
-    })
 
-    it('应该在安装中时不调用 onInstall', async () => {
-      const user = userEvent.setup()
-      const onInstall = vi.fn()
-      
       render(<PluginCard {...defaultProps} onInstall={onInstall} isInstalling={true} />)
-      
-      const button = screen.getByTestId('install-button')
-      await user.click(button)
-      
+
+      await user.click(screen.getByRole('button', { name: /正在安装/ }))
+
       expect(onInstall).not.toHaveBeenCalled()
+    })
+
+    it('已安装的插件点击按钮应该触发重装回调', async () => {
+      const user = userEvent.setup()
+      const onInstall = vi.fn()
+      const plugin = createMockPlugin({
+        is_installed: true,
+        install_status: 'installed' as InstallStatusType,
+      })
+
+      render(<PluginCard {...defaultProps} plugin={plugin} onInstall={onInstall} />)
+
+      await user.click(screen.getByRole('button', { name: '已安装' }))
+
+      expect(onInstall).toHaveBeenCalledWith(plugin)
     })
   })
 
-  describe('边界情况处理', () => {
-    it('应该正确处理空简介', () => {
-      const plugin = createMockPlugin({ description: '' })
+  describe('时间格式化', () => {
+    it('应该格式化为 YYYY-MM-DD', () => {
+      const plugin = createMockPlugin({ updated_at: '2024-03-20T15:45:30Z' })
       render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      expect(screen.getByText('暂无简介')).toBeInTheDocument()
+
+      // 断言到日期为止（时区会影响具体日，这里只校验年月）
+      expect(screen.getByText(/^2024-03-2\d$/)).toBeInTheDocument()
     })
 
-    it('应该正确处理缺失的版本标识', () => {
-      const plugin = createMockPlugin({ version_tag: '' })
+    it('应该处理带时区偏移的时间', () => {
+      const plugin = createMockPlugin({ updated_at: '2024-03-20T15:45:30+08:00' })
       render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
+
+      expect(screen.getByText(/^2024-03-20$/)).toBeInTheDocument()
+    })
+
+    it('应该处理毫秒精度的时间', () => {
+      const plugin = createMockPlugin({ updated_at: '2024-03-20T15:45:30.123Z' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
+      expect(screen.getByText(/^2024-03-2\d$/)).toBeInTheDocument()
+    })
+
+    it('空字符串时间应该显示"未知"', () => {
+      const plugin = createMockPlugin({ updated_at: '' })
+      render(<PluginCard {...defaultProps} plugin={plugin} />)
+
       expect(screen.getByText('未知')).toBeInTheDocument()
     })
 
-    it('应该正确处理无效的更新时间', () => {
+    it('无效时间应该显示"未知"', () => {
       const plugin = createMockPlugin({ updated_at: 'invalid-date' })
       render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
+
       expect(screen.getByText('未知')).toBeInTheDocument()
     })
 
-    it('应该正确处理节点数量为 0', () => {
-      const plugin = createMockPlugin({ node_count: 0 })
+    it('null 时间应该显示"未知"而不是 1970-01-01', () => {
+      const plugin = createMockPlugin({ updated_at: null as any })
       render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      expect(screen.getByText('节点数:')).toBeInTheDocument()
-      expect(screen.getByText('0')).toBeInTheDocument()
-    })
 
-    it('应该在没有作者时不显示作者信息', () => {
-      const plugin = createMockPlugin({ author: '' })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      expect(screen.queryByText('作者:')).not.toBeInTheDocument()
-    })
-
-    it('应该在 stars 为 0 时不显示 stars', () => {
-      const plugin = createMockPlugin({ stars: 0 })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      expect(screen.queryByText('⭐')).not.toBeInTheDocument()
-    })
-
-    it('应该在没有标签时不显示标签区域', () => {
-      const plugin = createMockPlugin({ tags: [] })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 当没有标签时，应该没有任何 badge（因为插件未安装，也没有"已安装"徽章）
-      const badges = screen.queryAllByTestId('badge')
-      expect(badges.length).toBe(0)
-    })
-
-    it('应该正确截断过长的简介', () => {
-      const longDescription = 'A'.repeat(200)
-      const plugin = createMockPlugin({ description: longDescription })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 简介应该被 line-clamp-3 限制显示
-      const content = screen.getByTestId('card-content')
-      expect(content).toBeInTheDocument()
-    })
-
-    it('应该正确截断过长的版本标识', () => {
-      const longVersion = 'v1.0.0-beta-with-very-long-commit-hash-1234567890abcdef'
-      const plugin = createMockPlugin({ version_tag: longVersion })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 版本应该被截断到 20 字符
-      const versionText = screen.getByText(/^v1\.0\.0-beta-with-ver/)
-      expect(versionText.textContent?.length).toBeLessThanOrEqual(23) // 20 + "..."
-    })
-
-    it('应该正确截断过长的作者名', () => {
-      const longAuthor = 'Very Long Author Name That Should Be Truncated'
-      const plugin = createMockPlugin({ author: longAuthor })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 作者名应该被截断
-      expect(screen.getByText('作者:')).toBeInTheDocument()
-    })
-
-    it('应该在标签超过 3 个时显示 +N 标记', () => {
-      const plugin = createMockPlugin({ 
-        tags: ['tag1', 'tag2', 'tag3', 'tag4', 'tag5'] 
-      })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 应该显示前 3 个标签 + "+2" 标记
-      expect(screen.getByText('+2')).toBeInTheDocument()
+      expect(screen.getByText('未知')).toBeInTheDocument()
+      expect(screen.queryByText(/1970-01-01/)).not.toBeInTheDocument()
     })
   })
 
   describe('卡片样式和布局', () => {
     it('应该应用正确的卡片样式类', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      const card = screen.getByTestId('card')
+      const { container } = render(<PluginCard {...defaultProps} />)
+
+      const card = container.firstElementChild as HTMLElement
       expect(card.className).toContain('flex')
       expect(card.className).toContain('flex-col')
       expect(card.className).toContain('h-full')
+      expect(card.className).toContain('rounded-xl')
     })
 
-    it('应该包含所有必需的卡片部分', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      expect(screen.getByTestId('card-header')).toBeInTheDocument()
-      expect(screen.getByTestId('card-content')).toBeInTheDocument()
-      expect(screen.getByTestId('card-footer')).toBeInTheDocument()
-    })
-  })
+    it('简介应该限制为两行（line-clamp-2）', () => {
+      const plugin = createMockPlugin({ description: 'A'.repeat(200) })
+      const { container } = render(<PluginCard {...defaultProps} plugin={plugin} />)
 
-  describe('时间格式化', () => {
-    it('应该正确格式化标准 ISO 8601 时间', () => {
-      const plugin = createMockPlugin({ 
-        updated_at: '2024-03-20T15:45:30Z' 
-      })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 应该显示格式化后的时间（精确到秒）
-      expect(screen.getByText(/2024-03-20 \d{2}:45:30/)).toBeInTheDocument()
-    })
-
-    it('应该正确处理带时区的时间', () => {
-      const plugin = createMockPlugin({ 
-        updated_at: '2024-03-20T15:45:30+08:00' 
-      })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 应该能够解析并显示时间
-      expect(screen.getByText(/2024-03-20/)).toBeInTheDocument()
-    })
-
-    it('应该正确处理毫秒精度的时间', () => {
-      const plugin = createMockPlugin({ 
-        updated_at: '2024-03-20T15:45:30.123Z' 
-      })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 应该显示到秒级别
-      expect(screen.getByText(/2024-03-20 \d{2}:45:30/)).toBeInTheDocument()
-    })
-
-    it('应该正确处理空字符串时间', () => {
-      const plugin = createMockPlugin({ 
-        updated_at: '' 
-      })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // 应该显示"未知"
-      expect(screen.getByText('更新:')).toBeInTheDocument()
-      expect(screen.getByText('未知')).toBeInTheDocument()
-    })
-
-    it('应该正确处理 null 时间', () => {
-      const plugin = createMockPlugin({ 
-        updated_at: null as any 
-      })
-      render(<PluginCard {...defaultProps} plugin={plugin} />)
-      
-      // null 会被转换为 Unix 纪元时间 1970-01-01
-      expect(screen.getByText(/1970-01-01/)).toBeInTheDocument()
-    })
-  })
-
-  describe('可访问性', () => {
-    it('应该为安装按钮提供正确的文本', () => {
-      render(<PluginCard {...defaultProps} />)
-      
-      const button = screen.getByTestId('install-button')
-      expect(button).toHaveTextContent('安装')
-    })
-
-    it('应该为已安装的插件提供正确的按钮文本', () => {
-      const installedPlugin = createMockPlugin({ is_installed: true })
-      render(<PluginCard {...defaultProps} plugin={installedPlugin} />)
-      
-      const button = screen.getByTestId('install-button')
-      expect(button).toHaveTextContent('已安装')
-    })
-
-    it('应该为安装中的状态提供正确的按钮文本', () => {
-      render(<PluginCard {...defaultProps} isInstalling={true} />)
-      
-      const button = screen.getByTestId('install-button')
-      expect(button).toHaveTextContent('安装中...')
+      const description = container.querySelector('p.line-clamp-2')
+      expect(description).toBeInTheDocument()
+      expect(description).toHaveTextContent('A'.repeat(200))
     })
   })
 

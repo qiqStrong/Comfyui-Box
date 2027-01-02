@@ -78,8 +78,8 @@ export const UpdateCard: React.FC<UpdateCardProps> = ({
   } = usePluginUpdate();
 
   // 本地状态：更新结果
-  const [updateSuccess, _setUpdateSuccess] = useState<boolean | null>(null);
-  const [updateMessage, _setUpdateMessage] = useState<string>('');
+  const [updateSuccess, setUpdateSuccess] = useState<boolean | null>(null);
+  const [updateMessage, setUpdateMessage] = useState<string>('');
 
   // 本地状态：版本切换
   const [switching, setSwitching] = useState<boolean>(false);
@@ -108,6 +108,9 @@ export const UpdateCard: React.FC<UpdateCardProps> = ({
       setSwitchMessage('');
       setShowConfirmDialog(false);
       setTargetCommit(null);
+      // 重置更新结果状态
+      setUpdateSuccess(null);
+      setUpdateMessage('');
     };
   }, [clearUpdateInfo]);
 
@@ -130,6 +133,11 @@ export const UpdateCard: React.FC<UpdateCardProps> = ({
     const result = await updatePlugin(plugin.name, force);
 
     if (result) {
+      // 必须回写结果状态：成功/失败提示与按钮禁用态都依赖它们，
+      // 漏写会让提示永远不显示（与版本切换流程保持一致）。
+      setUpdateSuccess(result.success);
+      setUpdateMessage(result.message || '');
+
       if (result.success) {
         setTimeout(() => {
           onUpdateComplete(result.plugin);

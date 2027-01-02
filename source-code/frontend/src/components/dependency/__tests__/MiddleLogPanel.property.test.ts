@@ -14,28 +14,39 @@ import { test, fc } from '@fast-check/vitest'
 import { useDependencyStore } from '@/stores/useDependencyStore'
 import type { LogEntry } from '@/types/dependency'
 
+/**
+ * 重置 store 的数据状态（不影响 actions）。
+ *
+ * 注意：`test.prop` 会在**一个** vitest 测试内跑 numRuns 次属性迭代，
+ * describe 级 beforeEach 只在进入测试前执行一次，因此必须在每次迭代开始时
+ * 显式重置，否则上一轮迭代的日志会累积到下一轮。
+ */
+const resetStore = () => {
+  useDependencyStore.setState({
+    currentEnvId: null,
+    logs: [],
+    isExecuting: false,
+    envInfo: null,
+    cudaVersion: '',
+    pytorchVersions: [],
+    selectedPytorchVersion: '',
+    packageName: '',
+    packageVersions: [],
+    selectedVersion: '',
+    installMode: 'install',
+    requirementsFile: null,
+    aiAnalysisOpen: false,
+    aiAnalysisContent: '',
+    aiAnalysisStreaming: false,
+    mirrorSource: 'official',
+    autoFallbackEnabled: true
+  })
+}
+
 describe('MiddleLogPanel - 属性测试', () => {
   beforeEach(() => {
     // 重置 store 状态 - 只重置数据状态，不影响 actions
-    useDependencyStore.setState({
-      currentEnvId: null,
-      logs: [],
-      isExecuting: false,
-      envInfo: null,
-      cudaVersion: '',
-      pytorchVersions: [],
-      selectedPytorchVersion: '',
-      packageName: '',
-      packageVersions: [],
-      selectedVersion: '',
-      installMode: 'install',
-      requirementsFile: null,
-      aiAnalysisOpen: false,
-      aiAnalysisContent: '',
-      aiAnalysisStreaming: false,
-      mirrorSource: 'official',
-      autoFallbackEnabled: true
-    })
+    resetStore()
   })
 
   /**
@@ -68,6 +79,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '日志条目的时间戳应按执行顺序递增',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 依次添加日志条目
@@ -127,6 +139,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '日志区域应该完整显示所有添加的日志内容',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 依次添加日志条目
@@ -178,6 +191,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '不同级别的日志都应该正确添加',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加日志条目
@@ -229,6 +243,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '不同来源的日志都应该正确添加',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加日志条目
@@ -285,6 +300,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '清空日志后，日志区域应为空',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加日志条目
@@ -329,6 +345,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '多次清空日志应该产生相同的结果',
     ({ logEntries, clearCount }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加日志条目
@@ -382,6 +399,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '清空日志后应该能够继续添加新的日志',
     ({ firstBatch, secondBatch }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加第一批日志
@@ -429,6 +447,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '空日志状态下清空操作应该是安全的',
     (clearCount) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 验证：初始状态日志应该为空
@@ -478,6 +497,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '未清空时日志应持续显示',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加日志条目
@@ -529,6 +549,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '多次添加的日志应该累积保存',
     (logBatches) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       let expectedTotalCount = 0
@@ -583,6 +604,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '日志的顺序应该保持不变',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加日志条目
@@ -628,6 +650,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '每个日志都应该有唯一的 ID',
     (logEntries) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加日志条目
@@ -682,6 +705,7 @@ describe('MiddleLogPanel - 属性测试', () => {
   ], { numRuns: 100 })(
     '日志不会自动清空',
     ({ initialLogs, additionalLogs }) => {
+      resetStore()
       const store = useDependencyStore.getState()
       
       // 添加初始日志

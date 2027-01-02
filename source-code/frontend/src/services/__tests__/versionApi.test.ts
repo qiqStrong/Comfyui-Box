@@ -14,8 +14,11 @@ const mockAPI = {
 
 describe('versionApi - switchPluginVersion', () => {
   beforeEach(() => {
-    // 设置 pywebview mock
+    // 设置 pywebview mock。
+    // 必须保留 location：versionApi 的 isDevelopment() 会读 window.location.port
+    // 来区分纯浏览器开发态与 pywebview 运行环境，整体替换 window 会让它崩溃。
     (global as any).window = {
+      location: { port: '', href: 'http://localhost/' },
       pywebview: {
         api: mockAPI,
       },
@@ -62,7 +65,15 @@ describe('versionApi - switchPluginVersion', () => {
       const result = await switchPluginVersion('test-plugin', 'abc123');
 
       // 验证 API 调用参数
-      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith('test-plugin', 'abc123');
+      // 后端签名为 (plugin_name, commit_hash, commit_date, behind_commits, force)，
+      // 后三个可选参数未传时前端仍按位置传 undefined。
+      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith(
+        'test-plugin',
+        'abc123',
+        undefined,
+        undefined,
+        undefined
+      );
       expect(mockAPI.switch_plugin_version).toHaveBeenCalledTimes(1);
 
       // 验证返回结果
@@ -276,7 +287,13 @@ describe('versionApi - switchPluginVersion', () => {
 
       const result = await switchPluginVersion('', 'abc123');
 
-      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith('', 'abc123');
+      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith(
+        '',
+        'abc123',
+        undefined,
+        undefined,
+        undefined
+      );
       expect(result.success).toBe(false);
     });
 
@@ -288,7 +305,13 @@ describe('versionApi - switchPluginVersion', () => {
 
       const result = await switchPluginVersion('test-plugin', '');
 
-      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith('test-plugin', '');
+      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith(
+        'test-plugin',
+        '',
+        undefined,
+        undefined,
+        undefined
+      );
       expect(result.success).toBe(false);
     });
 
@@ -302,7 +325,13 @@ describe('versionApi - switchPluginVersion', () => {
 
       const result = await switchPluginVersion(specialName, 'abc123');
 
-      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith(specialName, 'abc123');
+      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith(
+        specialName,
+        'abc123',
+        undefined,
+        undefined,
+        undefined
+      );
       expect(result.success).toBe(true);
     });
 
@@ -316,7 +345,13 @@ describe('versionApi - switchPluginVersion', () => {
 
       const result = await switchPluginVersion('test-plugin', fullHash);
 
-      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith('test-plugin', fullHash);
+      expect(mockAPI.switch_plugin_version).toHaveBeenCalledWith(
+        'test-plugin',
+        fullHash,
+        undefined,
+        undefined,
+        undefined
+      );
       expect(result.success).toBe(true);
     });
   });

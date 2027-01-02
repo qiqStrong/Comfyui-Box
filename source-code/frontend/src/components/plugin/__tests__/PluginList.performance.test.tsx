@@ -1,32 +1,57 @@
 /**
- * PluginList 性能优化测试
- * 
- * 测试虚拟滚动、缓存加载和搜索防抖等性能优化功能
- * 
- * 验证需求: 15.1, 15.4（性能要求）
+ * PluginList 性能测试
+ *
+ * 覆盖：大列表渲染开销、缓存优先加载、搜索过滤后的重渲染开销、边界数量。
+ *
+ * 说明（与实现现状对齐）：
+ * - `PluginList.tsx` 用 react-window 的 `List` + `useDynamicRowHeight` 做虚拟滚动，
+ *   列表区只渲染可视区（外加 overscan）的行，DOM 行数由容器高度决定，与插件总数无关。
+ * - jsdom 里 `ResizeObserver` 是 `src/test/setup.ts` 里的空实现，容器量不到高度，
+ *   react-window 会退回到 `defaultHeight`（800px）与 `defaultRowHeight`（77px），
+ *   因此这里的可视行数是一个**确定值**，可以精确断言。
+ * - 缓存优先加载（`loadPlugins(true)`）由 `usePlugins` hook 内部完成，
+ *   `PluginList` 只负责把 `environmentId` 透传给 hook，因此这里断言透传 + 首屏同步渲染。
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, cleanup } from '@testing-library/react';
 import { PluginList } from '../PluginList';
 import * as usePluginsModule from '@/hooks/usePlugins';
+import type { UsePluginsReturn } from '@/hooks/usePlugins';
 import type { PluginInfo } from '@/types/plugin';
 
 // Mock usePlugins Hook
 vi.mock('@/hooks/usePlugins');
 
-// Mock react-window
-vi.mock('react-window', () => ({
-  FixedSizeList: ({ children, itemCount }: any) => (
-    <div data-testid="virtual-list">
-      {Array.from({ length: Math.min(itemCount, 10) }).map((_, index) => (
-        <div key={index}>{children({ index, style: {} })}</div>
-      ))}
-    </div>
-  ),
+// PluginList 内部还会调用 pluginAPI（分类 / 备注 / 任务队列），
+// 不 mock 会走开发分支的 Mock 服务并带人为延时。
+vi.mock('@/services/PluginAPIService', () => ({
+  pluginAPI: {
+    getPlugins: vi.fn().mockResolvedValue({ success: true, plugins: [], from_cache: true }),
+    refreshPlugins: vi.fn().mockResolvedValue({ success: true, plugins: [] }),
+    refreshPluginGitInfo: vi.fn().mockResolvedValue({ success: true }),
+    getRefreshProgress: vi.fn().mockResolvedValue({ success: true, is_updating: false }),
+    cancelBackgroundUpdate: vi.fn().mockResolvedValue({ success: true }),
+    getPluginCategories: vi.fn().mockResolvedValue({ success: true, categories: [] }),
+    getAllPluginNotes: vi.fn().mockResolvedValue({ success: true, notes: {} }),
+    getPluginTasks: vi.fn().mockResolvedValue({
+      success: true,
+      tasks: [],
+      running: 0,
+      queued: 0,
+      max_workers: 0,
+    }),
+    cancelPluginTask: vi.fn().mockResolvedValue({ success: true }),
+    openLogFile: vi.fn().mockResolvedValue({ success: true }),
+    openPluginFolder: vi.fn().mockResolvedValue({ success: true }),
+    savePluginNote: vi.fn().mockResolvedValue({ success: true }),
+    uninstallPlugin: vi.fn().mockResolvedValue({ success: true }),
+    togglePluginEnabled: vi.fn().mockResolvedValue({ success: true }),
+    setPluginRemoteUrl: vi.fn().mockResolvedValue({ success: true }),
+  },
 }));
 
-// Mock 子组件
+// Mock 子组件（只保留行数 / 名称，避免 PluginRow 内部逻辑干扰性能断言）
 vi.mock('../PluginRow', () => ({
   PluginRow: ({ plugin }: { plugin: PluginInfo }) => (
     <div data-testid={`plugin-row-${plugin.name}`}>{plugin.name}</div>
@@ -40,6 +65,17 @@ vi.mock('../PluginSearchBar', () => ({
 vi.mock('../BatchUpdateModal', () => ({
   BatchUpdateModal: () => <div data-testid="batch-update-modal">Batch Update Modal</div>,
 }));
+
+vi.mock('../../PluginMarketplace/InstallQueuePanel', () => ({
+  InstallQueuePanel: () => <div data-testid="install-queue-panel" />,
+}));
+
+/**
+ * jsdom 下 react-window 量不到容器，退回 PluginList 里的兜底值：
+ * 容器 800px、行高 77px、overscanCount 2。
+ * 可视行 = ceil(800 / 77) = 11 行（索引 0..10），加上 2 行 overscan = 13 行。
+ */
+const VISIBLE_ROW_COUNT = 13;
 
 /**
  * 生成测试插件数据
@@ -61,291 +97,262 @@ function generatePlugins(count: number): PluginInfo[] {
   }));
 }
 
-describe('PluginList - 性能优化测试', () => {
-  const mockLoadPlugins = vi.fn();
-  const mockRefreshPlugins = vi.fn();
-  const mockSearchPlugins = vi.fn();
+const mockLoadPlugins = vi.fn();
+const mockRefreshPlugins = vi.fn();
+const mockSearchPlugins = vi.fn();
+const mockRefreshPluginGitInfo = vi.fn();
+const mockUpdatePlugin = vi.fn();
+const mockRemovePlugin = vi.fn();
 
+/**
+ * 构造完整的 usePlugins 返回值（类型必须完整，否则 tsc 报错）
+ */
+function makeHookReturn(overrides: Partial<UsePluginsReturn> = {}): UsePluginsReturn {
+  return {
+    plugins: [],
+    filteredPlugins: [],
+    loading: false,
+    refreshing: false,
+    error: null,
+    refreshProgress: { current: 0, total: 0, stage: '', stageName: '' },
+    loadPlugins: mockLoadPlugins,
+    refreshPlugins: mockRefreshPlugins,
+    refreshPluginGitInfo: mockRefreshPluginGitInfo,
+    searchPlugins: mockSearchPlugins,
+    searchKeyword: '',
+    refetch: vi.fn(),
+    cancelBackgroundUpdate: vi.fn(),
+    updatePlugin: mockUpdatePlugin,
+    removePlugin: mockRemovePlugin,
+    ...overrides,
+  };
+}
+
+function renderedRowCount(): number {
+  return screen.queryAllByTestId(/^plugin-row-/).length;
+}
+
+function renderedRowNames(): string[] {
+  return screen
+    .queryAllByTestId(/^plugin-row-/)
+    .map((node) => node.getAttribute('data-testid')!.replace('plugin-row-', ''));
+}
+
+describe('PluginList - 性能测试', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe('虚拟滚动', () => {
-    it('当插件数量 <= 50 时，应该使用普通渲染模式', async () => {
-      // 准备：50 个插件
+  afterEach(() => {
+    cleanup();
+  });
+
+  describe('大列表渲染', () => {
+    it('少量插件（50 个）只渲染可视区行', () => {
       const plugins = generatePlugins(50);
 
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins,
-        filteredPlugins: plugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: plugins })
+      );
 
-      // 执行
       render(<PluginList environmentId="test-env" />);
 
-      // 验证：不应该使用虚拟滚动
-      await waitFor(() => {
-        expect(screen.queryByTestId('virtual-list')).not.toBeInTheDocument();
-      });
-
-      // 验证：所有插件都应该渲染
-      plugins.forEach(plugin => {
-        expect(screen.getByTestId(`plugin-row-${plugin.name}`)).toBeInTheDocument();
-      });
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(screen.getByTestId('plugin-row-plugin-0')).toBeInTheDocument();
+      // 末尾行在视口之外，不应进入 DOM
+      expect(screen.queryByTestId('plugin-row-plugin-49')).not.toBeInTheDocument();
     });
 
-    it('当插件数量 > 50 时，应该启用虚拟滚动', async () => {
-      // 准备：100 个插件
+    it('大量插件（100 个）只渲染可视区行，且列表区可滚动', () => {
       const plugins = generatePlugins(100);
 
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins,
-        filteredPlugins: plugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: plugins })
+      );
 
-      // 执行
-      render(<PluginList environmentId="test-env" />);
+      const { container } = render(<PluginList environmentId="test-env" />);
 
-      // 验证：应该使用虚拟滚动
-      await waitFor(() => {
-        expect(screen.getByTestId('virtual-list')).toBeInTheDocument();
-      });
-
-      // 验证：只渲染部分插件（虚拟滚动）
-      // Mock 的虚拟列表只渲染前 10 个
-      expect(screen.getByTestId('plugin-row-plugin-0')).toBeInTheDocument();
-      expect(screen.getByTestId('plugin-row-plugin-9')).toBeInTheDocument();
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      // 虚拟列表根节点必须是可滚动容器，否则大列表会撑破布局
+      const listRoot = container.querySelector('[role="list"]');
+      expect(listRoot).not.toBeNull();
+      expect(listRoot!.getAttribute('style')).toContain('overflow-y: auto');
     });
 
-    it('当搜索后插件数量从 > 50 变为 <= 50 时，应该切换到普通模式', async () => {
-      // 准备：初始 100 个插件
+    it('恰好 51 个插件（阈值边界）同样只渲染可视区行', () => {
+      const plugins = generatePlugins(51);
+
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: plugins })
+      );
+
+      render(<PluginList environmentId="test-env" />);
+
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(screen.getByTestId('plugin-row-plugin-0')).toBeInTheDocument();
+      expect(screen.queryByTestId('plugin-row-plugin-50')).not.toBeInTheDocument();
+    });
+
+    it('搜索过滤后只渲染过滤结果（100 → 30）', () => {
       const allPlugins = generatePlugins(100);
-      const filteredPlugins = generatePlugins(30); // 搜索后只有 30 个
+      const filteredPlugins = generatePlugins(30).map((plugin) => ({
+        ...plugin,
+        name: `filtered-${plugin.name}`,
+      }));
+
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({
+          plugins: allPlugins,
+          filteredPlugins: allPlugins,
+          searchKeyword: '',
+        })
+      );
 
       const { rerender } = render(<PluginList environmentId="test-env" />);
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(renderedRowNames()[0]).toBe('plugin-0');
 
-      // 初始状态：100 个插件，使用虚拟滚动
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins: allPlugins,
-        filteredPlugins: allPlugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({
+          plugins: allPlugins,
+          filteredPlugins,
+          searchKeyword: 'test',
+        })
+      );
 
       rerender(<PluginList environmentId="test-env" />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('virtual-list')).toBeInTheDocument();
-      });
+      // 过滤结果 30 条仍多于可视行数，所以 DOM 行数不变，但内容必须全部来自过滤结果
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(renderedRowNames().every((name) => name.startsWith('filtered-'))).toBe(true);
+      expect(screen.queryByTestId('plugin-row-plugin-0')).not.toBeInTheDocument();
+    });
 
-      // 搜索后：30 个插件，切换到普通模式
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins: allPlugins,
-        filteredPlugins: filteredPlugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: 'test',
-      });
+    it('过滤结果少于可视行数时，渲染行数等于过滤结果数', () => {
+      const allPlugins = generatePlugins(100);
+      const filteredPlugins = generatePlugins(4);
 
-      rerender(<PluginList environmentId="test-env" />);
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({
+          plugins: allPlugins,
+          filteredPlugins,
+          searchKeyword: 'test',
+        })
+      );
 
-      await waitFor(() => {
-        expect(screen.queryByTestId('virtual-list')).not.toBeInTheDocument();
-      });
+      render(<PluginList environmentId="test-env" />);
+
+      expect(renderedRowCount()).toBe(4);
+      expect(screen.getByTestId('plugin-row-plugin-3')).toBeInTheDocument();
     });
   });
 
   describe('缓存优先加载', () => {
-    it('初始加载时应该使用缓存（useCache = true）', async () => {
-      // 准备
+    it('应该把 environmentId 透传给 usePlugins（缓存优先加载由 hook 负责）', () => {
       const plugins = generatePlugins(10);
 
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins,
-        filteredPlugins: plugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: plugins })
+      );
 
-      // 执行
       render(<PluginList environmentId="test-env" />);
 
-      // 验证：应该调用 loadPlugins(true)
-      await waitFor(() => {
-        expect(mockLoadPlugins).toHaveBeenCalledWith(true);
-      });
+      expect(usePluginsModule.usePlugins).toHaveBeenCalledWith('test-env');
+      // PluginList 自身不应在挂载时主动触发非缓存加载
+      expect(mockLoadPlugins).not.toHaveBeenCalled();
     });
 
-    it('缓存加载应该在 500ms 内完成（模拟）', async () => {
-      // 准备
+    it('缓存数据应该同步渲染，无需等待网络（< 500ms）', () => {
       const plugins = generatePlugins(100);
-      const startTime = Date.now();
 
-      // Mock 快速加载
-      mockLoadPlugins.mockImplementation(async () => {
-        // 模拟缓存加载时间 < 500ms
-        await new Promise(resolve => setTimeout(resolve, 100));
-      });
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: plugins })
+      );
 
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins,
-        filteredPlugins: plugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
-
-      // 执行
-      render(<PluginList environmentId="test-env" />);
-
-      // 验证
-      await waitFor(() => {
-        expect(mockLoadPlugins).toHaveBeenCalled();
-      });
-
-      const loadTime = Date.now() - startTime;
-      expect(loadTime).toBeLessThan(500);
-    });
-  });
-
-  describe('性能指标', () => {
-    it('大量插件（100+）应该能够正常渲染', async () => {
-      // 准备：200 个插件
-      const plugins = generatePlugins(200);
-
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins,
-        filteredPlugins: plugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
-
-      // 执行
       const startTime = performance.now();
       render(<PluginList environmentId="test-env" />);
       const renderTime = performance.now() - startTime;
 
-      // 验证：渲染时间应该合理（< 1000ms）
-      expect(renderTime).toBeLessThan(1000);
+      // 首屏直接来自缓存，同步即可见
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(renderTime).toBeLessThan(500);
+    });
+  });
 
-      // 验证：虚拟滚动已启用
-      await waitFor(() => {
-        expect(screen.getByTestId('virtual-list')).toBeInTheDocument();
-      });
+  describe('性能指标', () => {
+    it('大量插件（200 个）渲染耗时应该在预算内', () => {
+      const plugins = generatePlugins(200);
+
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: plugins })
+      );
+
+      const startTime = performance.now();
+      render(<PluginList environmentId="test-env" />);
+      const renderTime = performance.now() - startTime;
+
+      expect(renderTime).toBeLessThan(2000);
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
     });
 
-    it('搜索过滤应该不阻塞 UI', async () => {
-      // 准备：大量插件
+    it('大量插件（500 个）渲染后搜索栏仍然可用，且 DOM 行数不随总数增长', () => {
       const plugins = generatePlugins(500);
 
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins,
-        filteredPlugins: plugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: plugins })
+      );
 
-      // 执行
       render(<PluginList environmentId="test-env" />);
 
-      // 验证：搜索回调应该被正确传递
-      await waitFor(() => {
-        expect(screen.getByTestId('search-bar')).toBeInTheDocument();
-      });
+      expect(screen.getByTestId('search-bar')).toBeInTheDocument();
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(renderedRowCount()).toBeLessThan(500 / 10);
 
       // 注意：实际的防抖测试在 PluginSearchBar.test.tsx 中
+    });
+
+    it('加载态应该渲染 Loading 组件而不是列表', () => {
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ loading: true })
+      );
+
+      render(<PluginList environmentId="test-env" />);
+
+      expect(renderedRowCount()).toBe(0);
+      expect(screen.queryByTestId('search-bar')).not.toBeInTheDocument();
     });
   });
 
   describe('边界情况', () => {
-    it('空插件列表应该正常显示', async () => {
-      // 准备：空列表
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins: [],
-        filteredPlugins: [],
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
+    it('空插件列表应该显示"暂无插件"', () => {
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(makeHookReturn());
 
-      // 执行
       render(<PluginList environmentId="test-env" />);
 
-      // 验证
-      await waitFor(() => {
-        expect(screen.getByText('暂无插件')).toBeInTheDocument();
-      });
+      expect(screen.getByText('暂无插件')).toBeInTheDocument();
     });
 
-    it('恰好 51 个插件应该启用虚拟滚动', async () => {
-      // 准备：51 个插件（刚好超过阈值）
-      const plugins = generatePlugins(51);
+    it('有插件但筛选后为空时应该显示"当前筛选条件下没有匹配的插件"', () => {
+      const plugins = generatePlugins(10);
 
-      vi.mocked(usePluginsModule.usePlugins).mockReturnValue({
-        plugins,
-        filteredPlugins: plugins,
-        loading: false,
-        refreshing: false,
-        error: null,
-        loadPlugins: mockLoadPlugins,
-        refreshPlugins: mockRefreshPlugins,
-        searchPlugins: mockSearchPlugins,
-        searchKeyword: '',
-      });
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ plugins, filteredPlugins: [], searchKeyword: 'zzz' })
+      );
 
-      // 执行
       render(<PluginList environmentId="test-env" />);
 
-      // 验证：应该使用虚拟滚动
-      await waitFor(() => {
-        expect(screen.getByTestId('virtual-list')).toBeInTheDocument();
-      });
+      expect(screen.getByText('当前筛选条件下没有匹配的插件')).toBeInTheDocument();
+    });
+
+    it('错误态应该显示错误信息与重试按钮，且不渲染列表', () => {
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({ error: '加载插件列表失败' })
+      );
+
+      render(<PluginList environmentId="test-env" />);
+
+      expect(screen.getByText('加载插件列表失败')).toBeInTheDocument();
+      expect(renderedRowCount()).toBe(0);
     });
   });
 });

@@ -9,19 +9,8 @@ import type { FolderShortcutCardProps } from './FolderShortcutCard'
 import { FolderShortcutCard } from './FolderShortcutCard'
 import type { FolderShortcut } from '@/types/home'
 
-// Mock i18next
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => {
-      const translations: Record<string, string> = {
-        'home.folder.pathNotSet': '路径未设置',
-        'home.folder.pathInvalid': '文件夹路径无效',
-        'home.folder.cannotOpen': '无法打开文件夹',
-      }
-      return translations[key] || key
-    },
-  }),
-}))
+// 注意：不再 mock react-i18next，直接使用测试环境已锁定为 zh-CN 的真实 i18n，
+// 这样断言的是真实译文，能及时发现 key 变更。
 
 // Mock openFolder API
 vi.mock('@/mocks/home', () => ({
@@ -66,10 +55,11 @@ describe('FolderShortcutCard 组件', () => {
       expect(icon).toBeInTheDocument()
     })
 
-    it('当路径为空时应该显示"路径未设置"', () => {
+    it('当路径为空时应该显示"请先添加环境"提示', () => {
       const emptyPathShortcut = { ...mockShortcut, path: '' }
       renderWithDnd({ shortcut: emptyPathShortcut })
-      expect(screen.getByText('路径未设置')).toBeInTheDocument()
+      // 组件用 home.folder.addEnvFirst 文案，而不是旧的"路径未设置"
+      expect(screen.getByText('请先添加环境')).toBeInTheDocument()
     })
   })
 
@@ -124,7 +114,7 @@ describe('FolderShortcutCard 组件', () => {
         fireEvent.click(card)
       }
 
-      expect(onError).toHaveBeenCalledWith('路径未设置')
+      expect(onError).toHaveBeenCalledWith('请先添加环境')
     })
 
     it('打开文件夹失败时应该调用 onError', async () => {
@@ -165,22 +155,25 @@ describe('FolderShortcutCard 组件', () => {
   })
 
   describe('拖拽功能', () => {
-    it('应该显示拖拽手柄', () => {
+    it('整张卡片应该作为拖拽手柄', () => {
       const { container } = renderWithDnd({ shortcut: mockShortcut })
-      
-      // 查找 GripVertical 图标
-      const gripIcon = container.querySelector('.group-hover\\:opacity-100')
-      expect(gripIcon).toBeInTheDocument()
+
+      // 组件已移除独立的 GripVertical 图标，改为整卡可拖拽
+      // @dnd-kit 会给卡片注入 role="button" 与 aria-roledescription="sortable"
+      const card = container.firstChild as HTMLElement
+      expect(card).toHaveAttribute('role', 'button')
+      expect(card).toHaveAttribute('aria-roledescription', 'sortable')
+      expect(container.querySelector('.lucide-grip-vertical')).not.toBeInTheDocument()
     })
 
-    it('拖拽覆盖层不应该显示拖拽手柄', () => {
+    it('拖拽覆盖层也应该保持可拖拽语义', () => {
       const { container } = renderWithDnd({ 
         shortcut: mockShortcut, 
         isDragOverlay: true 
       })
       
-      const gripIcon = container.querySelector('.group-hover\\:opacity-100')
-      expect(gripIcon).not.toBeInTheDocument()
+      const card = container.firstChild as HTMLElement
+      expect(card).toHaveAttribute('aria-roledescription', 'sortable')
     })
 
     it('拖拽覆盖层应该有特殊样式', () => {
@@ -201,14 +194,18 @@ describe('FolderShortcutCard 组件', () => {
       
       const card = container.firstChild as HTMLElement
       expect(card.className).toContain('hover:shadow-lg')
-      expect(card.className).toContain('hover:border-blue-300')
+      // 悬停边框改用语义 token hover:border-border
+      expect(card.className).toContain('hover:border-border')
     })
 
-    it('应该包含深色主题样式', () => {
+    it('应该使用语义化主题色（深浅色自适应）', () => {
       const { container } = renderWithDnd({ shortcut: mockShortcut })
       
+      // 组件不再使用 dark: 前缀类，改用随主题切换的语义 token
       const card = container.firstChild as HTMLElement
-      expect(card.className).toContain('dark:hover:border-blue-600')
+      expect(card.className).toContain('bg-surface-hover')
+      expect(card.className).toContain('border-border-subtle')
+      expect(card.className).not.toContain('dark:')
     })
 
     it('图标容器应该有悬停缩放效果', () => {

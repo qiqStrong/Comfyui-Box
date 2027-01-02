@@ -180,7 +180,8 @@ describe('SystemMonitorGrid 组件逻辑测试', () => {
 
     it('百分比类型应该使用%单位', () => {
       const percentageItems = monitorItems.filter(item => item.unit === '%')
-      expect(percentageItems).toHaveLength(6)
+      // VRAM / 内存 / 虚拟内存 / CPU占用 / GPU占用 共 5 项使用百分比
+      expect(percentageItems).toHaveLength(5)
     })
 
     it('功率类型应该使用W单位', () => {

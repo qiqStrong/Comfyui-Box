@@ -511,9 +511,10 @@ describe('InstallProgressModal', () => {
         />
       )
 
-      // 等待进入安装依赖阶段
+      // 等待进入安装依赖阶段：阶段文案与当前包名现在分别渲染在两个元素里
       await waitFor(() => {
-        expect(screen.getByText('正在安装 numpy...')).toBeInTheDocument()
+        expect(screen.getByText('正在安装依赖...')).toBeInTheDocument()
+        expect(screen.getByText('numpy')).toBeInTheDocument()
       })
     })
   })
@@ -719,8 +720,9 @@ describe('InstallProgressModal', () => {
         }
       })
 
-      // Mock console.log to verify log opening
-      const consoleLogSpy = vi.spyOn(console, 'log')
+      // Mock pywebview 的日志打开接口（组件通过它调后端，而不是 console.log）
+      const openLogFile = vi.fn().mockResolvedValue({ success: true })
+      ;(window as any).pywebview = { api: { open_log_file: openLogFile } }
 
       render(
         <InstallProgressModal
@@ -741,10 +743,12 @@ describe('InstallProgressModal', () => {
       const logButton = screen.getByRole('button', { name: /查看日志/i })
       await user.click(logButton)
 
-      // 应该尝试打开日志文件
-      expect(consoleLogSpy).toHaveBeenCalledWith('打开日志文件:', mockLogPath)
+      // 应该用任务日志路径调用后端打开接口
+      await waitFor(() => {
+        expect(openLogFile).toHaveBeenCalledWith(mockLogPath)
+      })
 
-      consoleLogSpy.mockRestore()
+      delete (window as any).pywebview
     })
   })
 

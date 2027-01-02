@@ -182,7 +182,9 @@ describe('GitConcurrencySetting', () => {
       const input = screen.getByRole('spinbutton')
       fireEvent.change(input, { target: { value: '0' } })
       
-      expect(input).toHaveClass('border-red-500')
+      // 项目已迁移到语义 token：错误态使用 border-danger / focus:ring-danger
+      expect(input).toHaveClass('border-danger')
+      expect(input).toHaveClass('focus:ring-danger')
     })
 
     it('应该在有警告时应用警告样式', () => {
@@ -192,7 +194,9 @@ describe('GitConcurrencySetting', () => {
       const input = screen.getByRole('spinbutton')
       fireEvent.change(input, { target: { value: '50' } })
       
-      expect(input).toHaveClass('border-yellow-500')
+      // 警告态使用语义 token：border-warning / focus:ring-warning
+      expect(input).toHaveClass('border-warning')
+      expect(input).toHaveClass('focus:ring-warning')
     })
 
     it('应该支持自定义 className', () => {

@@ -335,8 +335,13 @@ describe('useFolderShortcutStore', () => {
       // 加载默认配置
       await store.loadShortcuts()
       
-      // 模拟环境配置
+      // 模拟环境配置。
+      // 必须带 general：syncDefaultPaths 用 env.general 作存在性守卫，
+      // 缺失会走「清空默认路径」分支而不是同步。
       const mockEnv = {
+        general: {
+          comfyuiPath: 'C:\\ComfyUI'
+        },
         acceleration: {
           inputDirectory: 'C:\\ComfyUI\\input',
           outputDirectory: 'C:\\ComfyUI\\output',
@@ -368,6 +373,9 @@ describe('useFolderShortcutStore', () => {
       
       // 同步路径
       const mockEnv = {
+        general: {
+          comfyuiPath: 'C:\\New'
+        },
         acceleration: {
           inputDirectory: 'C:\\New\\input',
           outputDirectory: 'C:\\New\\output',

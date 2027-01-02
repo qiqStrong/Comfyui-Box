@@ -25,9 +25,9 @@ export const DependencyBadge: React.FC<DependencyBadgeProps> = ({ show }) => {
         onMouseLeave={() => setIsHovered(false)}
       >
         <div className="relative">
-          <AlertCircle className="size-3.5 animate-pulse text-orange-500" />
+          <AlertCircle className="size-3.5 animate-pulse text-warning" />
           <span className="absolute inset-0 animate-ping">
-            <AlertCircle className="size-3.5 text-orange-500 opacity-75" />
+            <AlertCircle className="size-3.5 text-warning opacity-75" />
           </span>
         </div>
       </div>

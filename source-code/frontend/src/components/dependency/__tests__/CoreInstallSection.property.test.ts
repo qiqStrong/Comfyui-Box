@@ -5,33 +5,82 @@
  * 
  * 属性 5: CUDA 版本检测与 PyTorch 版本关联
  * 验证需求: 3.1, 3.3, 3.4
+ *
+ * 说明：store 的 isDevelopment() 在 window.pywebview.api 缺失时会走「开发 Mock」分支，
+ * 每个操作都带 500~2000ms 的人为 setTimeout 等待；属性测试要跑 100 轮，
+ * 累计等待会远超 60s 的测试超时。因此这里显式 mock window.pywebview.api，
+ * 让 store 走真实的桥接调用分支（无 artificial delay），同时覆盖真实调用契约。
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { test, fc } from '@fast-check/vitest'
 import { useDependencyStore } from '@/stores/useDependencyStore'
 
+/**
+ * 重置 store 数据状态（不影响 actions）。
+ *
+ * test.prop 会在一个 vitest 测试内跑 numRuns 次迭代，describe 级 beforeEach
+ * 只执行一次，因此必须在每次迭代开头显式重置，避免日志跨迭代累积。
+ */
+const resetStore = () => {
+  useDependencyStore.setState({
+    currentEnvId: null,
+    logs: [],
+    isExecuting: false,
+    envInfo: null,
+    cudaVersion: '',
+    pytorchVersions: [],
+    selectedPytorchVersion: '',
+    packageName: '',
+    packageVersions: [],
+    selectedVersion: '',
+    installMode: 'install',
+    requirementsFile: null,
+    aiAnalysisOpen: false,
+    aiAnalysisContent: '',
+    aiAnalysisStreaming: false,
+    mirrorSource: 'official'
+  })
+}
+
+/**
+ * 安装 window.pywebview 桥接 mock，使 store 走生产分支。
+ */
+const installBridgeMock = () => {
+  // @ts-expect-error - 测试环境需要模拟全局对象
+  window.pywebview = {
+    api: {
+      dependency_detect_cuda_version: vi.fn().mockResolvedValue({
+        success: true,
+        cuda_version: '12.1',
+        available_versions: ['13.1', '13.0', '12.8', '12.6', '12.4', '12.1', '11.8', 'CPU']
+      }),
+      dependency_fetch_pytorch_versions: vi.fn().mockResolvedValue({
+        success: true,
+        versions: ['2.1.0', '2.0.1', '2.0.0', '1.13.1']
+      }),
+      dependency_install_pytorch: vi.fn().mockResolvedValue({
+        success: true
+      }),
+      dependency_detect_environment: vi.fn().mockResolvedValue({
+        success: true,
+        env_info: {
+          python_path: 'C:/Projects/ComfyUI/python_embeded/python.exe',
+          python_version: '3.11.5',
+          pip_version: '23.2.1',
+          is_venv: true,
+          venv_path: 'C:/Projects/ComfyUI/python_embeded',
+          windows_version: 'Windows 11 Pro'
+        }
+      })
+    }
+  }
+}
+
 describe('CoreInstallSection - 属性测试', () => {
   beforeEach(() => {
     // 重置 store 状态
-    useDependencyStore.setState({
-      currentEnvId: null,
-      logs: [],
-      isExecuting: false,
-      envInfo: null,
-      cudaVersion: '',
-      pytorchVersions: [],
-      selectedPytorchVersion: '',
-      packageName: '',
-      packageVersions: [],
-      selectedVersion: '',
-      installMode: 'install',
-      requirementsFile: null,
-      aiAnalysisOpen: false,
-      aiAnalysisContent: '',
-      aiAnalysisStreaming: false,
-      mirrorSource: 'official'
-    })
+    resetStore()
   })
 
   /**
@@ -52,6 +101,8 @@ describe('CoreInstallSection - 属性测试', () => {
   ], { numRuns: 100 })(
     '对于任意 CUDA 版本，应构造正确的 PyTorch index-url',
     async (cudaVersion) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 设置 CUDA 版本
@@ -101,6 +152,8 @@ describe('CoreInstallSection - 属性测试', () => {
   ], { numRuns: 100 })(
     '安装 PyTorch 时应包含对应版本的 torchaudio 和 torchvision',
     async ({ pytorchVersion, cudaVersion }) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 设置环境
@@ -147,6 +200,8 @@ describe('CoreInstallSection - 属性测试', () => {
   ], { numRuns: 100 })(
     'CUDA 版本检测应该返回一致的结果',
     async (runCount) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 多次检测 CUDA 版本（开发环境会使用 Mock）
@@ -186,6 +241,8 @@ describe('CoreInstallSection - 属性测试', () => {
   ], { numRuns: 100 })(
     'PyTorch 版本列表应该非空且格式正确',
     async (cudaVersion) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 查询 PyTorch 版本（开发环境会使用 Mock）
@@ -231,6 +288,8 @@ describe('CoreInstallSection - 属性测试', () => {
   ], { numRuns: 100 })(
     '无 CUDA 环境应该提供 CPU 版本的 PyTorch',
     async (cudaVersion) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 检测 CUDA 版本（开发环境会使用 Mock）
@@ -273,6 +332,8 @@ describe('CoreInstallSection - 属性测试', () => {
   ], { numRuns: 50 })(
     '相同参数的安装命令应该产生一致的行为',
     async ({ pytorchVersion, cudaVersion, installCount }) => {
+      resetStore()
+      installBridgeMock()
       const store = useDependencyStore.getState()
       
       // 设置环境

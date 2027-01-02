@@ -1,6 +1,6 @@
 # Bridge API 领域分层（api-domains）
 
-> 状态：六域全部迁移完成；`api.py` 仅剩组合根与生命周期接线（214 行，2026-12-23 复核）。
+> 状态：七域全部迁移完成；`api.py` 仅剩组合根与生命周期接线（214 行，2026-12-24 复核）。
 > 原则：单维度、MECE、最多 3 层。
 
 ## 分层结构
@@ -12,13 +12,13 @@
 ```
 
 - 唯一维度：**业务能力归属**（一个能力只能属于一个域，跨域调用不新增暴露路由）。
-- 前端入口保持扁平：`window.pywebview.api.<method>()`；`Api` 继承六个 `*Routes` Mixin，
+- 前端入口保持扁平：`window.pywebview.api.<method>()`；`Api` 继承七个 `*Routes` Mixin，
   pywebview 按 `dir()` 扫描实例，继承方法同样暴露，方法名与签名不变。
 - 领域对象由 `Api` 以私有属性持有（`self._xxx_domain`），避免被 pywebview 递归暴露为嵌套命名空间。
 - `Api` 自身只保留：`__init__`（控制器/领域对象创建与注入）、`set_window`（生命周期接线）、
   少量兼容属性/私有包装（`_comfyui_process`、`_frontend_heartbeat_received`、`_restart_requested`、`_get_window_hwnd`）。
 
-## 六大领域
+## 七大领域
 
 | 领域 | 路由文件 | 领域文件 / 类 | 公共方法 |
 |---|---|---|---|
@@ -28,8 +28,9 @@
 | 应用设置与维护 | `routes/system_routes.py` | `domains/system_domain.py` / `SystemDomain` | 68 |
 | 环境与运行时 | `routes/environment_routes.py` | `domains/environment_domain.py` / `EnvironmentDomain` | 97 |
 | 窗口与桌面外壳 | `routes/window_routes.py` | `domains/window_domain.py` / `WindowDomain` | 60 |
+| Tela 引擎配置 | `routes/tela_routes.py` | `domains/tela_domain.py` / `TelaDomain` | 20 |
 
-合计 **424** 个公共方法（2026-12-23 实测：按各领域类非下划线方法统计，契约测试逐方法校验）。
+合计 **444** 个公共方法（2026-12-24 实测：按各领域类非下划线方法统计，契约测试逐方法校验）。
 
 边界规则：
 
@@ -39,7 +40,8 @@
 - 版本/依赖/救援/ComfyUI 启停都在环境域（都是维护 ComfyUI 运行环境）；
 - 通用桌面壳能力（窗口/托盘/对话框/图片另存/iframe/监控窗/快捷方式/应用信息/`open_log_file`/`open_html_preview`（工作台空白弹窗内容写临时页并打开））归窗口与桌面外壳域；
 - 插件任务队列（安装/更新/切换/卸载/启停/依赖/远端/批量更新的异步提交 `submit_*`、队列快照 `get_plugin_tasks` / `get_install_tasks`、取消 `cancel_plugin_task`）归插件域；
-- 百度翻译用量查询 `get_baidu_usage` 与翻译设置、翻译执行同属应用设置与维护域。
+- 百度翻译用量查询 `get_baidu_usage` 与翻译设置、翻译执行同属应用设置与维护域；
+- Tela 引擎的安装/更新、参数配置与模型目录管理归 Tela 引擎配置域（不并入环境域：tela 是独立引擎，不维护 ComfyUI 运行环境）。
 
 ## 跨域与状态约定
 
@@ -85,4 +87,4 @@
 
 - `source-code/scripts/check_undefined_names.py`：离线 F821 等价扫描（backend/src + main.py），CI `quality.yml` 执行；
 - `source-code/backend/tests/unit/bridge/test_domains_contract.py`：除结构/签名外，使用 `MagicMock` 领域对象逐一
-  调用全部 424 个路由方法，校验仅访问领域对象、参数完整透传、返回值透传。
+  调用全部 444 个路由方法，校验仅访问领域对象、参数完整透传、返回值透传。

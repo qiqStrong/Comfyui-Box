@@ -47,7 +47,7 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.gitInfoFetchFailed')).toBeInTheDocument();
+        expect(screen.getByText('Git 信息获取失败')).toBeInTheDocument();
         expect(screen.getByText(/测试插件/)).toBeInTheDocument();
       });
     });
@@ -59,14 +59,14 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.gitInfoFetchFailed')).toBeInTheDocument();
+        expect(screen.getByText('Git 信息获取失败')).toBeInTheDocument();
       });
       
       const closeButton = screen.getByRole('button', { name: /close/i });
       fireEvent.click(closeButton);
       
       await waitFor(() => {
-        expect(screen.queryByText('plugin.gitError.gitInfoFetchFailed')).not.toBeInTheDocument();
+        expect(screen.queryByText('Git 信息获取失败')).not.toBeInTheDocument();
       });
     });
   });
@@ -171,12 +171,12 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText(/plugin.gitError.possibleCauses/)).toBeInTheDocument();
+        expect(screen.getByText('可能的原因:')).toBeInTheDocument();
         expect(screen.getByText('原因1')).toBeInTheDocument();
         expect(screen.getByText('原因2')).toBeInTheDocument();
         expect(screen.getByText('原因3')).toBeInTheDocument();
         
-        expect(screen.getByText(/plugin.gitError.suggestedAction/)).toBeInTheDocument();
+        expect(screen.getByText('建议操作:')).toBeInTheDocument();
         expect(screen.getByText('解决方案1')).toBeInTheDocument();
         expect(screen.getByText('解决方案2')).toBeInTheDocument();
         expect(screen.getByText('解决方案3')).toBeInTheDocument();
@@ -217,9 +217,9 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.networkUnstable')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.remoteSlow')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.checkNetwork')).toBeInTheDocument();
+        expect(screen.getByText('网络连接不稳定')).toBeInTheDocument();
+        expect(screen.getByText('远程仓库响应缓慢')).toBeInTheDocument();
+        expect(screen.getByText('检查网络连接')).toBeInTheDocument();
       });
     });
 
@@ -230,8 +230,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.gitRepoCorrupted')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.folderPermission')).toBeInTheDocument();
+        expect(screen.getByText('Git 仓库损坏或不完整')).toBeInTheDocument();
+        expect(screen.getByText('文件夹权限不足')).toBeInTheDocument();
       });
     });
 
@@ -242,9 +242,9 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.cannotConnect')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.dnsFailed')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.sslCertIssue')).toBeInTheDocument();
+        expect(screen.getByText('无法连接到远程仓库')).toBeInTheDocument();
+        expect(screen.getByText('DNS 解析失败')).toBeInTheDocument();
+        expect(screen.getByText('SSL 证书问题')).toBeInTheDocument();
       });
     });
 
@@ -255,8 +255,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.gitRepoCorrupted')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.emptyRepo')).toBeInTheDocument();
+        expect(screen.getByText('Git 仓库损坏或不完整')).toBeInTheDocument();
+        expect(screen.getByText('仓库没有任何提交记录（空仓库）')).toBeInTheDocument();
       });
     });
 
@@ -267,8 +267,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.noRemote')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.remoteCorrupted')).toBeInTheDocument();
+        expect(screen.getByText('仓库没有配置远端地址')).toBeInTheDocument();
+        expect(screen.getByText('远端配置损坏')).toBeInTheDocument();
       });
     });
 
@@ -279,8 +279,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.branchNotExist')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.noUpstream')).toBeInTheDocument();
+        expect(screen.getByText('指定的分支不存在')).toBeInTheDocument();
+        expect(screen.getByText('未配置上游分支')).toBeInTheDocument();
       });
     });
 
@@ -291,8 +291,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.noCommits')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.commitCorrupted')).toBeInTheDocument();
+        expect(screen.getByText('仓库没有任何提交记录')).toBeInTheDocument();
+        expect(screen.getByText('提交对象损坏')).toBeInTheDocument();
       });
     });
 
@@ -303,8 +303,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.authFailed')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.tokenExpired')).toBeInTheDocument();
+        expect(screen.getByText('用户名或密码错误')).toBeInTheDocument();
+        expect(screen.getByText('访问令牌过期')).toBeInTheDocument();
       });
     });
 
@@ -315,8 +315,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.conflictChanges')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.unstagedChanges')).toBeInTheDocument();
+        expect(screen.getByText('本地和远程有冲突的更改')).toBeInTheDocument();
+        expect(screen.getByText('存在未暂存的更改')).toBeInTheDocument();
       });
     });
 
@@ -327,8 +327,8 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.viewDetailLog')).toBeInTheDocument();
-        expect(screen.getByText('plugin.gitError.tryFetch')).toBeInTheDocument();
+        expect(screen.getByText('查看下方的详细日志')).toBeInTheDocument();
+        expect(screen.getByText('尝试重新获取')).toBeInTheDocument();
       });
     });
   });
@@ -341,12 +341,12 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.detailedLog')).toBeInTheDocument();
+        expect(screen.getByText('详细日志')).toBeInTheDocument();
       });
       
       expect(screen.queryByText('详细的错误日志信息')).not.toBeInTheDocument();
       
-      const detailButton = screen.getByText('plugin.gitError.detailedLog');
+      const detailButton = screen.getByText('详细日志');
       fireEvent.click(detailButton);
       
       await waitFor(() => {
@@ -370,7 +370,7 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.retry')).toBeInTheDocument();
+        expect(screen.getByText('重试')).toBeInTheDocument();
       });
     });
 
@@ -382,15 +382,15 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.retry')).toBeInTheDocument();
+        expect(screen.getByText('重试')).toBeInTheDocument();
       });
       
-      const retryButton = screen.getByText('plugin.gitError.retry');
+      const retryButton = screen.getByText('重试');
       fireEvent.click(retryButton);
       
       await waitFor(() => {
         expect(onRetry).toHaveBeenCalledTimes(1);
-        expect(screen.queryByText('plugin.gitError.gitInfoFetchFailed')).not.toBeInTheDocument();
+        expect(screen.queryByText('Git 信息获取失败')).not.toBeInTheDocument();
       });
     });
 
@@ -401,10 +401,10 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.gitInfoFetchFailed')).toBeInTheDocument();
+        expect(screen.getByText('Git 信息获取失败')).toBeInTheDocument();
       });
       
-      expect(screen.queryByText('plugin.gitError.retry')).not.toBeInTheDocument();
+      expect(screen.queryByText('重试')).not.toBeInTheDocument();
     });
   });
 
@@ -416,7 +416,7 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.copyLog')).toBeInTheDocument();
+        expect(screen.getByText('复制日志')).toBeInTheDocument();
       });
     });
   });
@@ -436,7 +436,7 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.noRemote')).toBeInTheDocument();
+        expect(screen.getByText('仓库没有配置远端地址')).toBeInTheDocument();
       });
     });
 
@@ -454,7 +454,7 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.noRemote')).toBeInTheDocument();
+        expect(screen.getByText('仓库没有配置远端地址')).toBeInTheDocument();
       });
     });
 
@@ -472,7 +472,7 @@ describe('GitErrorPopover', () => {
       fireEvent.click(button);
       
       await waitFor(() => {
-        expect(screen.getByText('plugin.gitError.noRemote')).toBeInTheDocument();
+        expect(screen.getByText('仓库没有配置远端地址')).toBeInTheDocument();
       });
     });
   });

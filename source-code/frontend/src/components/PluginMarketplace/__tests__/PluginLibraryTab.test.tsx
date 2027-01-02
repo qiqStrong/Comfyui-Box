@@ -1,15 +1,21 @@
 /* eslint-disable no-restricted-syntax */
 /**
  * PluginLibraryTab 组件单元测试
- * 
+ *
  * 测试内容：
  * - 插件列表加载
- * - 搜索功能
- * - 分页加载
+ * - 搜索功能（含相关性排序）
+ * - 拓展检索
+ * - 分页
  * - GitHub 直接安装
+ * - 详情弹窗
  * - 错误处理
- * 
+ *
  * 验证需求：1.1, 4.2, 4.3, 3.4, 3.5
+ *
+ * 说明：组件已从"无限滚动 + 直接渲染 PluginCard"改版为
+ * "虚拟网格（VirtualPluginGrid）+ 显式分页"，因此这里 mock 掉虚拟网格，
+ * 让 jsdom 里也能断言卡片数量与安装按钮状态。
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -23,77 +29,43 @@ import type { Plugin } from '@/types/plugin-marketplace'
 vi.mock('@/services/pluginMarketplaceService', () => ({
   pluginMarketplaceService: {
     getPlugins: vi.fn(),
+    refreshPlugins: vi.fn(),
+    extendedSearchPlugins: vi.fn(),
+    getInstalledPluginsStatus: vi.fn(),
   }
 }))
 
-// Mock UI 组件
-vi.mock('@/components/ui/Input', () => ({
-  Input: ({ value, onChange, onKeyPress, placeholder, className, ...props }: any) => (
-    <input
-      data-testid="input"
-      value={value}
-      onChange={onChange}
-      onKeyPress={onKeyPress}
-      placeholder={placeholder}
-      className={className}
-      {...props}
-    />
-  ),
+// Mock 环境 store，避免真实 store 触发后端调用
+vi.mock('@/stores/useEnvStore', () => ({
+  useEnvStore: () => ({ currentEnvId: null })
 }))
 
-vi.mock('@/components/ui/Button', () => ({
-  Button: ({ children, onClick, disabled, variant, className, ...props }: any) => (
-    <button
-      data-testid="button"
-      onClick={onClick}
-      disabled={disabled}
-      data-variant={variant}
-      className={className}
-      {...props}
-    >
-      {children}
-    </button>
-  ),
-}))
-
-vi.mock('@/components/ui/alert', () => ({
-  Alert: ({ children, variant, className }: any) => (
-    <div data-testid="alert" data-variant={variant} className={className}>
-      {children}
+// Mock 虚拟网格：直接铺平渲染，便于断言数量与安装按钮状态
+vi.mock('../VirtualPluginGrid', () => ({
+  VirtualPluginGrid: ({ plugins, onInstall, installingPluginNames, onShowMore }: any) => (
+    <div data-testid="plugin-grid">
+      {plugins.map((plugin: any) => {
+        const isInstalling = (installingPluginNames || []).includes(plugin.name)
+        return (
+          <div key={plugin.name} data-testid="plugin-card" data-plugin-name={plugin.name}>
+            <h3>{plugin.name}</h3>
+            <p>{plugin.description}</p>
+            <button
+              data-testid={`install-${plugin.name}`}
+              onClick={() => onInstall(plugin)}
+              disabled={isInstalling}
+            >
+              {isInstalling ? '正在安装...' : '安装'}
+            </button>
+            <button data-testid={`more-${plugin.name}`} onClick={() => onShowMore?.(plugin)}>
+              阅读详情
+            </button>
+          </div>
+        )
+      })}
     </div>
-  ),
-  AlertDescription: ({ children, className }: any) => (
-    <div data-testid="alert-description" className={className}>
-      {children}
-    </div>
-  ),
+  )
 }))
-
-// Mock PluginCard 组件
-vi.mock('../PluginCard', () => ({
-  PluginCard: ({ plugin, onInstall, isInstalling }: any) => (
-    <div data-testid="plugin-card" data-plugin-name={plugin.name}>
-      <h3>{plugin.name}</h3>
-      <p>{plugin.description}</p>
-      <button
-        data-testid={`install-${plugin.name}`}
-        onClick={() => onInstall(plugin)}
-        disabled={isInstalling}
-      >
-        {isInstalling ? '安装中...' : '安装'}
-      </button>
-    </div>
-  ),
-}))
-
-// Mock IntersectionObserver
-class MockIntersectionObserver {
-  observe = vi.fn()
-  disconnect = vi.fn()
-  unobserve = vi.fn()
-}
-
-global.IntersectionObserver = MockIntersectionObserver as any
 
 describe('PluginLibraryTab', () => {
   // 创建测试用的插件数据
@@ -105,6 +77,7 @@ describe('PluginLibraryTab', () => {
     updated_at: '2024-01-15T10:30:45Z',
     node_count: index,
     is_installed: false,
+    install_status: 'not_installed',
     author: `Author ${index}`,
     stars: index * 10,
     downloads: index * 100,
@@ -122,12 +95,41 @@ describe('PluginLibraryTab', () => {
     installingPluginNames: [] as string[],
   }
 
+  /** 搜索框 / GitHub 输入框 */
+  const getSearchInput = () => screen.getByPlaceholderText(/搜索名称或描述/)
+  const getGithubInput = () => screen.getByPlaceholderText(/输入 GitHub 仓库地址/)
+
   beforeEach(() => {
     vi.clearAllMocks()
+
+    // jsdom 未实现 Element.scrollTo，翻页时组件会调用它
+    if (!Element.prototype.scrollTo) {
+      Element.prototype.scrollTo = vi.fn() as any
+    }
+
+    // jsdom 的 getBoundingClientRect 恒为 0，会让组件一直停在"测量容器"阶段，
+    // 这里给一个固定尺寸让虚拟网格渲染出来
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 1200,
+      height: 800,
+      top: 0,
+      left: 0,
+      right: 1200,
+      bottom: 800,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect)
+
+    vi.mocked(pluginMarketplaceService.getInstalledPluginsStatus).mockResolvedValue({
+      success: true,
+      installed_plugins: [],
+      disabled_plugins: [],
+    })
   })
 
   afterEach(() => {
-    vi.clearAllMocks()
+    vi.restoreAllMocks()
   })
 
   describe('插件列表加载 - 需求 1.1', () => {
@@ -172,7 +174,7 @@ describe('PluginLibraryTab', () => {
       // 等待加载完成
       await waitFor(() => {
         expect(screen.queryByText('加载插件列表中...')).not.toBeInTheDocument()
-      }, { timeout: 200 })
+      }, { timeout: 500 })
     })
 
     it('应该在加载失败时显示错误提示', async () => {
@@ -183,10 +185,21 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 应该显示错误提示
+      // 应该显示后端回传的错误信息
       await waitFor(() => {
-        expect(screen.getByTestId('alert')).toBeInTheDocument()
         expect(screen.getByText('网络连接失败')).toBeInTheDocument()
+      })
+    })
+
+    it('加载失败但没有错误信息时应该回退到默认文案', async () => {
+      vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
+        success: false,
+      })
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getByText('加载插件列表失败')).toBeInTheDocument()
       })
     })
 
@@ -201,6 +214,7 @@ describe('PluginLibraryTab', () => {
       // 应该显示空列表提示
       await waitFor(() => {
         expect(screen.getByText('暂无插件数据')).toBeInTheDocument()
+        expect(screen.getByText('请稍后重试或检查网络连接')).toBeInTheDocument()
       })
     })
 
@@ -214,6 +228,33 @@ describe('PluginLibraryTab', () => {
       // 应该显示错误提示
       await waitFor(() => {
         expect(screen.getByText('加载插件列表失败，请稍后重试')).toBeInTheDocument()
+      })
+    })
+
+    it('缓存过期时应该先展示旧列表再后台刷新', async () => {
+      const cached = createMockPlugins(3)
+      vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
+        success: true,
+        plugins: cached,
+        stale: true,
+        cached_at: Math.floor(Date.now() / 1000) - 3600,
+      })
+      vi.mocked(pluginMarketplaceService.refreshPlugins).mockResolvedValue({
+        success: true,
+        plugins: createMockPlugins(4),
+        stale: false,
+        cached_at: Math.floor(Date.now() / 1000),
+      })
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      // 缓存过期会触发一次静默的后台刷新
+      await waitFor(() => {
+        expect(pluginMarketplaceService.refreshPlugins).toHaveBeenCalled()
+      })
+      // 后台刷新完成后列表被替换为最新数据
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
       })
     })
   })
@@ -243,15 +284,9 @@ describe('PluginLibraryTab', () => {
         expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
       })
 
-      // 输入搜索关键词
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0] // 第一个是搜索框
-      await user.type(searchInput, 'ComfyUI')
-
-      // 点击查询按钮
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
-      await user.click(searchButton!)
+      // 输入搜索关键词并点击搜索按钮
+      await user.type(getSearchInput(), 'ComfyUI')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
 
       // 应该只显示匹配的插件
       await waitFor(() => {
@@ -265,20 +300,12 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
         expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
       })
 
-      // 输入搜索关键词
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0]
-      await user.type(searchInput, 'manager')
-
-      // 点击查询按钮
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
-      await user.click(searchButton!)
+      await user.type(getSearchInput(), 'manager')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
 
       // 应该只显示匹配的插件
       await waitFor(() => {
@@ -288,30 +315,60 @@ describe('PluginLibraryTab', () => {
       })
     })
 
+    it('应该支持按作者和标签搜索', async () => {
+      const user = userEvent.setup()
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
+      })
+
+      await user.type(getSearchInput(), 'Author 4')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
+
+      await waitFor(() => {
+        const cards = screen.getAllByTestId('plugin-card')
+        expect(cards).toHaveLength(1)
+        expect(cards[0]).toHaveAttribute('data-plugin-name', 'Custom Nodes')
+      })
+    })
+
     it('应该支持不区分大小写的搜索', async () => {
       const user = userEvent.setup()
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
         expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
       })
 
       // 输入小写搜索关键词
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0]
-      await user.type(searchInput, 'comfyui')
-
-      // 点击查询按钮
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
-      await user.click(searchButton!)
+      await user.type(getSearchInput(), 'comfyui')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
 
       // 应该匹配到大写的 ComfyUI
       await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card').length).toBeGreaterThan(0)
+      })
+    })
+
+    it('应该按相关性排序（名称匹配优先于简介匹配）', async () => {
+      const user = userEvent.setup()
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
+      })
+
+      await user.type(getSearchInput(), 'ComfyUI')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
+
+      await waitFor(() => {
         const cards = screen.getAllByTestId('plugin-card')
-        expect(cards.length).toBeGreaterThan(0)
+        // 名称包含 ComfyUI 的排在只在简介里命中的前面
+        expect(cards[0]).toHaveAttribute('data-plugin-name', 'ComfyUI-Manager')
       })
     })
 
@@ -320,25 +377,20 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
         expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
       })
 
       // 输入不存在的关键词
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0]
-      await user.type(searchInput, 'nonexistent')
+      await user.type(getSearchInput(), 'nonexistent')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
 
-      // 点击查询按钮
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
-      await user.click(searchButton!)
-
-      // 应该显示"未找到匹配的插件"提示
+      // 应该显示"未找到匹配的插件"提示 + 拓展检索引导
       await waitFor(() => {
         expect(screen.getByText('未找到匹配的插件')).toBeInTheDocument()
-        expect(screen.getByText('请尝试其他搜索关键词')).toBeInTheDocument()
+        expect(
+          screen.getByText('初步检索无结果，可点击右上角「拓展检索」按钮去 GitHub 搜索更多。')
+        ).toBeInTheDocument()
       })
     })
 
@@ -347,31 +399,20 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
         expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
       })
 
-      // 输入搜索关键词
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0]
-      await user.type(searchInput, 'ComfyUI')
+      await user.type(getSearchInput(), 'ComfyUI')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
 
-      // 点击查询按钮
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
-      await user.click(searchButton!)
-
-      // 等待过滤完成
       await waitFor(() => {
         expect(screen.getAllByTestId('plugin-card').length).toBeLessThan(4)
       })
 
-      // 清空搜索框
-      await user.clear(searchInput)
-
-      // 再次点击查询按钮
-      await user.click(searchButton!)
+      // 清空搜索框后再次搜索
+      await user.clear(getSearchInput())
+      await user.click(screen.getByRole('button', { name: '搜索' }))
 
       // 应该显示所有插件
       await waitFor(() => {
@@ -379,20 +420,41 @@ describe('PluginLibraryTab', () => {
       })
     })
 
+    it('点击"取消搜索"应该清空关键词并恢复全部插件', async () => {
+      const user = userEvent.setup()
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
+      })
+
+      await user.type(getSearchInput(), 'ComfyUI')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card').length).toBeLessThan(4)
+      })
+
+      await user.click(screen.getByRole('button', { name: '取消搜索' }))
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
+      })
+      expect(getSearchInput()).toHaveValue('')
+    })
+
     it('应该支持回车键触发搜索', async () => {
       const user = userEvent.setup()
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
         expect(screen.getAllByTestId('plugin-card')).toHaveLength(4)
       })
 
       // 输入搜索关键词并按回车
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0]
-      await user.type(searchInput, 'manager{Enter}')
+      await user.type(getSearchInput(), 'manager{Enter}')
 
       // 应该触发搜索
       await waitFor(() => {
@@ -402,7 +464,79 @@ describe('PluginLibraryTab', () => {
     })
   })
 
-  describe('分页加载 - 需求 3.4, 3.5', () => {
+  describe('拓展检索', () => {
+    beforeEach(() => {
+      vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
+        success: true,
+        plugins: [createMockPlugin(1)],
+      })
+    })
+
+    it('点击拓展检索应该调用 GitHub 搜索并展示未收录插件', async () => {
+      const user = userEvent.setup()
+      vi.mocked(pluginMarketplaceService.extendedSearchPlugins).mockResolvedValue({
+        success: true,
+        plugins: [
+          {
+            ...createMockPlugin(99),
+            name: 'Extended-Plugin',
+            source: 'extended',
+          },
+        ],
+      })
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(1)
+      })
+
+      await user.type(getSearchInput(), 'anything')
+      await user.click(screen.getByRole('button', { name: /拓展检索/ }))
+
+      await waitFor(() => {
+        expect(pluginMarketplaceService.extendedSearchPlugins).toHaveBeenCalledWith('anything')
+      })
+
+      await waitFor(() => {
+        expect(screen.getByText('Extended-Plugin')).toBeInTheDocument()
+      })
+      expect(screen.getByText('拓展检索结果（市场未收录）')).toBeInTheDocument()
+    })
+
+    it('拓展检索无结果时应该显示空状态', async () => {
+      const user = userEvent.setup()
+      vi.mocked(pluginMarketplaceService.extendedSearchPlugins).mockResolvedValue({
+        success: true,
+        plugins: [],
+      })
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(1)
+      })
+
+      await user.type(getSearchInput(), 'anything')
+      await user.click(screen.getByRole('button', { name: /拓展检索/ }))
+
+      await waitFor(() => {
+        expect(screen.getByText('没有更多插件了')).toBeInTheDocument()
+      })
+    })
+
+    it('没有搜索词时不应该出现拓展检索按钮', async () => {
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(1)
+      })
+
+      expect(screen.queryByRole('button', { name: /拓展检索/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('分页 - 需求 3.4, 3.5', () => {
     it('应该每页显示 20 个插件', async () => {
       const mockPlugins = createMockPlugins(50)
       vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
@@ -419,38 +553,7 @@ describe('PluginLibraryTab', () => {
       })
     })
 
-    it('应该设置 IntersectionObserver 监听滚动', async () => {
-      const mockPlugins = createMockPlugins(50)
-      const observeSpy = vi.fn()
-      
-      // 创建带 spy 的 mock
-      class SpyIntersectionObserver {
-        observe = observeSpy
-        disconnect = vi.fn()
-        unobserve = vi.fn()
-      }
-      
-      global.IntersectionObserver = SpyIntersectionObserver as any
-
-      vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
-        success: true,
-        plugins: mockPlugins,
-      })
-
-      render(<PluginLibraryTab {...defaultProps} />)
-
-      // 等待插件加载完成
-      await waitFor(() => {
-        expect(screen.getAllByTestId('plugin-card')).toHaveLength(30)
-      })
-
-      // 应该调用 IntersectionObserver.observe
-      await waitFor(() => {
-        expect(observeSpy).toHaveBeenCalled()
-      })
-    })
-
-    it('应该在有更多数据时显示"加载更多"指示器', async () => {
+    it('应该显示总数与页码信息', async () => {
       const mockPlugins = createMockPlugins(50)
       vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
         success: true,
@@ -459,28 +562,13 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
-        expect(screen.getByText('加载更多...')).toBeInTheDocument()
+        expect(screen.getByText(/共 50 个插件/)).toBeInTheDocument()
+        expect(screen.getByText(/第 1 \/ 3 页/)).toBeInTheDocument()
       })
     })
 
-    it('应该在加载全部数据后显示提示', async () => {
-      const mockPlugins = createMockPlugins(20) // 少于 30 个
-      vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
-        success: true,
-        plugins: mockPlugins,
-      })
-
-      render(<PluginLibraryTab {...defaultProps} />)
-
-      // 等待插件加载完成
-      await waitFor(() => {
-        expect(screen.getByText(/已加载全部 20 个插件/)).toBeInTheDocument()
-      })
-    })
-
-    it('应该在搜索后重置分页', async () => {
+    it('点击页码应该切换到对应页', async () => {
       const user = userEvent.setup()
       const mockPlugins = createMockPlugins(50)
       vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
@@ -490,27 +578,65 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
-        expect(screen.getAllByTestId('plugin-card')).toHaveLength(30)
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(20)
       })
 
-      // 执行搜索
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0]
-      await user.type(searchInput, 'Plugin 1')
+      await user.click(screen.getByRole('button', { name: '2' }))
 
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
-      await user.click(searchButton!)
-
-      // 搜索后应该重置到第一页
       await waitFor(() => {
         const cards = screen.getAllByTestId('plugin-card')
-        // 匹配 "Plugin 1", "Plugin 10", "Plugin 11", ... "Plugin 19"
-        expect(cards.length).toBeGreaterThan(0)
-        expect(cards.length).toBeLessThanOrEqual(30)
+        expect(cards).toHaveLength(20)
+        expect(cards[0]).toHaveAttribute('data-plugin-name', 'Plugin 21')
       })
+    })
+
+    it('只有一页时不应该显示分页栏', async () => {
+      const mockPlugins = createMockPlugins(20)
+      vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
+        success: true,
+        plugins: mockPlugins,
+      })
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(20)
+      })
+
+      expect(screen.queryByText(/共 20 个插件/)).not.toBeInTheDocument()
+    })
+
+    it('搜索后应该回到第一页', async () => {
+      const user = userEvent.setup()
+      const mockPlugins = createMockPlugins(50)
+      vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
+        success: true,
+        plugins: mockPlugins,
+      })
+
+      render(<PluginLibraryTab {...defaultProps} />)
+
+      await waitFor(() => {
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(20)
+      })
+
+      await user.click(screen.getByRole('button', { name: '2' }))
+      await waitFor(() => {
+        expect(screen.getByText(/第 2 \/ 3 页/)).toBeInTheDocument()
+      })
+
+      await user.type(getSearchInput(), 'Plugin 1')
+      await user.click(screen.getByRole('button', { name: '搜索' }))
+
+      // 过滤后只剩一页（≤20 个），分页栏消失，且从第一页的结果开始展示
+      await waitFor(() => {
+        expect(screen.queryByText(/第 2 \/ 3 页/)).not.toBeInTheDocument()
+      })
+      const cards = screen.getAllByTestId('plugin-card')
+      expect(cards.length).toBeGreaterThan(0)
+      expect(cards.length).toBeLessThanOrEqual(20)
+      expect(cards[0]).toHaveAttribute('data-plugin-name', 'Plugin 1')
     })
   })
 
@@ -533,16 +659,10 @@ describe('PluginLibraryTab', () => {
       })
 
       // 输入无效的 URL
-      const inputs = screen.getAllByTestId('input')
-      const githubInput = inputs[1] // 第二个是 GitHub 输入框
-      await user.type(githubInput, 'invalid-url')
+      await user.type(getGithubInput(), 'invalid-url')
 
       // 点击安装按钮
-      const buttons = screen.getAllByTestId('button')
-      const installButton = buttons.find(btn => 
-        btn.textContent === '安装' && btn.getAttribute('data-variant') === 'secondary'
-      )
-      await user.click(installButton!)
+      await user.click(screen.getByRole('button', { name: '安装' }))
 
       // 应该显示错误提示
       await waitFor(() => {
@@ -559,10 +679,7 @@ describe('PluginLibraryTab', () => {
       })
 
       // GitHub 安装按钮应该被禁用（因为输入为空）
-      const buttons = screen.getAllByTestId('button')
-      const installButton = buttons.find(btn => 
-        btn.textContent === '安装' && btn.getAttribute('data-variant') === 'secondary'
-      )
+      const installButton = screen.getByRole('button', { name: '安装' })
       expect(installButton).toBeDisabled()
     })
 
@@ -572,28 +689,21 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} onInstallStart={onInstallStart} />)
 
-      // 等待加载完成
       await waitFor(() => {
         expect(screen.getByText('暂无插件数据')).toBeInTheDocument()
       })
 
       // 输入有效的 GitHub URL
-      const inputs = screen.getAllByTestId('input')
-      const githubInput = inputs[1]
-      await user.type(githubInput, 'https://github.com/test/test-plugin')
+      await user.type(getGithubInput(), 'https://github.com/test/test-plugin')
 
-      // 点击安装按钮
-      const buttons = screen.getAllByTestId('button')
-      const installButton = buttons.find(btn => 
-        btn.textContent === '安装' && btn.getAttribute('data-variant') === 'secondary'
-      )
-      await user.click(installButton!)
+      await user.click(screen.getByRole('button', { name: '安装' }))
 
       // 应该调用 onInstallStart
       await waitFor(() => {
         expect(onInstallStart).toHaveBeenCalledTimes(1)
         const plugin = onInstallStart.mock.calls[0][0]
         expect(plugin.repository).toBe('https://github.com/test/test-plugin')
+        expect(plugin.name).toBe('test-plugin')
       })
     })
 
@@ -602,44 +712,31 @@ describe('PluginLibraryTab', () => {
 
       render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待加载完成
       await waitFor(() => {
         expect(screen.getByText('暂无插件数据')).toBeInTheDocument()
       })
 
-      // 输入有效的 GitHub URL
-      const inputs = screen.getAllByTestId('input')
-      const githubInput = inputs[1]
-      await user.type(githubInput, 'https://github.com/test/test-plugin')
-
-      // 点击安装按钮
-      const buttons = screen.getAllByTestId('button')
-      const installButton = buttons.find(btn => 
-        btn.textContent === '安装' && btn.getAttribute('data-variant') === 'secondary'
-      )
-      await user.click(installButton!)
+      await user.type(getGithubInput(), 'https://github.com/test/test-plugin')
+      await user.click(screen.getByRole('button', { name: '安装' }))
 
       // 输入框应该被清空
       await waitFor(() => {
-        expect(githubInput).toHaveValue('')
+        expect(getGithubInput()).toHaveValue('')
       })
     })
 
     it('有插件正在安装时仍允许从 GitHub 地址提交其他插件', async () => {
+      const user = userEvent.setup()
+
       render(<PluginLibraryTab {...defaultProps} installingPluginNames={['Some Plugin']} />)
 
-      // 等待加载完成
       await waitFor(() => {
         expect(screen.getByText('暂无插件数据')).toBeInTheDocument()
       })
 
-      const githubInput = screen.getByPlaceholderText(/github/i)
-      await user.type(githubInput, 'https://github.com/owner/AnotherPlugin')
+      await user.type(getGithubInput(), 'https://github.com/owner/AnotherPlugin')
 
-      const buttons = screen.getAllByTestId('button')
-      const installButton = buttons.find(btn => 
-        btn.textContent === '安装' && btn.getAttribute('data-variant') === 'secondary'
-      )
+      const installButton = screen.getByRole('button', { name: '安装' })
       expect(installButton).not.toBeDisabled()
     })
   })
@@ -663,8 +760,7 @@ describe('PluginLibraryTab', () => {
       })
 
       // 点击第一个插件的安装按钮
-      const installButton = screen.getByTestId('install-Plugin 1')
-      await user.click(installButton)
+      await user.click(screen.getByTestId('install-Plugin 1'))
 
       // 应该调用 onInstallStart
       expect(onInstallStart).toHaveBeenCalledTimes(1)
@@ -689,39 +785,42 @@ describe('PluginLibraryTab', () => {
       // 第一个插件的安装按钮应该被禁用
       const installButton = screen.getByTestId('install-Plugin 1')
       expect(installButton).toBeDisabled()
-      expect(installButton).toHaveTextContent('安装中...')
+      expect(installButton).toHaveTextContent('正在安装...')
 
       // 其他插件的安装按钮应该可用
       const installButton2 = screen.getByTestId('install-Plugin 2')
       expect(installButton2).not.toBeDisabled()
     })
-  })
 
-  describe('响应式布局', () => {
-    it('应该应用响应式网格类', async () => {
-      const mockPlugins = createMockPlugins(10)
+    it('点击"阅读详情"应该打开详情弹窗并可关闭', async () => {
+      const user = userEvent.setup()
+      const mockPlugins = createMockPlugins(2)
+
       vi.mocked(pluginMarketplaceService.getPlugins).mockResolvedValue({
         success: true,
         plugins: mockPlugins,
       })
 
-      const { container } = render(<PluginLibraryTab {...defaultProps} />)
+      render(<PluginLibraryTab {...defaultProps} />)
 
-      // 等待插件加载完成
       await waitFor(() => {
-        expect(screen.getAllByTestId('plugin-card')).toHaveLength(10)
+        expect(screen.getAllByTestId('plugin-card')).toHaveLength(2)
       })
 
-      // 查找网格容器
-      const gridContainer = container.querySelector('.grid')
-      expect(gridContainer).toBeInTheDocument()
+      await user.click(screen.getByTestId('more-Plugin 1'))
 
-      // 验证响应式类
-      expect(gridContainer?.className).toContain('grid-cols-1')
-      expect(gridContainer?.className).toContain('sm:grid-cols-2')
-      expect(gridContainer?.className).toContain('md:grid-cols-3')
-      expect(gridContainer?.className).toContain('lg:grid-cols-4')
-      expect(gridContainer?.className).toContain('xl:grid-cols-5')
+      // 详情弹窗：标题 + 完整介绍 + 元信息
+      expect(await screen.findByText('完整插件介绍')).toBeInTheDocument()
+      // 简介同时出现在卡片和弹窗里
+      expect(screen.getAllByText('Description for plugin 1').length).toBeGreaterThan(1)
+      expect(screen.getByText('Author 1')).toBeInTheDocument()
+
+      // 关闭弹窗
+      await user.click(screen.getByLabelText('关闭'))
+
+      await waitFor(() => {
+        expect(screen.queryByText('完整插件介绍')).not.toBeInTheDocument()
+      })
     })
   })
 
@@ -742,14 +841,13 @@ describe('PluginLibraryTab', () => {
       render(<PluginLibraryTab {...defaultProps} />)
 
       // 搜索按钮应该被禁用
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
+      const searchButton = screen.getByRole('button', { name: '搜索' })
       expect(searchButton).toBeDisabled()
 
       // 等待加载完成
       await waitFor(() => {
         expect(searchButton).not.toBeDisabled()
-      }, { timeout: 200 })
+      }, { timeout: 500 })
     })
 
     it('应该在显示错误后允许重新搜索', async () => {
@@ -768,13 +866,10 @@ describe('PluginLibraryTab', () => {
       })
 
       // 输入搜索关键词
-      const searchInputs = screen.getAllByTestId('input')
-      const searchInput = searchInputs[0]
-      await user.type(searchInput, 'test')
+      await user.type(getSearchInput(), 'test')
 
       // 搜索按钮应该可用
-      const buttons = screen.getAllByTestId('button')
-      const searchButton = buttons.find(btn => btn.textContent?.includes('查询'))
+      const searchButton = screen.getByRole('button', { name: '搜索' })
       expect(searchButton).not.toBeDisabled()
     })
   })
