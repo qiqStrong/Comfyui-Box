@@ -842,16 +842,20 @@ def test_space_error_is_not_retried_or_switched(tmp_path, monkeypatch):
 
 
 def test_existing_partial_counts_toward_available_space(tmp_path, monkeypatch):
-    """续传时已有的 .part 要扣掉，否则「刚好够用」会被误判成不够。"""
+    """续传时已有的 .part 要扣掉，否则「刚好够用」会被误判成不够。
+
+    用 monkeypatch 固定 _existing_part_bytes 返回 80GB：真实 truncate(80GB)
+    在 Windows 上要 60 秒且分配真实空间，CI runner 磁盘会被撑爆
+    （2027-01-02 CI 报 No space left on device）。逻辑大小由 getsize 决定，
+    mock 掉它即可，不需要真的造出 80GB 文件。
+    """
     _patch_disk_usage(monkeypatch, 30 * 1024**3)
     request = DownloadRequest(
         sources=[Source(url="https://x/huge.bin")],
         destination=str(tmp_path / "huge.bin"),
     )
-    # 已有 80GB 半成品，磁盘还剩 30GB，剩 20GB 要下 —— 够用
     Path(request.part_path).write_bytes(b"")
-    with open(request.part_path, "r+b") as handle:
-        handle.truncate(80 * 1024**3)
+    monkeypatch.setattr(engine_mod, "_existing_part_bytes", lambda path: 80 * 1024**3)
 
     def fake_probe(url, headers=None, proxies=None, timeout=None):
         return transport.SourceCapability(False, 100 * 1024**3)
