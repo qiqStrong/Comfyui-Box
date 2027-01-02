@@ -72,10 +72,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('main')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 验证所有分支都被渲染
     expect(screen.getByText('main')).toBeInTheDocument();
@@ -103,10 +104,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('默认')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 验证默认分支标注
     const defaultBadges = screen.getAllByText('默认');
@@ -133,10 +135,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('当前分支')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 验证当前分支标记
     const currentBadges = screen.getAllByText('当前分支');
@@ -168,10 +171,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('dev')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 点击 dev 分支
     const devBranch = screen.getByText('dev');
@@ -221,10 +225,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('dev')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 点击 dev 分支
     const devBranch = screen.getByText('dev');
@@ -258,10 +263,14 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
-    await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+    // 等待错误信息真正渲染出来（只等"加载中"消失不够：CI 慢时 setLoading(false)
+    // 已执行但错误文案还没挂载，getByText 会直接抛错）
+    await waitFor(
+      () => {
+        expect(screen.getByText('加载失败')).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
 
     // 验证错误信息
     expect(screen.getByText('加载失败')).toBeInTheDocument();
@@ -286,10 +295,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('没有可用的分支')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 验证空状态提示
     expect(screen.getByText('没有可用的分支')).toBeInTheDocument();
@@ -313,10 +323,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('main')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 获取当前分支按钮
     const mainBranch = screen.getByText('main');
@@ -363,10 +374,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('dev')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 点击 dev 分支
     const devBranch = screen.getByText('dev');
@@ -404,10 +416,11 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
+    // 等目标文案真正渲染出来（只等"加载中"消失不够：CI 慢时
+    // setLoading(false) 已执行但列表还没挂载，getByText 会直接抛错）
     await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+      expect(screen.getByText('关闭')).toBeInTheDocument();
+    }, { timeout: 5000 });
 
     // 点击关闭按钮
     const closeButton = screen.getByText('关闭');
