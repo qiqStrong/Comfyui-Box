@@ -176,10 +176,13 @@ describe('PluginRow 组件', () => {
 
     it('应该格式化并渲染更新时间', () => {
       render(<PluginRow plugin={mockPlugin} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
-      
+
       // 日期应该被格式化为完整时间戳格式 YYYY-MM-DD HH:mm:ss
-      // 2024-01-01T00:00:00Z 在本地时区（UTC+8）应该显示为 2024-01-01 08:00:00
-      expect(screen.getByText('2024-01-01 08:00:00')).toBeInTheDocument();
+      // 用本地时区动态计算期望：CI 是 UTC，本地是 UTC+8，硬编码 08:00:00 会在 CI 挂掉
+      const d = new Date('2024-01-01T00:00:00Z');
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const expected = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      expect(screen.getByText(expected)).toBeInTheDocument();
     });
 
     it('应该在没有更新时间时显示 "-"', () => {
@@ -573,10 +576,13 @@ describe('PluginRow 组件', () => {
     it('应该在 Git 信息加载完成后显示数据', () => {
       render(<PluginRow plugin={mockPlugin} onRefresh={mockOnRefresh} onUpdate={mockOnUpdate} onRemove={mockOnRemove} />);
       
-      // 应该显示实际数据
+      // 应该显示实际数据（时间按本地时区格式化，与上一个用例同样动态计算）
+      const d = new Date('2024-01-01T00:00:00Z');
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const expected = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
       expect(screen.getByText('main')).toBeInTheDocument();
       expect(screen.getByText('abc1234')).toBeInTheDocument();
-      expect(screen.getByText('2024-01-01 08:00:00')).toBeInTheDocument();
+      expect(screen.getByText(expected)).toBeInTheDocument();
       
       // 不应该显示加载中
       expect(screen.queryByText('加载中...')).not.toBeInTheDocument();

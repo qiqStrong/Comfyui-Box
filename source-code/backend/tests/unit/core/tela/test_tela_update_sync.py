@@ -6,6 +6,9 @@ from backend.src.core.tela.config_manager import TelaConfigManager
 
 
 def _seed_cached_release(config_manager: TelaConfigManager, current_version: str = "") -> None:
+    # checked_at 必须用当前时间：1 小时缓存窗口已过就会走真实网络检查，
+    # 硬编码日期会在发布后数天挂掉（2026-12-30 在 2027-01-02 已超 1 小时）
+    import time as _time
     config_manager.set_update_result({
         "success": True,
         "latest_version": "0.6.3",
@@ -13,7 +16,7 @@ def _seed_cached_release(config_manager: TelaConfigManager, current_version: str
         "has_update": not bool(current_version),
         "asset_name": "tela-windows-x86_64-cu134.zip",
         "download_url": "https://example.com/tela-windows-x86_64-cu134.zip",
-        "checked_at": "2026-12-30 13:00:00",
+        "checked_at": _time.strftime("%Y-%m-%d %H:%M:%S", _time.localtime()),
     })
 
 
