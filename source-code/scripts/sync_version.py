@@ -29,22 +29,30 @@ def get_source_version() -> str:
 
 
 def sync_version_json(version: str) -> None:
-    """同步到 version.json（仅更新 version 字段，保留其余内容）"""
-    for rel in ("version.json", "source-code/version.json"):
+    """同步到 version.json（仅更新 version 字段，保留其余内容）
+
+    各载体格式不同（见 AGENTS.md 6.4），不能直接照抄真源：
+    - 根 version.json 是更新源，写小写 v（v1.0.x），与 tag / release URL 一致
+    - source-code/version.json 是开发态副本，写大写 V，与 __version__ 一致
+    """
+    for rel, written in (
+        ("version.json", version.lower()),
+        ("source-code/version.json", version),
+    ):
         version_json = get_project_root() / rel
         if not version_json.exists():
             print(f"跳过 {rel}：文件不存在")
             continue
 
         data = json.loads(version_json.read_text(encoding="utf-8"))
-        if data.get("version") == version:
-            print(f"✓ {rel} 已是 {version}")
+        if data.get("version") == written:
+            print(f"✓ {rel} 已是 {written}")
             continue
 
         old = data.get("version", "(未知)")
-        data["version"] = version
+        data["version"] = written
         version_json.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"✓ {rel}: {old} → {version}")
+        print(f"✓ {rel}: {old} → {written}")
 
 
 def sync_package_json(version: str) -> None:
