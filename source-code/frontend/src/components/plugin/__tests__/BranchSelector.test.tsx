@@ -440,10 +440,14 @@ describe('BranchSelector 组件', () => {
       />
     );
 
-    // 等待加载完成
-    await waitFor(() => {
-      expect(screen.queryByText('加载分支列表中...')).not.toBeInTheDocument();
-    });
+    // 等待分支列表真正渲染出来（只等"加载中"消失不够：CI 慢时文案已消失但分支还没挂载，
+    // getByText('dev') 会直接抛错）。直接等目标分支出现，超时放宽到 5 秒。
+    await waitFor(
+      () => {
+        expect(screen.getByText('dev')).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
 
     // 点击 dev 分支
     const devBranch = screen.getByText('dev');
