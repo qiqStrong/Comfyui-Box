@@ -409,9 +409,13 @@ describe('RightStatusPanel - 属性测试', () => {
       expect(state.envInfo?.cuda.version).toBe(newEnvInfo.cuda.version)
       expect(state.envInfo?.dependencies.pytorch).toBe(newEnvInfo.dependencies.pytorch)
       expect(state.envInfo?.dependencies.transformer).toBe(newEnvInfo.dependencies.transformer)
-      
+
       // 验证：旧的环境信息不应该残留
-      expect(state.envInfo?.windowsVersion).not.toBe(oldEnvInfo.windowsVersion)
+      // 生成器不保证新旧 windowsVersion 不同（反例：新旧都是 'h'），
+      // 只有两者确实不同时这条断言才有意义
+      if (newEnvInfo.windowsVersion !== oldEnvInfo.windowsVersion) {
+        expect(state.envInfo?.windowsVersion).not.toBe(oldEnvInfo.windowsVersion)
+      }
     }
   )
 
