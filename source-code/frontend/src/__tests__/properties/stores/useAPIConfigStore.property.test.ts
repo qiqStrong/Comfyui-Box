@@ -52,7 +52,12 @@ const apiConfigArbitrary = (): fc.Arbitrary<APIConfig> => {
       fc.constant(new Date('2024-01-01T00:00:00Z').toISOString()), 
       { nil: undefined }
     )
-    const lastTestLatency = fc.option(fc.float({ min: 0, max: 5000 }), { nil: undefined })
+    const lastTestLatency = fc.option(
+      // fc.float 默认约 0.5% 概率产出 NaN（实测 20000 次出现 102 次），而 NaN 不是
+      // 合法的延迟值；一旦产出，下游用 JSON 深拷贝做快照的用例会间歇失败。
+      fc.float({ min: 0, max: 5000, noNaN: true }),
+      { nil: undefined }
+    )
     
     return fc.tuple(apiKey, baseUrl, lastTestedAt, lastTestLatency).map(
       ([apiKeyValue, baseUrlValue, lastTestedAtValue, lastTestLatencyValue]) => ({
@@ -705,8 +710,10 @@ describe('useAPIConfigStore - 属性测试', () => {
         fc.array(apiConfigArbitrary(), { minLength: 1, maxLength: 20 }),
         fc.constantFrom('openai', 'xflow', 'iflow', 'spark', 'volcengine', 'zhipu', 'ollama'),
         (configs, provider) => {
-          // 深拷贝原始配置
-          const originalConfigs = JSON.parse(JSON.stringify(configs))
+          // 深拷贝原始配置。用 structuredClone 而非 JSON 往返：JSON 会丢弃
+          // undefined 属性、把 NaN 变成 null，快照因此失真，会让"未被修改"
+          // 的断言在生成器产出 NaN 时误报失败。
+          const originalConfigs = structuredClone(configs)
           
           // 执行筛选
           filterByProvider(configs, provider)

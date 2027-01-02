@@ -352,7 +352,7 @@ describe('BatchUpdateModal', () => {
         expect(screen.getByText('更新已完成')).toBeInTheDocument();
       });
 
-      // 依赖变化统计：仅 plugin-1 命中「新增依赖」文案
+      // 依赖变化统计：仅 plugin-1 的 newDependenciesCount > 0
       const summarySection = document.querySelector('.grid.grid-cols-4');
       const depsCell = summarySection?.querySelectorAll('.text-center')[3];
       expect(depsCell?.textContent).toContain('1');

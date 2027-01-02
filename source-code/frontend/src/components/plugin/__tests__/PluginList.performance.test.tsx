@@ -4,10 +4,11 @@
  * 覆盖：大列表渲染开销、缓存优先加载、搜索过滤后的重渲染开销、边界数量。
  *
  * 说明（与实现现状对齐）：
- * - `PluginList.tsx` 目前**没有使用虚拟滚动**（不再依赖 react-window），
- *   列表区是一个 `overflow-auto` 滚动容器，内部对 `sortedPlugins` 全量 map 渲染。
- *   因此本文件不再断言 "只渲染可视区"，而是断言
- *   "渲染行数与数据一致 + 渲染耗时在预算内 + 滚动容器存在"。
+ * - `PluginList.tsx` 用 react-window 的 `List` + `useDynamicRowHeight` 做虚拟滚动，
+ *   列表区只渲染可视区（外加 overscan）的行，DOM 行数由容器高度决定，与插件总数无关。
+ * - jsdom 里 `ResizeObserver` 是 `src/test/setup.ts` 里的空实现，容器量不到高度，
+ *   react-window 会退回到 `defaultHeight`（800px）与 `defaultRowHeight`（77px），
+ *   因此这里的可视行数是一个**确定值**，可以精确断言。
  * - 缓存优先加载（`loadPlugins(true)`）由 `usePlugins` hook 内部完成，
  *   `PluginList` 只负责把 `environmentId` 透传给 hook，因此这里断言透传 + 首屏同步渲染。
  */
@@ -70,6 +71,13 @@ vi.mock('../../PluginMarketplace/InstallQueuePanel', () => ({
 }));
 
 /**
+ * jsdom 下 react-window 量不到容器，退回 PluginList 里的兜底值：
+ * 容器 800px、行高 77px、overscanCount 2。
+ * 可视行 = ceil(800 / 77) = 11 行（索引 0..10），加上 2 行 overscan = 13 行。
+ */
+const VISIBLE_ROW_COUNT = 13;
+
+/**
  * 生成测试插件数据
  */
 function generatePlugins(count: number): PluginInfo[] {
@@ -124,6 +132,12 @@ function renderedRowCount(): number {
   return screen.queryAllByTestId(/^plugin-row-/).length;
 }
 
+function renderedRowNames(): string[] {
+  return screen
+    .queryAllByTestId(/^plugin-row-/)
+    .map((node) => node.getAttribute('data-testid')!.replace('plugin-row-', ''));
+}
+
 describe('PluginList - 性能测试', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -134,7 +148,7 @@ describe('PluginList - 性能测试', () => {
   });
 
   describe('大列表渲染', () => {
-    it('少量插件（50 个）应该完整渲染所有行', () => {
+    it('少量插件（50 个）只渲染可视区行', () => {
       const plugins = generatePlugins(50);
 
       vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
@@ -143,12 +157,13 @@ describe('PluginList - 性能测试', () => {
 
       render(<PluginList environmentId="test-env" />);
 
-      expect(renderedRowCount()).toBe(50);
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
       expect(screen.getByTestId('plugin-row-plugin-0')).toBeInTheDocument();
-      expect(screen.getByTestId('plugin-row-plugin-49')).toBeInTheDocument();
+      // 末尾行在视口之外，不应进入 DOM
+      expect(screen.queryByTestId('plugin-row-plugin-49')).not.toBeInTheDocument();
     });
 
-    it('大量插件（100 个）应该完整渲染所有行，且列表区可滚动', () => {
+    it('大量插件（100 个）只渲染可视区行，且列表区可滚动', () => {
       const plugins = generatePlugins(100);
 
       vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
@@ -157,12 +172,14 @@ describe('PluginList - 性能测试', () => {
 
       const { container } = render(<PluginList environmentId="test-env" />);
 
-      expect(renderedRowCount()).toBe(100);
-      // 列表区必须是可滚动容器，否则大列表会撑破布局
-      expect(container.querySelector('.overflow-auto')).not.toBeNull();
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      // 虚拟列表根节点必须是可滚动容器，否则大列表会撑破布局
+      const listRoot = container.querySelector('[role="list"]');
+      expect(listRoot).not.toBeNull();
+      expect(listRoot!.getAttribute('style')).toContain('overflow-y: auto');
     });
 
-    it('恰好 51 个插件（阈值边界）应该完整渲染', () => {
+    it('恰好 51 个插件（阈值边界）同样只渲染可视区行', () => {
       const plugins = generatePlugins(51);
 
       vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
@@ -171,13 +188,17 @@ describe('PluginList - 性能测试', () => {
 
       render(<PluginList environmentId="test-env" />);
 
-      expect(renderedRowCount()).toBe(51);
-      expect(screen.getByTestId('plugin-row-plugin-50')).toBeInTheDocument();
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(screen.getByTestId('plugin-row-plugin-0')).toBeInTheDocument();
+      expect(screen.queryByTestId('plugin-row-plugin-50')).not.toBeInTheDocument();
     });
 
     it('搜索过滤后只渲染过滤结果（100 → 30）', () => {
       const allPlugins = generatePlugins(100);
-      const filteredPlugins = generatePlugins(30);
+      const filteredPlugins = generatePlugins(30).map((plugin) => ({
+        ...plugin,
+        name: `filtered-${plugin.name}`,
+      }));
 
       vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
         makeHookReturn({
@@ -188,7 +209,8 @@ describe('PluginList - 性能测试', () => {
       );
 
       const { rerender } = render(<PluginList environmentId="test-env" />);
-      expect(renderedRowCount()).toBe(100);
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(renderedRowNames()[0]).toBe('plugin-0');
 
       vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
         makeHookReturn({
@@ -200,9 +222,28 @@ describe('PluginList - 性能测试', () => {
 
       rerender(<PluginList environmentId="test-env" />);
 
-      expect(renderedRowCount()).toBe(30);
-      // 被过滤掉的行不应再出现在 DOM 中
-      expect(screen.queryByTestId('plugin-row-plugin-30')).not.toBeInTheDocument();
+      // 过滤结果 30 条仍多于可视行数，所以 DOM 行数不变，但内容必须全部来自过滤结果
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(renderedRowNames().every((name) => name.startsWith('filtered-'))).toBe(true);
+      expect(screen.queryByTestId('plugin-row-plugin-0')).not.toBeInTheDocument();
+    });
+
+    it('过滤结果少于可视行数时，渲染行数等于过滤结果数', () => {
+      const allPlugins = generatePlugins(100);
+      const filteredPlugins = generatePlugins(4);
+
+      vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
+        makeHookReturn({
+          plugins: allPlugins,
+          filteredPlugins,
+          searchKeyword: 'test',
+        })
+      );
+
+      render(<PluginList environmentId="test-env" />);
+
+      expect(renderedRowCount()).toBe(4);
+      expect(screen.getByTestId('plugin-row-plugin-3')).toBeInTheDocument();
     });
   });
 
@@ -233,7 +274,7 @@ describe('PluginList - 性能测试', () => {
       const renderTime = performance.now() - startTime;
 
       // 首屏直接来自缓存，同步即可见
-      expect(renderedRowCount()).toBe(100);
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
       expect(renderTime).toBeLessThan(500);
     });
   });
@@ -251,10 +292,10 @@ describe('PluginList - 性能测试', () => {
       const renderTime = performance.now() - startTime;
 
       expect(renderTime).toBeLessThan(2000);
-      expect(renderedRowCount()).toBe(200);
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
     });
 
-    it('大量插件（500 个）渲染后搜索栏仍然可用', () => {
+    it('大量插件（500 个）渲染后搜索栏仍然可用，且 DOM 行数不随总数增长', () => {
       const plugins = generatePlugins(500);
 
       vi.mocked(usePluginsModule.usePlugins).mockReturnValue(
@@ -264,7 +305,8 @@ describe('PluginList - 性能测试', () => {
       render(<PluginList environmentId="test-env" />);
 
       expect(screen.getByTestId('search-bar')).toBeInTheDocument();
-      expect(renderedRowCount()).toBe(500);
+      expect(renderedRowCount()).toBe(VISIBLE_ROW_COUNT);
+      expect(renderedRowCount()).toBeLessThan(500 / 10);
 
       // 注意：实际的防抖测试在 PluginSearchBar.test.tsx 中
     });

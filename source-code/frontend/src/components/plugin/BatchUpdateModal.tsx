@@ -10,7 +10,7 @@
  * 验证需求: 2.1, 2.3, 7.1, 7.2, 7.3, 7.6, 7.7（批量更新）
  */
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -37,7 +37,6 @@ import {
   XCircle, 
   Clock, 
   RefreshCw,
-  Package,
   AlertCircle,
   TrendingUp
 } from 'lucide-react';
@@ -98,25 +97,48 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
   /**
    * 初始化更新进度
    */
+  // 依赖插件名称签名而非数组引用：父组件重渲染常传内容相同的全新数组，
+  // 用引用做依赖会把进行中的批量更新进度重置清零。名称集合真的变了才重置。
+  const pluginNamesKey = useMemo(
+    () => plugins.map(p => p.name).join('\u0000'),
+    [plugins]
+  );
+
+  // 用 ref 读取最新 plugins，让初始化 effect 只依赖名称签名，
+  // 避免把 plugins 引用重新引入依赖数组。
+  const pluginsRef = useRef(plugins);
   useEffect(() => {
+    pluginsRef.current = plugins;
+  }, [plugins]);
+
+  // 注意：故意不把 t 放进依赖 —— 切换语言时重建进度会把进行中的批量更新清零。
+  useEffect(() => {
+    const currentPlugins = pluginsRef.current;
     const initialProgress = new Map<string, UpdateProgress>();
     
-    plugins.forEach(plugin => {
+    currentPlugins.forEach(plugin => {
       initialProgress.set(plugin.name, {
         status: 'waiting',
         progress: 0,
         message: t('plugin.batchUpdate.waiting'),
-        dependenciesInstalled: 0,
+        newDependenciesCount: 0,
       });
     });
     
     console.log('[BatchUpdateModal] 初始化进度状态', {
-      pluginCount: plugins.length,
+      pluginCount: currentPlugins.length,
       pluginNames: Array.from(initialProgress.keys())
     });
     
     setUpdateProgress(initialProgress);
-  }, [plugins]);
+    // 摘要的 total 原本只在挂载时取 plugins.length，插件集合变化时必须同步
+    setSummary({
+      total: currentPlugins.length,
+      success: 0,
+      failed: 0,
+      dependencies_installed: 0,
+    });
+  }, [pluginNamesKey]);
 
   /**
    * 更新单个插件的进度
@@ -141,14 +163,14 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
           status: 'waiting',
           progress: 0,
           message: t('plugin.batchUpdate.waiting'),
-          dependenciesInstalled: 0,
+          newDependenciesCount: 0,
           ...progress,
         });
       }
       
       return newProgress;
     });
-  }, []);
+  }, [t]);
 
   /**
    * 执行批量更新
@@ -306,12 +328,17 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
         // 处理每个插件的更新结果
         response.results.forEach((result: UpdateResult) => {
           const newStatus = result.success ? 'success' : 'failed';
+          // 结构化记录新增依赖数：摘要统计不能靠解析 message 文本，
+          // 任何 i18n 译文改动都会让字符串匹配静默归零。
+          const newDependenciesCount = result.dependency_changed
+            ? (result.new_dependencies?.length ?? 0)
+            : 0;
           
           // 构建消息：优先显示依赖变化信息
           let newMessage = '';
           if (result.success) {
-            if (result.dependency_changed && result.new_dependencies && result.new_dependencies.length > 0) {
-              newMessage = t('plugin.updateSuccessWithDeps', { count: result.new_dependencies.length });
+            if (newDependenciesCount > 0) {
+              newMessage = t('plugin.updateSuccessWithDeps', { count: newDependenciesCount });
             } else {
               newMessage = t('plugin.updateSuccess');
             }
@@ -323,14 +350,14 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
             status: newStatus,
             message: newMessage,
             dependencyChanged: result.dependency_changed,
-            newDependenciesCount: result.new_dependencies?.length || 0
+            newDependenciesCount
           });
           
           updatePluginProgress(result.plugin_name, {
             status: newStatus,
             progress: 100,
             message: newMessage,
-            dependenciesInstalled: 0, // 不再自动安装，始终为 0
+            newDependenciesCount,
           });
         });
 
@@ -397,7 +424,7 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
       runningRef.current = false;
       setIsUpdating(false);
     }
-  }, [plugins, maxWorkers, systemSettings.gitConcurrency, updatePluginProgress, onComplete]);
+  }, [plugins, maxWorkers, systemSettings.gitConcurrency, updatePluginProgress, onComplete, t]);
 
   /**
    * 处理确认更新
@@ -551,8 +578,8 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
 
               <div className="text-center">
                 <div className="text-xl font-bold text-info">
-                  {Array.from(updateProgress.values()).filter(p => 
-                    p.status === 'success' && p.message.includes(t('plugin.batchUpdate.newDeps'))
+                  {Array.from(updateProgress.values()).filter(
+                    p => p.status === 'success' && p.newDependenciesCount > 0
                   ).length}
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -602,14 +629,6 @@ export const BatchUpdateModal: React.FC<BatchUpdateModalProps> = ({
                       {getStatusText(progress.status)}
                     </Badge>
                   </div>
-
-                  {/* 依赖安装数 */}
-                  {progress.dependenciesInstalled > 0 && (
-                    <div className="ml-2 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                      <Package className="size-3" />
-                      <span>{progress.dependenciesInstalled}</span>
-                    </div>
-                  )}
                 </div>
                 
                 {/* 失败时显示错误提示 */}

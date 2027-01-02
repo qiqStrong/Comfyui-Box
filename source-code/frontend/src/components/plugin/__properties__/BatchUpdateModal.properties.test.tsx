@@ -1169,7 +1169,7 @@ describe('BatchUpdateModal 属性测试', () => {
                 expect(screen.queryByText('更新已完成')).not.toBeNull();
               });
 
-              // 摘要第四格统计「成功且消息含新增依赖」的插件数
+              // 摘要第四格统计「成功且 newDependenciesCount > 0」的插件数
               const summarySection = getSummarySection();
               const cells = summarySection!.querySelectorAll('.text-center');
               expect(cells[3].querySelector('.text-xl')?.textContent).toBe(String(expectedDepsPlugins));

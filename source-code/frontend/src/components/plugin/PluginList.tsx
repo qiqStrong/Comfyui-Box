@@ -7,14 +7,15 @@
  * 性能优化:
  * - 分类计数与排序结果用 useMemo 缓存，避免每次渲染重算
  * - 缓存优先加载策略（< 500ms）
- * - 列表整体渲染在单个 overflow-auto 容器内（未做虚拟化，插件数量很大时
- *   DOM 会线性增长；react-window 已在重构中移除，此处不再声称虚拟滚动）
+ * - 列表区用 react-window 虚拟滚动，DOM 行数只跟视口高度有关，与插件总数无关
  *
  * 验证需求: 1.1, 1.5, 5.5, 15.1, 15.4（列表展示、刷新和性能）
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { List, useDynamicRowHeight, type RowComponentProps } from 'react-window';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { usePlugins } from '@/hooks/usePlugins';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -74,6 +75,85 @@ function TableHeaderCell({
       ) : (
         <ArrowUpDown className="size-3 opacity-50" />
       )}
+    </div>
+  );
+}
+
+/**
+ * 虚拟列表在容器尚未被 ResizeObserver 量到时使用的兜底高度。
+ * 只影响首帧与 jsdom（那里 ResizeObserver 是空实现），真实浏览器量到后会立刻覆盖。
+ */
+const PLUGIN_LIST_FALLBACK_HEIGHT = 800;
+
+/**
+ * 行高初值。PluginRow 的高度并不固定（名称列有没有分类徽章/简介、版本列有没有
+ * "落后 N 个提交"徽章、Git 信息是否还在加载，都会让行高在 57~77px 之间变化，
+ * 150px 的更新时间列还可能因等宽字体不同而折行），所以不能用固定行高，
+ * 这里只给一个最常见形态的估计值，实际高度由 react-window 逐行测量。
+ */
+const PLUGIN_ROW_ESTIMATED_HEIGHT = 77;
+
+const TRANSLATE_Y_PATTERN = /translateY\((-?[\d.]+)px\)/;
+
+/**
+ * react-window 用 transform 定位每一行，但任何 transform 都会让后代
+ * position:fixed 元素改以该行为包含块定位，PluginRow 的备注 tooltip 会因此错位，
+ * 所以把 transform 换算成等价的 top。
+ */
+function toTopPositionedStyle(style: CSSProperties): CSSProperties {
+  const matched = TRANSLATE_Y_PATTERN.exec(String(style.transform ?? ''));
+  if (!matched) {
+    return style;
+  }
+  const nextStyle: CSSProperties = { ...style, top: Number(matched[1]) };
+  delete nextStyle.transform;
+  return nextStyle;
+}
+
+interface PluginVirtualRowProps {
+  plugins: PluginInfo[];
+  pluginNotes: Record<string, string>;
+  onRefresh: () => void;
+  onUpdate: (plugin: PluginInfo) => void;
+  onRemove: (pluginName: string) => void;
+  onRetrySingle: (pluginName: string) => void;
+  onNoteChange: (pluginId: string, note: string) => void;
+}
+
+/**
+ * 虚拟列表的单行。必须只渲染一个直接子元素：react-window 按子节点顺序给行打
+ * data-react-window-index 并用 ResizeObserver 测量它的高度。
+ */
+function PluginVirtualRow({
+  index,
+  style,
+  plugins,
+  pluginNotes,
+  onRefresh,
+  onUpdate,
+  onRemove,
+  onRetrySingle,
+  onNoteChange,
+}: RowComponentProps<PluginVirtualRowProps>) {
+  const plugin = plugins[index];
+  // 索引越界只在 rowCount 与数据不同步时出现；渲染空占位以保住子节点顺序，
+  // 否则后续行的 data-react-window-index 会整体错位。
+  if (!plugin) {
+    return <div style={toTopPositionedStyle(style)} />;
+  }
+
+  const pluginId = plugin.name.replace(/\.disabled$/, '');
+  return (
+    <div style={toTopPositionedStyle(style)}>
+      <PluginRow
+        plugin={plugin}
+        onRefresh={onRefresh}
+        onUpdate={onUpdate}
+        onRemove={onRemove}
+        onRetrySingle={onRetrySingle}
+        note={pluginNotes[pluginId] || null}
+        onNoteChange={onNoteChange}
+      />
     </div>
   );
 }
@@ -352,6 +432,31 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
     });
   }, [displayPlugins, sortColumn, sortDirection]);
 
+  const rowProps = useMemo<PluginVirtualRowProps>(() => ({
+    plugins: sortedPlugins,
+    pluginNotes,
+    onRefresh: refreshPlugins,
+    onUpdate: updatePlugin,
+    onRemove: removePlugin,
+    onRetrySingle: refreshPluginGitInfo,
+    onNoteChange: handleNoteChange,
+  }), [
+    sortedPlugins,
+    pluginNotes,
+    refreshPlugins,
+    updatePlugin,
+    removePlugin,
+    refreshPluginGitInfo,
+    handleNoteChange,
+  ]);
+
+  // 行高按索引缓存，筛选或排序会让同一索引对应到另一个插件，必须丢弃旧测量值
+  const rowHeightKey = `${sortColumn ?? ''}:${sortDirection ?? ''}:${sortedPlugins.length}:${sortedPlugins[0]?.name ?? ''}`;
+  const rowHeight = useDynamicRowHeight({
+    defaultRowHeight: PLUGIN_ROW_ESTIMATED_HEIGHT,
+    key: rowHeightKey,
+  });
+
   const enabledCount = plugins.filter(p => !p.name.endsWith('.disabled')).length;
   const updateCount = plugins.filter(p => p.has_update).length;
 
@@ -484,22 +589,17 @@ export const PluginList: React.FC<PluginListProps> = ({ environmentId }) => {
             <div className="text-center">{t('plugin.list.header.actions')}</div>
           </div>
 
-          <div className="flex-1 overflow-auto">
-            {sortedPlugins.map((plugin) => {
-              const pluginId = plugin.name.replace(/\.disabled$/, '');
-              return (
-                <PluginRow
-                  key={plugin.name}
-                  plugin={plugin}
-                  onRefresh={refreshPlugins}
-                  onUpdate={updatePlugin}
-                  onRemove={removePlugin}
-                  onRetrySingle={refreshPluginGitInfo}
-                  note={pluginNotes[pluginId] || null}
-                  onNoteChange={handleNoteChange}
-                />
-              );
-            })}
+          {/* min-h-0 让虚拟列表能收缩到剩余高度；表头与页脚都留在滚动容器之外 */}
+          <div className="min-h-0 flex-1">
+            <List
+              rowComponent={PluginVirtualRow}
+              rowCount={sortedPlugins.length}
+              rowHeight={rowHeight}
+              rowProps={rowProps}
+              defaultHeight={PLUGIN_LIST_FALLBACK_HEIGHT}
+              overscanCount={2}
+              style={{ height: '100%', overflowX: 'auto' }}
+            />
           </div>
 
           <div className="flex items-center justify-between border-t border-border bg-muted px-6 py-4 text-sm text-content-secondary">
